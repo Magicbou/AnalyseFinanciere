@@ -53,7 +53,7 @@ describe("Assurance-vie performance rankings", () => {
     expect(spirit.euroFund).toBe("Fonds Euro Nouvelle Génération");
     expect(spirit.euroRate2025Pct).toBe(3.08);
     expect(spirit.euroPerformance["1"].annualizedPct).toBeCloseTo(3.08, 8);
-    expect(body.sourceCoverage.coverageNotice).toContain("non exhaustif");
+    expect(body.sourceCoverage.coverageNotice).toContain("inventaire exhaustif");
     const withEtf = body.contracts.find((contract: any) => contract.slug === "av-avec-etf");
     const withoutEtf = body.contracts.find((contract: any) => contract.slug === "av-sans-etf");
     expect(withEtf.etfCount).toBe(20);
