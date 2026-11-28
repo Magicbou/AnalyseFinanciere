@@ -312,14 +312,14 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         listingCountries.set(listingTicker, [...(listingCountries.get(listingTicker) ?? []), countryCode]);
       }
       const listingRows = [...listingCountries.entries()].map(([listingTicker, countryCodes]) => {
-        const suffix = listingTicker.trim().split(/\\s+/).pop()?.toUpperCase() ?? "";
+        const suffix = listingTicker.trim().split(/\s+/).pop()?.toUpperCase() ?? "";
         return { ticker: listingTicker, exchangePlace: exchangeBySuffix[suffix] ?? null, countryCodes };
       });
       const ticker = asText(listings[context.countryCode])
         || asText(listings.DEU)
         || asText(Object.values(listings)[0])
         || asText(data.MNEMO);
-      const tickerSuffix = ticker.trim().split(/\\s+/).pop()?.toUpperCase() ?? "";
+      const tickerSuffix = ticker.trim().split(/\s+/).pop()?.toUpperCase() ?? "";
       const productMetrics = Array.isArray(product.metrics) ? product.metrics : [];
       const performance = (period: string) => {
         const aliases: Record<string, string[]> = {
