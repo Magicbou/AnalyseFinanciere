@@ -22,7 +22,7 @@ La requête POST a répondu HTTP 200 avec un tableau JSON exploitable :
 
 ### Cotations et limites de rapprochement
 
-Le connecteur conserve les tickers distincts contenus dans `MAIN_LISTINGS` pour chaque ISIN, en regroupant les codes pays qui répètent le même ticker. Le suffixe du ticker est rapproché d'une table de places connue (FP, GY, LN, IM, SW, NA, BB, SM, GR, SS). Les places déclarées dans `LISTING_PLACES` sont comparées aux places déduites des suffixes ; les écarts et suffixes inconnus restent visibles dans l'audit.
+Le connecteur conserve les tickers distincts contenus dans `MAIN_LISTINGS` pour chaque ISIN, en regroupant les codes pays qui répètent le même ticker. Le suffixe du ticker est rapproché d'une table de places connue (FP, GY, LN, IM, SW, NA, BB, SM, GR, SS, BW, PW). Les codes BW et PW ont été rapprochés respectivement de BX Swiss et WSE à partir des codes pays CHE/POL dans `MAIN_LISTINGS` et des places déclarées par Amundi. Les places déclarées dans `LISTING_PLACES` peuvent être plus nombreuses que les tickers principaux de `MAIN_LISTINGS` : le contrôle exige donc que chaque place inférée soit déclarée, sans exiger l'égalité des deux listes. Les suffixes inconnus restent non vérifiés dans l'audit.
 
 Cette extraction donne les principales cotations publiées par Amundi ; elle ne prouve pas à elle seule que la liste couvre toutes les lignes réellement négociables, ni que chaque symbole tiers correspond à l'ISIN. Le rapprochement indépendant ISIN + ticker + MIC et la validation des historiques restent obligatoires avant certification.
 
