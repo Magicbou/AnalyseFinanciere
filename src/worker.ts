@@ -595,20 +595,6 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       status: "no_history", source: sourceUrl, retrievedAt, points: [],
       message: payload.chart?.error?.description || "Yahoo Finance n'a retourné aucun cours historique exploitable pour cette cotation."
     }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=3600" });
-    const yearEndByYear = new Map<number, (typeof points)[number]>();
-    for (const point of points) yearEndByYear.set(Number(point.date.slice(0,4)), point);
-    const annualReturns = [...yearEndByYear.keys()].sort((a,b)=>a-b).flatMap(year => {
-      const previousYearEnd = yearEndByYear.get(year - 1);
-      const currentYearEnd = yearEndByYear.get(year);
-      if (!previousYearEnd || !currentYearEnd) return [];
-      return [{
-        year,
-        returnPct: (currentYearEnd.close / previousYearEnd.close - 1) * 100,
-        fromDate: previousYearEnd.date,
-        toDate: currentYearEnd.date,
-        period: year === new Date().getUTCFullYear() ? "year_to_date" : "calendar_year"
-      }];
-    });
     let storage: { status: "stored" | "unavailable"; storedCount: number; totalCount: number; latestStoredDate: string | null } = { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
     let displayedPoints = points;
     if (env.HISTORY_DB) {
