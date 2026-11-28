@@ -47,7 +47,7 @@ function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
     <CertificationBadge name="Performances" status={performanceCount ? "partial" : "unverified"} detail={performanceCount ? `${performanceCount}/5 périodes publiées par Amundi ; les périodes absentes ne sont ni estimées ni interpolées.` : "Aucune performance officielle exploitable dans la réponse Amundi."}/>
     <CertificationBadge name="Cotations" status={!manual && listings.length ? "partial" : "unverified"} detail={listings.length ? `${listings.length} ticker(s) distinct(s) dans MAIN_LISTINGS ; ${unknownListings} suffixe(s) non reconnu(s). ${product.listingPlaceMismatch ? "Écart avec les places déclarées par Amundi." : "Rapprochement indépendant du MIC encore requis."}` : "Aucune cotation exploitable ou ajout manuel non contrôlé."}/>
     <CertificationBadge name="Cours / historique" status="unverified" detail="Aucun rapprochement exhaustif ISIN + ticker + MIC n'autorise encore à certifier les cours ou les historiques tiers."}/>
-  </div>;
+  </span>;
 }
 
 function groupProducts(products: AmundiCatalogProduct[]) {
