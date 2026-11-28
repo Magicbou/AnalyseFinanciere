@@ -19,6 +19,100 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm test
+      - name: Test réel du POST Amundi catalogue (sans déploiement)
+        shell: bash
+        run: |
+          node <<'NODE'
+          const url = "https://www.amundietf.fr/mapi/ProductAPI/getProductsData";
+          const page = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+          const characteristics = [
+            "ISIN", "TICKER", "TER", "IS_CLIMATE", "SHARE_MARKETING_NAME", "CURRENCY", "AUM", "WKN",
+            "MNEMO", "INDEX_TICKER", "EXCHANGE_PLACE", "INCEPTION_DATE", "AUM_IN_EURO", "FUND_AUM_IN_EURO",
+            "NAV", "NAV_DATE_DISPLAYED", "FUND_TYPE", "FUND_REPLICATION_METHODOLOGY", "FUND_SFDR_CLASSIFICATION",
+            "FUND_ISR_LABEL", "STRATEGY", "SUBASSET_CLASS", "ASSET_CLASS", "ESG_SCOPE", "ESG_SCOPES",
+            "INVESTMENT_ZONE", "IMPACT", "CATEGORY", "DISTRIBUTION_POLICY", "CURRENCY_HEDGE", "FUND_PEA",
+            "SHARE_CLASS_TYPE", "VISIBILITY_EXCEPTIONS"
+          ];
+          const metrics = ["ONE_YEAR", "THREE_YEARS", "FIVE_YEARS", "YEAR_TO_DATE", "TEN_YEARS"]
+            .map(period => ({ indicator: "shareCumulativePerformance", period }));
+          (async () => {
+            const response = await fetch(url, {
+              method: "POST",
+              headers: {
+                Accept: "application/json, text/plain, */*",
+                "Content-Type": "application/json",
+                Origin: new URL(page).origin,
+                Referer: page,
+                "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.5; +catalogue source attribution)"
+              },
+              body: JSON.stringify({
+                sortCriterias: [], characteristics, metrics,
+                context: {
+                  countryName: "France", countryCode: "FRA",
+                  languageName: "French", languageCode: "fr",
+                  userProfileName: "RETAIL", bcp47Code: "fr-FR"
+                },
+                productType: "ALL", historics: [], url: true, filters: []
+              }),
+              signal: AbortSignal.timeout(60000)
+            });
+            const raw = await response.text();
+            console.log("Amundi POST HTTP:", response.status);
+            console.log("Content-Type:", response.headers.get("content-type"));
+            if (!response.ok) {
+              console.error("Réponse Amundi (extrait):", raw.slice(0, 1200));
+              process.exit(1);
+            }
+            let payload;
+            try { payload = JSON.parse(raw); }
+            catch {
+              console.error("Réponse non JSON (extrait):", raw.slice(0, 1200));
+              process.exit(1);
+            }
+            if (!Array.isArray(payload.products)) {
+              console.error("Structure inattendue:", Object.keys(payload));
+              console.error(raw.slice(0, 1200));
+              process.exit(1);
+            }
+            const records = payload.products;
+            const active = records.filter(p => p.productType === "PRODUCT");
+            const visible = active.filter(p => {
+              const exceptions = p.characteristics?.VISIBILITY_EXCEPTIONS;
+              return !Array.isArray(exceptions) || !exceptions.some(e =>
+                e && typeof e === "object" &&
+                String(e.countryCode ?? "").toUpperCase() === "FRA" &&
+                String(e.userProfileName ?? "").toUpperCase() === "RETAIL"
+              );
+            });
+            const validIsin = p => /^[A-Z]{2}[A-Z0-9]{10}$/.test(
+              String(p.characteristics?.ISIN ?? "").trim().toUpperCase()
+            );
+            const withIsin = visible.filter(validIsin);
+            const uniqueIsins = new Set(withIsin.map(p =>
+              String(p.characteristics.ISIN).trim().toUpperCase()
+            ));
+            console.log("POST validé : JSON + tableau products.");
+            console.log(JSON.stringify({
+              apiProductRecords: records.length,
+              activeProductRecords: active.length,
+              visibleFranceRetailRecords: visible.length,
+              visibleRecordsWithValidIsin: withIsin.length,
+              uniqueVisibleIsins: uniqueIsins.size,
+              recordsWithoutValidIsin: visible.length - withIsin.length,
+              duplicateIsinRecords: withIsin.length - uniqueIsins.size,
+              sample: withIsin.slice(0, 3).map(p => ({
+                name: p.characteristics?.SHARE_MARKETING_NAME ?? null,
+                isin: p.characteristics?.ISIN ?? null,
+                ticker: p.characteristics?.TICKER ?? null,
+                currency: p.characteristics?.CURRENCY ?? null,
+                exchangePlace: p.characteristics?.EXCHANGE_PLACE ?? null
+              }))
+            }, null, 2));
+          })().catch(error => {
+            console.error("Échec du POST Amundi:", error?.stack || error);
+            process.exit(1);
+          });
+          NODE
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
