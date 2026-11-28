@@ -10,6 +10,8 @@ export type AmundiCatalogProduct = {
   manualAddedAt?: string | null;
   certificationStatus?: "certified" | "partial" | "unverified";
   certificationReason?: string | null;
+  exchangePlace?: string | null;
+  listings?: { ticker: string; exchangePlace: string | null; countryCodes: string[] }[];
 };
 
 export type AmundiCatalogResponse = {
@@ -31,6 +33,9 @@ export type AmundiCatalogResponse = {
     productsWithCurrency?: number;
     productsWithTer?: number;
     productsWithSrri?: number;
+    productsWithListing?: number;
+    totalDistinctListings?: number;
+    listingsWithoutRecognizedVenue?: number;
     performanceCoverage?: { ytd: number; oneYear: number; threeYears: number; fiveYears: number; tenYears: number };
     country: string;
     countryCode: string;
