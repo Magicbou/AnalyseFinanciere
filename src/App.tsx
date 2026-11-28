@@ -19,7 +19,7 @@ const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Tout
 
 function exchangeFromTicker(ticker: string): string {
   const suffix = ticker.trim().split(/\s+/).pop()?.toUpperCase();
-  const map: Record<string, string> = { FP: "Euronext Paris", GY: "Xetra", LN: "London Stock Exchange", IM: "Euronext Milan", SW: "SIX Swiss Exchange", NA: "Euronext Amsterdam", BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm" };
+  const map: Record<string, string> = { FP: "Euronext Paris", GY: "Xetra", LN: "London Stock Exchange", IM: "Borsa Italiana", SW: "SIX Swiss Exchange", NA: "Euronext Amsterdam", BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm", BW: "BX Swiss", PW: "WSE" };
   return suffix ? map[suffix] ?? suffix : "Non identifié";
 }
 function unique(values: (string | null | undefined)[]): string[] {
