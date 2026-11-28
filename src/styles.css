@@ -157,3 +157,14 @@
 
 /* Sélecteur de période du graphique principal : visible et indépendant des historiques AV. */
 .market-period-switch{display:flex;justify-content:flex-end;margin:0 0 10px;padding:4px;background:#f2f5ef;border-radius:9px;width:max-content;max-width:100%;margin-left:auto}.market-period-switch button{border:0;border-radius:6px;padding:8px 11px;background:transparent;color:#647166;font-size:11px;font-weight:700;cursor:pointer}.market-period-switch button.active{background:#20372a;color:#eff6e8}@media(max-width:600px){.market-period-switch{width:100%;justify-content:space-between}.market-period-switch button{flex:1;padding:8px 5px}}
+
+/* Tableau de bord : une fiche et une courbe indépendantes par ETF. */
+.dashboard-etf-chart-list{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+.dashboard-etf-chart-card{min-width:0;padding:16px;background:#fff;border:1px solid #e4eae1;border-radius:10px}
+.dashboard-etf-chart-title{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:10px}
+.dashboard-etf-chart-title>div{display:grid;gap:5px;min-width:0}
+.dashboard-etf-chart-title>div>strong{font:700 13px Manrope,sans-serif;color:#314236;line-height:1.4}
+.dashboard-etf-chart-title small{font-size:10px;color:#879389;overflow-wrap:anywhere}
+.dashboard-etf-chart-title .secondary-button{flex:none}
+.dashboard-etf-chart-placeholder{padding:18px 12px;border:1px dashed #d8e0d4;border-radius:8px;background:#fbfcfa;color:#7a877d;font-size:11px;text-align:center}
+@media(max-width:600px){.dashboard-etf-chart-card{padding:12px 9px}.dashboard-etf-chart-title{align-items:flex-start;flex-direction:column}.dashboard-etf-chart-title .secondary-button{width:100%;justify-content:center}}
