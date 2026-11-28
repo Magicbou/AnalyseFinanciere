@@ -320,6 +320,10 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         || asText(Object.values(listings)[0])
         || asText(data.MNEMO);
       const tickerSuffix = ticker.trim().split(/\s+/).pop()?.toUpperCase() ?? "";
+      const primaryListing = listingRows.find(listing => listing.ticker === ticker);
+      const orderedListingRows = primaryListing
+        ? [primaryListing, ...listingRows.filter(listing => listing.ticker !== ticker)]
+        : listingRows;
       const productMetrics = Array.isArray(product.metrics) ? product.metrics : [];
       const performance = (period: string) => {
         const aliases: Record<string, string[]> = {
@@ -360,7 +364,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       return [{
         ticker,
         exchangePlace: exchangeBySuffix[tickerSuffix] ?? null,
-        listings: listingRows,
+        listings: orderedListingRows,
         wkn: asText(data.WKN),
         name,
         isin,
