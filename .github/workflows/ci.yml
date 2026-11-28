@@ -31,7 +31,7 @@ jobs:
             "NAV", "NAV_DATE_DISPLAYED", "FUND_TYPE", "FUND_REPLICATION_METHODOLOGY", "FUND_SFDR_CLASSIFICATION",
             "FUND_ISR_LABEL", "STRATEGY", "SUBASSET_CLASS", "ASSET_CLASS", "ESG_SCOPE", "ESG_SCOPES",
             "INVESTMENT_ZONE", "IMPACT", "CATEGORY", "DISTRIBUTION_POLICY", "CURRENCY_HEDGE", "FUND_PEA",
-            "SHARE_CLASS_TYPE", "VISIBILITY_EXCEPTIONS"
+            "SHARE_CLASS_TYPE", "VISIBILITY_EXCEPTIONS", "MAIN_LISTING", "MAIN_LISTINGS", "LISTING_PLACES"
           ];
           const metrics = ["ONE_YEAR", "THREE_YEARS", "FIVE_YEARS", "YEAR_TO_DATE", "TEN_YEARS"]
             .map(period => ({ indicator: "shareCumulativePerformance", period }));
@@ -100,12 +100,25 @@ jobs:
               uniqueVisibleIsins: uniqueIsins.size,
               recordsWithoutValidIsin: visible.length - withIsin.length,
               duplicateIsinRecords: withIsin.length - uniqueIsins.size,
-              sample: withIsin.slice(0, 3).map(p => ({
+              productsWithCurrency: withIsin.filter(p => /^[A-Z]{3}$/.test(String(p.characteristics?.CURRENCY ?? "").trim().toUpperCase())).length,
+              productsWithNav: withIsin.filter(p => p.characteristics?.NAV !== null && p.characteristics?.NAV !== undefined && p.characteristics?.NAV !== "").length,
+              productsWithNavDate: withIsin.filter(p => p.characteristics?.NAV_DATE_DISPLAYED !== null && p.characteristics?.NAV_DATE_DISPLAYED !== undefined).length,
+              productsWithTer: withIsin.filter(p => p.characteristics?.TER !== null && p.characteristics?.TER !== undefined).length,
+              productsWithSrri: withIsin.filter(p => p.characteristics?.SRRI !== null && p.characteristics?.SRRI !== undefined).length,
+              productsWithTickerField: withIsin.filter(p => p.characteristics?.TICKER !== null && p.characteristics?.TICKER !== undefined && p.characteristics?.TICKER !== "").length,
+              productsWithMainListings: withIsin.filter(p => p.characteristics?.MAIN_LISTINGS !== null && p.characteristics?.MAIN_LISTINGS !== undefined).length,
+              productsWithListingPlaces: withIsin.filter(p => p.characteristics?.LISTING_PLACES !== null && p.characteristics?.LISTING_PLACES !== undefined).length,
+              listingFieldTypes: [...new Set(withIsin.map(p => typeof p.characteristics?.MAIN_LISTINGS))],
+              sample: withIsin.slice(0, 5).map(p => ({
                 name: p.characteristics?.SHARE_MARKETING_NAME ?? null,
                 isin: p.characteristics?.ISIN ?? null,
                 ticker: p.characteristics?.TICKER ?? null,
+                mnemo: p.characteristics?.MNEMO ?? null,
                 currency: p.characteristics?.CURRENCY ?? null,
-                exchangePlace: p.characteristics?.EXCHANGE_PLACE ?? null
+                exchangePlace: p.characteristics?.EXCHANGE_PLACE ?? null,
+                mainListing: p.characteristics?.MAIN_LISTING ?? null,
+                mainListings: p.characteristics?.MAIN_LISTINGS ?? null,
+                listingPlaces: p.characteristics?.LISTING_PLACES ?? null
               }))
             }, null, 2));
           })().catch(error => {
