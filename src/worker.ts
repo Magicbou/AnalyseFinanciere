@@ -508,7 +508,25 @@ function yahooSymbolFromTicker(ticker: string): string | null {
   return base + exchangeSuffix;
 }
 
-async function getEtfHistory(request: Request): Promise<Response> {
+async function persistEtfMarketHistory(env: Env, observation: {
+  isin: string; ticker: string; symbol: string; currency: string | null; exchangeName: string | null;
+  adjusted: boolean; sourceUrl: string; retrievedAt: string;
+  points: Array<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>;
+}): Promise<{ status: "stored" | "unavailable"; storedCount: number; totalCount: number; latestStoredDate: string | null }> {
+  if (!env.HISTORY_DB) return { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
+  const db = env.HISTORY_DB;
+  const statements = observation.points.map(point => db.prepare(
+    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date = date('now')"
+  ).bind(observation.isin, observation.ticker, observation.symbol, point.date, point.close, point.rawClose, point.open, point.high, point.low, point.volume, observation.currency, observation.exchangeName, observation.adjusted ? "adjusted_close" : "close", observation.sourceUrl, observation.retrievedAt, observation.retrievedAt));
+  for (let offset = 0; offset < statements.length; offset += 80) await db.batch(statements.slice(offset, offset + 80));
+  const result = await db.prepare(
+    "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume, currency, exchange_name AS exchangeName, price_basis AS priceBasis, source_url AS sourceUrl, source_name AS sourceName, source_retrieved_at AS sourceRetrievedAt, collected_at AS collectedAt FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? ORDER BY observation_date"
+  ).bind(observation.isin, observation.symbol).all<Record<string, unknown>>();
+  const stored = result.results ?? [];
+  return { status: "stored", storedCount: stored.length, totalCount: observation.points.length, latestStoredDate: typeof stored[stored.length - 1]?.date === "string" ? String(stored[stored.length - 1].date) : null };
+}
+
+async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const isin = (url.searchParams.get("isin") ?? "").trim().toUpperCase();
   const ticker = (url.searchParams.get("ticker") ?? "").trim().toUpperCase();
@@ -577,26 +595,39 @@ async function getEtfHistory(request: Request): Promise<Response> {
       status: "no_history", source: sourceUrl, retrievedAt, points: [],
       message: payload.chart?.error?.description || "Yahoo Finance n'a retourné aucun cours historique exploitable pour cette cotation."
     }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=3600" });
-    const yearEndByYear = new Map<number, (typeof points)[number]>();
-    for (const point of points) yearEndByYear.set(Number(point.date.slice(0,4)), point);
-    const annualReturns = [...yearEndByYear.keys()].sort((a,b)=>a-b).flatMap(year => {
-      const previousYearEnd = yearEndByYear.get(year - 1);
-      const currentYearEnd = yearEndByYear.get(year);
+    let storage: { status: "stored" | "unavailable"; storedCount: number; totalCount: number; latestStoredDate: string | null } = { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
+    let displayedPoints = points;
+    if (env.HISTORY_DB) {
+      try {
+        storage = await persistEtfMarketHistory(env, {
+          isin, ticker, symbol, currency: result?.meta?.currency ?? null,
+          exchangeName: result?.meta?.exchangeName ?? null, adjusted, sourceUrl, retrievedAt, points
+        });
+        const stored = await env.HISTORY_DB.prepare(
+          "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? ORDER BY observation_date"
+        ).bind(isin, symbol).all<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>();
+        if (stored.results?.length) displayedPoints = stored.results;
+      } catch {
+        storage = { status: "unavailable", storedCount: 0, totalCount: points.length, latestStoredDate: null };
+      }
+    }
+    const displayYearEnds = new Map<number, (typeof displayedPoints)[number]>();
+    for (const point of displayedPoints) displayYearEnds.set(Number(point.date.slice(0,4)), point);
+    const displayAnnualReturns = [...displayYearEnds.keys()].sort((a,b)=>a-b).flatMap(year => {
+      const previousYearEnd = displayYearEnds.get(year - 1);
+      const currentYearEnd = displayYearEnds.get(year);
       if (!previousYearEnd || !currentYearEnd) return [];
-      return [{
-        year,
-        returnPct: (currentYearEnd.close / previousYearEnd.close - 1) * 100,
-        fromDate: previousYearEnd.date,
-        toDate: currentYearEnd.date,
-        period: year === new Date().getUTCFullYear() ? "year_to_date" : "calendar_year"
-      }];
+      return [{ year, returnPct: (currentYearEnd.close / previousYearEnd.close - 1) * 100,
+        fromDate: previousYearEnd.date, toDate: currentYearEnd.date,
+        period: year === new Date().getUTCFullYear() ? "year_to_date" : "calendar_year" }];
     });
     return json({
       status: "ok", source: sourceUrl, sourceName: "Yahoo Finance · historique quotidien",
       isin, ticker, symbol, currency: result?.meta?.currency ?? null,
       exchangeName: result?.meta?.exchangeName ?? null,
-      adjusted, from: points[0].date, to: points[points.length-1].date,
-      retrievedAt, points, annualReturns,
+      adjusted, from: displayedPoints[0].date, to: displayedPoints[displayedPoints.length-1].date,
+      retrievedAt, points: displayedPoints, annualReturns: displayAnnualReturns,
+      storage: { ...storage, layer: "etf_market_history", methodology: "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
       methodology: adjusted
         ? "Cours de clôture ajustés retournés par Yahoo Finance, avec les événements de dividendes et de fractionnement demandés à la source. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
         : "Cours de clôture non ajustés retournés par Yahoo Finance : la série n'intègre pas les distributions. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
@@ -825,7 +856,7 @@ export default {
       if (url.pathname === "/api/assurance-vie/contracts") return getAssuranceVieContracts(env);
       if (url.pathname === "/api/assurance-vie/history") return getAssuranceVieHistory(request, env);
       if (url.pathname === "/api/market/euronext") return getEuronextTrades(request);
-      if (url.pathname === "/api/market/history") return getEtfHistory(request);
+      if (url.pathname === "/api/market/history") return getEtfHistory(request, env);
       return json({ status: "not_found", path: url.pathname }, 404);
     }
     return env.ASSETS.fetch(request);
