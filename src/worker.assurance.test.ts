@@ -42,7 +42,7 @@ describe("Assurance-vie performance rankings", () => {
     expect(response.status).toBe(200);
     expect(body.status).toBe("ok");
     expect(body.contractCount).toBe(4);
-    expect(body.contracts.map((contract: any) => contract.slug)).toEqual(["av-avec-etf","av-euro-only","av-sans-etf","linxea-spirit-2"]);
+    expect(body.contracts.map((contract: any) => contract.slug)).toEqual(["av-avec-etf","av-sans-etf","linxea-spirit-2","av-euro-only"]);
     const spirit = body.contracts.find((contract: any) => contract.slug === "linxea-spirit-2");
     expect(spirit.name).toBe("Linxea Spirit 2");
     expect(spirit.insurer).toBe("Spirica");
