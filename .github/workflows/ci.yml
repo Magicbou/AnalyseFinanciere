@@ -31,7 +31,7 @@ jobs:
             "NAV", "NAV_DATE_DISPLAYED", "FUND_TYPE", "FUND_REPLICATION_METHODOLOGY", "FUND_SFDR_CLASSIFICATION",
             "FUND_ISR_LABEL", "STRATEGY", "SUBASSET_CLASS", "ASSET_CLASS", "ESG_SCOPE", "ESG_SCOPES",
             "INVESTMENT_ZONE", "IMPACT", "CATEGORY", "DISTRIBUTION_POLICY", "CURRENCY_HEDGE", "FUND_PEA",
-            "SHARE_CLASS_TYPE", "VISIBILITY_EXCEPTIONS", "MAIN_LISTING", "MAIN_LISTINGS", "LISTING_PLACES"
+            "SHARE_CLASS_TYPE", "VISIBILITY_EXCEPTIONS", "MAIN_LISTING", "MAIN_LISTINGS", "LISTING_PLACES", "SRRI"
           ];
           const metrics = ["ONE_YEAR", "THREE_YEARS", "FIVE_YEARS", "YEAR_TO_DATE", "TEN_YEARS"]
             .map(period => ({ indicator: "shareCumulativePerformance", period }));
@@ -109,6 +109,7 @@ jobs:
               productsWithMainListings: withIsin.filter(p => p.characteristics?.MAIN_LISTINGS !== null && p.characteristics?.MAIN_LISTINGS !== undefined).length,
               productsWithListingPlaces: withIsin.filter(p => p.characteristics?.LISTING_PLACES !== null && p.characteristics?.LISTING_PLACES !== undefined).length,
               listingFieldTypes: [...new Set(withIsin.map(p => typeof p.characteristics?.MAIN_LISTINGS))],
+              metricsCoverage: Object.fromEntries(["YEAR_TO_DATE", "ONE_YEAR", "THREE_YEARS", "FIVE_YEARS", "TEN_YEARS"].map(period => [period, withIsin.filter(p => p.metrics?.some(m => ["SHARECUMULATIVEPERFORMANCE", "PERFORMANCE"].includes(String(m.indicator ?? "").toUpperCase()) && String(m.period ?? "").toUpperCase() === period && m.value !== null && m.value !== undefined)).length])),
               sample: withIsin.slice(0, 5).map(p => ({
                 name: p.characteristics?.SHARE_MARKETING_NAME ?? null,
                 isin: p.characteristics?.ISIN ?? null,
