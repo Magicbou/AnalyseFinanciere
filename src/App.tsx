@@ -423,6 +423,8 @@ function App() {
           <div><small>SRRI renseignés</small><strong>{catalog.audit.productsWithSrri ?? "n.c."} / {catalog.audit.uniqueVisibleIsinCount}</strong></div>
           <div><small>ISIN avec cotations</small><strong>{catalog.audit.productsWithListing ?? "n.c."} / {catalog.audit.uniqueVisibleIsinCount}</strong></div>
           <div><small>Cotations distinctes</small><strong>{catalog.audit.totalDistinctListings ?? "n.c."}</strong></div>
+          <div><small>Fiches sans nom</small><strong>{catalog.audit.missingNameCount ?? "n.c."}</strong></div>
+          <div><small>Places incohérentes</small><strong>{catalog.audit.productsWithListingPlaceMismatch ?? "n.c."}</strong></div>
           <div><small>Suffixes de place non reconnus</small><strong>{catalog.audit.listingsWithoutRecognizedVenue ?? "n.c."}</strong></div>
           <div><small>Performances 1 an</small><strong>{catalog.audit.performanceCoverage?.oneYear ?? "n.c."} / {catalog.audit.uniqueVisibleIsinCount}</strong></div>
           <p>Le contrôle ISIN valide le périmètre et l’unicité du catalogue ; la couverture des autres champs est mesurée séparément. Cela ne certifie pas les cours de marché ni les historiques.</p>
