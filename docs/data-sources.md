@@ -4,16 +4,31 @@
 
 Source primaire utilisée par le connecteur :
 - https://www.amundietf.fr/fr/particuliers/produits-etf/recherche
-- Consultation du catalogue : 27 novembre 2026
-- Le moteur de recherche Amundi affichait 654 produits sur cette page à cette date.
+- API observée : `POST https://www.amundietf.fr/mapi/ProductAPI/getProductsData`
+- Contexte de requête : France (`FRA`), profil `RETAIL`, langue française.
+- Audit réel exécuté le 28 novembre 2026 dans GitHub Actions.
 
-Le connecteur Cloudflare Pages lit les lignes de résultats et extrait les champs réellement présents : ticker tel que publié, WKN, nom, ISIN, devise de part, frais de gestion affichés, encours affiché, classification SFDR, exposition, valeur liquidative et date de VL, performances YTD et 1 an.
+### Audit API observé le 28 novembre 2026
 
-L'ISIN identifie le produit/compartiment dans InvestPilot. Le ticker accompagné du suffixe de place identifie la ligne de cotation publiée. Les lignes sont regroupées par ISIN et peuvent être dépliées dans l'interface.
+La requête POST a répondu HTTP 200 avec un tableau JSON exploitable :
+- 656 enregistrements API, dont 655 produits actifs.
+- 654 produits visibles pour le contexte France / RETAIL.
+- 654 ISIN valides et distincts ; 0 ISIN invalide et 0 doublon.
+- Pour les 654 produits : devise, VL, date de VL, TER et SRRI étaient présents dans la réponse auditée.
+- Les champs génériques `TICKER` et `EXCHANGE_PLACE` étaient absents (0/654). Les informations de cotation sont exposées dans `MAIN_LISTINGS` (objet code pays → ticker suffixé) et `LISTING_PLACES` (liste de places), présents pour 654/654 produits.
+- Couverture des performances cumulées retournées par l'API : YTD 599/654, 1 an 593/654, 3 ans 491/654, 5 ans 416/654, 10 ans 240/654. Une valeur absente reste indisponible ; elle n'est jamais estimée.
+
+### Cotations et limites de rapprochement
+
+Le connecteur conserve les tickers distincts contenus dans `MAIN_LISTINGS` pour chaque ISIN, en regroupant les codes pays qui répètent le même ticker. Le suffixe du ticker est rapproché d'une table de places connue (FP, GY, LN, IM, SW, NA, BB, SM, GR, SS). Les places déclarées dans `LISTING_PLACES` sont comparées aux places déduites des suffixes ; les écarts et suffixes inconnus restent visibles dans l'audit.
+
+Cette extraction donne les principales cotations publiées par Amundi ; elle ne prouve pas à elle seule que la liste couvre toutes les lignes réellement négociables, ni que chaque symbole tiers correspond à l'ISIN. Le rapprochement indépendant ISIN + ticker + MIC et la validation des historiques restent obligatoires avant certification.
+
+L'ISIN identifie le produit/compartiment ; chaque ticker/place identifie une ligne de cotation distincte. L'interface regroupe les cotations par ISIN et permet de les déplier.
 
 ### Contrôle d'exhaustivité
 
-Le nombre annoncé par Amundi et le nombre de lignes réellement extraites sont comparés. La réponse API indique `completeness: complete` uniquement si les deux nombres concordent. Sinon, elle indique `partial`. Le connecteur suit les liens de pagination présents dans le HTML de la page ; si Amundi ne publie pas ces liens dans la réponse HTML, la collecte doit être complétée par le mécanisme officiel d'export avant de revendiquer l'exhaustivité.
+Le statut de complétude exige que tous les produits visibles retournés par l'API soient mappés, nommés, dotés d'un ISIN valide et sans doublon. Le seuil minimal de 500 produits sert de garde-fou contre une réponse anormalement tronquée ; il ne remplace pas une preuve indépendante de l'univers complet Amundi. La complétude du catalogue ISIN ne certifie ni les cotations, ni les cours, ni les historiques.
 
 Les champs absents restent vides. Aucun ticker, ISIN, frais, cours ou historique n'est fabriqué.
 
