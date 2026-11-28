@@ -329,6 +329,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         if (value === "LSE") return "LONDON STOCK EXCHANGE";
         if (value === "SIX") return "SIX SWISS EXCHANGE";
         if (value === "SIX SWISS EX") return "SIX SWISS EXCHANGE";
+        if (value === "OMX") return "NASDAQ STOCKHOLM";
         return value;
       };
       const inferredPlaces = [...new Set(listingRows.map(listing => listing.exchangePlace).filter((place): place is string => Boolean(place)))];
