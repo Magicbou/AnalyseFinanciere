@@ -296,7 +296,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     const exchangeBySuffix: Record<string, string> = {
       FP: "Euronext Paris", GY: "Xetra", LN: "London Stock Exchange",
       IM: "Borsa Italiana", SW: "SIX Swiss Exchange", NA: "Euronext Amsterdam",
-      BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm"
+      BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm",
+      BW: "BX Swiss", PW: "WSE"
     };
     const mapped = visibleProducts.flatMap(product => {
       const data = product.characteristics ?? {};
