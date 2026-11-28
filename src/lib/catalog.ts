@@ -27,6 +27,11 @@ export type AmundiCatalogResponse = {
     duplicateIsinCount: number;
     missingNavCount: number;
     navWithoutPublicationDateCount: number;
+    productsWithTicker?: number;
+    productsWithCurrency?: number;
+    productsWithTer?: number;
+    productsWithSrri?: number;
+    performanceCoverage?: { ytd: number; oneYear: number; threeYears: number; fiveYears: number; tenYears: number };
     country: string;
     countryCode: string;
     profile: string;
