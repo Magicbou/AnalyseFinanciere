@@ -91,7 +91,7 @@ jobs:
             const uniqueIsins = new Set(withIsin.map(p =>
               String(p.characteristics.ISIN).trim().toUpperCase()
             ));
-            const knownSuffixes = new Set(["FP", "GY", "LN", "IM", "SW", "NA", "BB", "SM", "GR", "SS"]);
+            const knownSuffixes = new Set(["FP", "GY", "LN", "IM", "SW", "NA", "BB", "SM", "GR", "SS", "BW", "PW"]);
             const listingRows = withIsin.flatMap(p => [...new Set(Object.values(p.characteristics?.MAIN_LISTINGS ?? {}).map(v => String(v ?? "").trim()).filter(Boolean))]);
             const suffixes = listingRows.map(ticker => ticker.split(/\s+/).pop()?.toUpperCase() ?? "");
             const unknownSuffixes = [...new Set(suffixes.filter(suffix => !knownSuffixes.has(suffix)))];
