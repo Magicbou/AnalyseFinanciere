@@ -516,7 +516,7 @@ async function persistEtfMarketHistory(env: Env, observation: {
   if (!env.HISTORY_DB) return { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
   const db = env.HISTORY_DB;
   const statements = observation.points.map(point => db.prepare(
-    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date = date('now')"
+    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date >= date('now', '-7 days')"
   ).bind(observation.isin, observation.ticker, observation.symbol, point.date, point.close, point.rawClose, point.open, point.high, point.low, point.volume, observation.currency, observation.exchangeName, observation.adjusted ? "adjusted_close" : "close", observation.sourceUrl, observation.retrievedAt, observation.retrievedAt));
   for (let offset = 0; offset < statements.length; offset += 80) await db.batch(statements.slice(offset, offset + 80));
   const result = await db.prepare(
@@ -524,6 +524,70 @@ async function persistEtfMarketHistory(env: Env, observation: {
   ).bind(observation.isin, observation.symbol).all<Record<string, unknown>>();
   const stored = result.results ?? [];
   return { status: "stored", storedCount: stored.length, totalCount: observation.points.length, latestStoredDate: typeof stored[stored.length - 1]?.date === "string" ? String(stored[stored.length - 1].date) : null };
+}
+
+async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
+  if (!env.HISTORY_DB) return;
+  const db = env.HISTORY_DB;
+  const state = await db.prepare("SELECT last_key AS lastKey FROM etf_market_history_refresh_state WHERE id = 1").all<{ lastKey: string }>();
+  const lastKey = state.results?.[0]?.lastKey ?? "";
+  const selectBatch = (after: string) => db.prepare(
+    "SELECT isin, ticker, yahoo_symbol AS yahooSymbol, isin || '|' || yahoo_symbol AS refreshKey FROM (SELECT isin, ticker, yahoo_symbol FROM etf_market_history GROUP BY isin, ticker, yahoo_symbol) WHERE (isin || '|' || yahoo_symbol) > ? ORDER BY refreshKey LIMIT 20"
+  ).bind(after).all<{ isin: string; ticker: string; yahooSymbol: string; refreshKey: string }>();
+  let candidates = (await selectBatch(lastKey)).results ?? [];
+  if (!candidates.length) candidates = (await selectBatch("")).results ?? [];
+  if (!candidates.length) return;
+
+  const collectedAt = new Date().toISOString();
+  const statements: D1PreparedStatement[] = [];
+  let allSucceeded = true;
+  for (const listing of candidates) {
+    try {
+      const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(listing.yahooSymbol) + "/history/";
+      const apiUrl = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(listing.yahooSymbol));
+      apiUrl.searchParams.set("range", "5d");
+      apiUrl.searchParams.set("interval", "1d");
+      apiUrl.searchParams.set("events", "div,splits");
+      const response = await fetch(apiUrl.toString(), { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.6)" } });
+      if (!response.ok) { allSucceeded = false; break; }
+      const payload = await response.json() as {
+        chart?: { result?: Array<{
+          meta?: { currency?: string; exchangeName?: string };
+          timestamp?: number[];
+          indicators?: { quote?: Array<{ open?: (number|null)[]; high?: (number|null)[]; low?: (number|null)[]; close?: (number|null)[]; volume?: (number|null)[] }>; adjclose?: Array<{ adjclose?: (number|null)[] }> };
+        }> | null };
+      };
+      const result = payload.chart?.result?.[0];
+      if (!result) { allSucceeded = false; break; }
+      const quote = result.indicators?.quote?.[0];
+      const timestamps = result.timestamp ?? [];
+      const adjustedValues = result.indicators?.adjclose?.[0]?.adjclose;
+      const rawCloses = quote?.close ?? [];
+      const adjusted = Array.isArray(adjustedValues) && adjustedValues.some(value => typeof value === "number" && Number.isFinite(value));
+      for (let index = 0; index < timestamps.length; index++) {
+        const rawClose = rawCloses[index];
+        const adjustedClose = adjustedValues?.[index];
+        const close = adjusted && typeof adjustedClose === "number" && Number.isFinite(adjustedClose) ? adjustedClose : rawClose;
+        if (typeof close !== "number" || !Number.isFinite(close) || close <= 0) continue;
+        const date = new Date(timestamps[index] * 1000).toISOString().slice(0, 10);
+        statements.push(db.prepare(
+          "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date >= date('now', '-7 days')"
+        ).bind(listing.isin, listing.ticker, listing.yahooSymbol, date, close,
+          typeof rawClose === "number" && Number.isFinite(rawClose) ? rawClose : null,
+          quote?.open?.[index] ?? null, quote?.high?.[index] ?? null, quote?.low?.[index] ?? null,
+          quote?.volume?.[index] ?? null, result.meta?.currency ?? null, result.meta?.exchangeName ?? null,
+          adjusted ? "adjusted_close" : "close", sourceUrl, collectedAt, collectedAt));
+      }
+    } catch {
+      allSucceeded = false;
+      break;
+    }
+  }
+  for (let offset = 0; offset < statements.length; offset += 80) await db.batch(statements.slice(offset, offset + 80));
+  if (allSucceeded) {
+    const nextKey = candidates[candidates.length - 1].refreshKey;
+    await db.prepare("UPDATE etf_market_history_refresh_state SET last_key = ?, updated_at = ? WHERE id = 1").bind(nextKey, collectedAt).all();
+  }
 }
 
 async function getEtfHistory(request: Request, env: Env): Promise<Response> {
@@ -842,6 +906,7 @@ export default {
       if (!response.ok) throw new Error("Source fonds euros indisponible: HTTP " + response.status);
       const rows = parseCsvDocument(await response.text());
       await persistAssuranceEuroRates(env, rows);
+      await refreshStoredEtfMarketHistory(env);
     })());
   },
   async fetch(request: Request, env: Env): Promise<Response> {
