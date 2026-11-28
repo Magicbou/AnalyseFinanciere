@@ -14,8 +14,9 @@ La requête POST a répondu HTTP 200 avec un tableau JSON exploitable :
 - 656 enregistrements API, dont 655 produits actifs.
 - 654 produits visibles pour le contexte France / RETAIL.
 - 654 ISIN valides et distincts ; 0 ISIN invalide et 0 doublon.
-- Pour les 654 produits : devise, VL, date de VL, TER et SRRI étaient présents dans la réponse auditée.
+- Pour les 654 produits : devise, VL, date de VL et TER étaient présents. Le champ SRRI était présent dans la réponse brute, mais seuls 607/654 produits fournissaient une valeur exploitable sur l'échelle 1–7 utilisée par l'interface ; les autres restent indisponibles pour cet indicateur.
 - Les champs génériques `TICKER` et `EXCHANGE_PLACE` étaient absents (0/654). Les informations de cotation sont exposées dans `MAIN_LISTINGS` (objet code pays → ticker suffixé) et `LISTING_PLACES` (liste de places), présents pour 654/654 produits.
+- 1 550 tickers distincts sont extraits de `MAIN_LISTINGS` pour les 654 ISIN. Le premier audit suffixes reconnaissait 1 493 lignes et en laissait 57 non classées, réparties sur les suffixes BW, SP, PW, IX et GF. Ces suffixes ne sont pas assimilés à une place tant qu'ils ne sont pas rapprochés.
 - Couverture des performances cumulées retournées par l'API : YTD 599/654, 1 an 593/654, 3 ans 491/654, 5 ans 416/654, 10 ans 240/654. Une valeur absente reste indisponible ; elle n'est jamais estimée.
 
 ### Cotations et limites de rapprochement
