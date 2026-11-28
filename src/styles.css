@@ -140,3 +140,9 @@
 .certification-legend>strong{font-size:10px;color:#58675b;margin-right:3px}
 .certification-legend small{font-size:9px;color:#879389;flex-basis:100%;line-height:1.45}
 @media(max-width:760px){.catalog-table-wrap{overflow-x:auto}.catalog-table-head,.product-parent,.listing-row{min-width:1250px}.catalog-table-head span:nth-child(7),.product-parent>span:nth-child(7),.listing-row>span:nth-child(7){display:block}}
+
+
+/* Statuts indépendants par famille de données dans chaque fiche ETF. */
+.quality-status-list{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.quality-status-list .certification-label{font-size:8px;padding:4px 6px;max-width:100%;white-space:normal}
+.quality-status-list .certification-label span{overflow-wrap:anywhere}
