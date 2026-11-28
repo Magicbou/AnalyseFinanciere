@@ -110,10 +110,16 @@ jobs:
             status: d.status,
             points: d.points?.length,
             annualReturns: d.annualReturns?.length,
-            source: d.source
+            source: d.source,
+            storage: d.storage
           }));
           if (d.status !== "ok" || !Array.isArray(d.points) || d.points.length < 1) {
             console.error(d.message || d);
+            process.exit(1);
+          }
+          if (d.storage?.status !== "stored" || d.storage?.layer !== "etf_market_history"
+            || !(d.storage?.storedCount > 0) || d.storage?.storedCount !== d.points.length) {
+            console.error("Les observations ETF ne sont pas correctement archivées dans D1:", d.storage);
             process.exit(1);
           }
           NODE
