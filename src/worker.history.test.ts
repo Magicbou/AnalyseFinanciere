@@ -59,6 +59,44 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(upstream).toHaveBeenCalledTimes(1);
   });
 
+  it("archives the verified daily price observations in D1", async () => {
+    const currentYear = new Date().getUTCFullYear();
+    const dates = [(currentYear - 1) + "-12-31", currentYear + "-01-02"];
+    const payload = {
+      chart: { error: null, result: [{
+        meta: { currency: "EUR", exchangeName: "PAR", symbol: "CW8.PA" },
+        timestamp: dates.map(date => Date.parse(date + "T12:00:00Z") / 1000),
+        indicators: {
+          quote: [{ open: [99, 100], high: [101, 103], low: [98, 99], close: [100, 102], volume: [1000, 1200] }],
+          adjclose: [{ adjclose: [100, 102] }]
+        }
+      }] }
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 })));
+    const batches: number[] = [];
+    const selected = dates.map((date, index) => ({
+      date, close: index ? 102 : 100, rawClose: index ? 102 : 100,
+      open: index ? 100 : 99, high: index ? 103 : 101, low: index ? 99 : 98, volume: index ? 1200 : 1000
+    }));
+    const db = {
+      prepare: (sql: string) => ({
+        bind: (..._values: unknown[]) => ({
+          all: async () => ({ results: sql.includes("SELECT observation_date") ? selected : [] })
+        })
+      }),
+      batch: async (statements: unknown[]) => { batches.push(statements.length); return []; }
+    };
+    const response = await worker.fetch(new Request(
+      "https://investpilot.test/api/market/history?isin=LU1681043599&ticker=CW8%20FP"
+    ), { ASSETS: { fetch: async request => new Response(request.url) }, HISTORY_DB: db as any });
+    const body = await response.json() as any;
+    expect(response.status).toBe(200);
+    expect(body.storage.status).toBe("stored");
+    expect(body.storage.storedCount).toBe(2);
+    expect(body.points).toHaveLength(2);
+    expect(batches).toEqual([2]);
+  });
+
   it("does not invent a Yahoo symbol when the Amundi ticker suffix is unknown", async () => {
     const upstream = vi.fn();
     vi.stubGlobal("fetch", upstream);
