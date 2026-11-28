@@ -154,3 +154,6 @@
 .dashboard-chart-controls select{width:100%;min-height:38px;border:1px solid #dfe6dc;border-radius:7px;padding:0 10px;background:#fff;color:#405044;font-size:11px}
 .dashboard-history-section .history-chart-panel{margin:0}
 @media(max-width:600px){.dashboard-history-section{padding:14px 10px}.dashboard-chart-controls{width:100%;min-width:0}.dashboard-history-section .section-heading{align-items:stretch}}
+
+/* Sélecteur de période du graphique principal : visible et indépendant des historiques AV. */
+.market-period-switch{display:flex;justify-content:flex-end;margin:0 0 10px;padding:4px;background:#f2f5ef;border-radius:9px;width:max-content;max-width:100%;margin-left:auto}.market-period-switch button{border:0;border-radius:6px;padding:8px 11px;background:transparent;color:#647166;font-size:11px;font-weight:700;cursor:pointer}.market-period-switch button.active{background:#20372a;color:#eff6e8}@media(max-width:600px){.market-period-switch{width:100%;justify-content:space-between}.market-period-switch button{flex:1;padding:8px 5px}}

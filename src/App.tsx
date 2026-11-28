@@ -61,8 +61,14 @@ function groupProducts(products: AmundiCatalogProduct[]) {
   return [...map.entries()].map(([isin, listings]) => ({ isin, product: listings[0], listings }));
 }
 
-function MarketHistoryChart({ title, history }: { title:string; history:EuronextHistory }) {
-  const points = history.points ?? [];
+type MarketPeriod = "week" | "month" | "year" | "all";
+
+function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: { title:string; history:EuronextHistory; period?:MarketPeriod; onPeriodChange?:(period:MarketPeriod)=>void }) {
+  const allPoints = history.points ?? [];
+  const lastDate = allPoints.length ? Date.parse(allPoints[allPoints.length - 1].date + "T00:00:00Z") : 0;
+  const days = period === "week" ? 7 : period === "month" ? 30 : period === "year" ? 365 : 0;
+  const cutoff = days ? lastDate - days * 86400000 : 0;
+  const points = days ? allPoints.filter(point => Date.parse(point.date + "T00:00:00Z") >= cutoff) : allPoints;
   if (!points.length) return <div className="history-empty">{history.message ?? "Aucun historique exploitable pour cette cotation."}</div>;
   const values = points.map(point=>point.close);
   const min = Math.min(...values), max = Math.max(...values);
@@ -75,6 +81,7 @@ function MarketHistoryChart({ title, history }: { title:string; history:Euronext
   const first = points[0], last = points[points.length-1];
   const change = first.close ? (last.close/first.close-1)*100 : null;
   return <section className="history-chart-panel">
+    {onPeriodChange&&<div className="insurance-period-switch market-period-switch" aria-label="Période du graphique">{([{value:"week",label:"Semaine"},{value:"month",label:"Mois"},{value:"year",label:"Année"},{value:"all",label:"Tout"}] as const).map(item=><button type="button" key={item.value} className={period===item.value?"active":""} onClick={()=>onPeriodChange(item.value)}>{item.label}</button>)}</div>}
     <div className="history-chart-heading"><div><strong>{title}</strong><small>{history.adjusted?"Clôtures ajustées":"Clôtures non ajustées"} · {points.length} observations</small></div><div className="history-chart-current"><strong>{last.close.toLocaleString("fr-FR",{maximumFractionDigits:4})}</strong><small>{change===null?"":(change>=0?"+":"")+change.toLocaleString("fr-FR",{maximumFractionDigits:2})+" % sur la période"}</small></div></div>
     <svg className="history-line-chart" viewBox="0 0 980 240" role="img" aria-label={"Historique de cours de "+title}>
       <line x1="34" y1="42" x2="954" y2="42" />
@@ -184,6 +191,7 @@ function App() {
   const [historyLoadingIsin, setHistoryLoadingIsin] = useState<string|null>(null);
   const [historyOpenIsin, setHistoryOpenIsin] = useState<string|null>(null);
   const [dashboardHistoryIsin, setDashboardHistoryIsin] = useState<string>("");
+  const [dashboardHistoryPeriod, setDashboardHistoryPeriod] = useState<MarketPeriod>("year");
   const [assuranceHistorySlug, setAssuranceHistorySlug] = useState<string|null>(null);
   const [assuranceHistoryBySlug,setAssuranceHistoryBySlug]=useState<Record<string,AssuranceHistoryResponse>>({});
   const [assuranceHistoryLoadingSlug,setAssuranceHistoryLoadingSlug]=useState<string|null>(null);
@@ -396,7 +404,7 @@ function App() {
           </div>
           {!catalog&&!loading?<div className="history-empty">Le graphique sera disponible après le chargement du catalogue ETF.</div>:null}
           {loading&&!catalog?<div className="history-empty">Chargement du catalogue et de l’historique…</div>:null}
-          {catalog&&dashboardHistoryProduct?(historyLoadingIsin===dashboardHistoryProduct.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[dashboardHistoryProduct.isin]?<MarketHistoryChart title={dashboardHistoryProduct.name} history={historyByIsin[dashboardHistoryProduct.isin]}/>:<div className="history-empty">Aucun historique disponible pour ce support. La source et la cotation doivent être vérifiées avant d’afficher une courbe.</div>):null}
+          {catalog&&dashboardHistoryProduct?(historyLoadingIsin===dashboardHistoryProduct.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[dashboardHistoryProduct.isin]?<MarketHistoryChart title={dashboardHistoryProduct.name} history={historyByIsin[dashboardHistoryProduct.isin]} period={dashboardHistoryPeriod} onPeriodChange={setDashboardHistoryPeriod}/>:<div className="history-empty">Aucun historique disponible pour ce support. La source et la cotation doivent être vérifiées avant d’afficher une courbe.</div>):null}
           {catalog&&(!catalog.products.some(product=>Boolean(product.ticker)))?<div className="history-empty">Aucun ETF avec ticker exploitable : impossible de tracer une courbe fiable.</div>:null}
         </section>
         <section className="fx-section"><div className="section-heading"><div><span className="eyebrow">REPÈRES DE CHANGE</span><h2>Références quotidiennes BCE</h2></div><button className="secondary-button" onClick={()=>void loadFx()} disabled={fxLoading}><RefreshCw size={14}/> Actualiser</button></div><div className="fx-grid">{fxData?.observations.map(item=><article className="fx-card" key={item.currency}><div className="fx-currency"><Globe2 size={15}/> EUR / {item.currency}</div><strong>{item.status==="ok"&&item.rate!==null?item.rate.toLocaleString("fr-FR",{minimumFractionDigits:4,maximumFractionDigits:4}):"Indisponible"}</strong><small>{item.observationDate?("Référence du "+new Date(item.observationDate+"T00:00:00Z").toLocaleDateString("fr-FR")):"Aucune observation récente"}</small></article>) || <div className="fx-empty">{fxLoading?"Chargement des taux BCE…":fxError||"Données BCE non disponibles"}</div>}</div><p className="fx-source">Source : <a href="https://data.ecb.europa.eu/data/datasets/EXR" target="_blank" rel="noreferrer">Banque centrale européenne</a> · Taux de référence quotidiens, non assimilables à des cours de transaction. Collecte : {fxData?.retrievedAt?new Date(fxData.retrievedAt).toLocaleString("fr-FR"):"en attente"} · Toute observation de plus de 7 jours est masquée.</p></section>
