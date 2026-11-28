@@ -334,9 +334,12 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       const inferredPlaces = [...new Set(listingRows.map(listing => listing.exchangePlace).filter((place): place is string => Boolean(place)))];
       const declaredPlaceSet = new Set(declaredListingPlaces.map(normalizePlace));
       const inferredPlaceSet = new Set(inferredPlaces.map(normalizePlace));
-      const listingPlaceMismatch = declaredPlaceSet.size > 0
-        && (declaredPlaceSet.size !== inferredPlaceSet.size
-          || [...declaredPlaceSet].some(place => !inferredPlaceSet.has(place)));
+      // MAIN_LISTINGS ne contient que les tickers principaux par pays ;
+      // LISTING_PLACES peut légitimement déclarer des places supplémentaires.
+      // On vérifie donc que chaque place inférée est déclarée, sans exiger l'égalité des ensembles.
+      const listingPlaceMismatch = inferredPlaceSet.size > 0
+        && (declaredPlaceSet.size === 0
+          || [...inferredPlaceSet].some(place => !declaredPlaceSet.has(place)));
       const primaryListing = listingRows.find(listing => listing.ticker === ticker);
       const orderedListingRows = primaryListing
         ? [primaryListing, ...listingRows.filter(listing => listing.ticker !== ticker)]
