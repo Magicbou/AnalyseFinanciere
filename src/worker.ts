@@ -293,6 +293,12 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       }).format(date);
     };
 
+    const exchangeBySuffix: Record<string, string> = {
+      FP: "Euronext Paris", GY: "Xetra", LN: "London Stock Exchange",
+      IM: "Borsa Italiana", SW: "SIX Swiss Exchange", NA: "Euronext Amsterdam",
+      BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm",
+      BW: "BX Swiss", PW: "WSE"
+    };
     const mapped = visibleProducts.flatMap(product => {
       const data = product.characteristics ?? {};
       const isin = asText(data.ISIN).toUpperCase();
@@ -300,10 +306,45 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) || !name) return [];
       const listings = data.MAIN_LISTINGS && typeof data.MAIN_LISTINGS === "object"
         ? data.MAIN_LISTINGS as Record<string, unknown> : {};
+      const listingCountries = new Map<string, string[]>();
+      for (const [countryCode, rawTicker] of Object.entries(listings)) {
+        const listingTicker = asText(rawTicker);
+        if (!listingTicker) continue;
+        listingCountries.set(listingTicker, [...(listingCountries.get(listingTicker) ?? []), countryCode]);
+      }
+      const listingRows = [...listingCountries.entries()].map(([listingTicker, countryCodes]) => {
+        const suffix = listingTicker.trim().split(/\s+/).pop()?.toUpperCase() ?? "";
+        return { ticker: listingTicker, exchangePlace: exchangeBySuffix[suffix] ?? null, countryCodes };
+      });
       const ticker = asText(listings[context.countryCode])
         || asText(listings.DEU)
         || asText(Object.values(listings)[0])
         || asText(data.MNEMO);
+      const tickerSuffix = ticker.trim().split(/\s+/).pop()?.toUpperCase() ?? "";
+      const declaredListingPlaces = Array.isArray(data.LISTING_PLACES)
+        ? data.LISTING_PLACES.map(asText).filter(Boolean)
+        : [];
+      const normalizePlace = (place: string) => {
+        const value = place.trim().toUpperCase();
+        if (value === "LSE") return "LONDON STOCK EXCHANGE";
+        if (value === "SIX") return "SIX SWISS EXCHANGE";
+        if (value === "SIX SWISS EX") return "SIX SWISS EXCHANGE";
+        if (value === "OMX") return "NASDAQ STOCKHOLM";
+        return value;
+      };
+      const inferredPlaces = [...new Set(listingRows.map(listing => listing.exchangePlace).filter((place): place is string => Boolean(place)))];
+      const declaredPlaceSet = new Set(declaredListingPlaces.map(normalizePlace));
+      const inferredPlaceSet = new Set(inferredPlaces.map(normalizePlace));
+      // MAIN_LISTINGS ne contient que les tickers principaux par pays ;
+      // LISTING_PLACES peut légitimement déclarer des places supplémentaires.
+      // On vérifie donc que chaque place inférée est déclarée, sans exiger l'égalité des ensembles.
+      const listingPlaceMismatch = inferredPlaceSet.size > 0
+        && (declaredPlaceSet.size === 0
+          || [...inferredPlaceSet].some(place => !declaredPlaceSet.has(place)));
+      const primaryListing = listingRows.find(listing => listing.ticker === ticker);
+      const orderedListingRows = primaryListing
+        ? [primaryListing, ...listingRows.filter(listing => listing.ticker !== ticker)]
+        : listingRows;
       const productMetrics = Array.isArray(product.metrics) ? product.metrics : [];
       const performance = (period: string) => {
         const aliases: Record<string, string[]> = {
@@ -343,6 +384,10 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       const ter = asNumberText(data.TER);
       return [{
         ticker,
+        exchangePlace: exchangeBySuffix[tickerSuffix] ?? null,
+        listings: orderedListingRows,
+        declaredListingPlaces,
+        listingPlaceMismatch,
         wkn: asText(data.WKN),
         name,
         isin,
@@ -375,8 +420,11 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       return !/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin);
     }).length;
     const duplicateIsinCount = mapped.length - uniqueProducts.length;
+    const missingNameCount = visibleProducts.filter(product => !asText(product.characteristics?.SHARE_MARKETING_NAME)).length;
     const complete = uniqueProducts.length > 500
+      && uniqueProducts.length === visibleProducts.length
       && missingIsinCount === 0
+      && missingNameCount === 0
       && duplicateIsinCount === 0
       && uniqueProducts.every(product => Boolean(product.isin && product.name));
     const filtered = search
@@ -393,7 +441,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       retrievedAt,
       sourceTotal: uniqueProducts.length,
       productCount: uniqueProducts.length,
-      listingCount: mapped.length,
+      listingCount: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
       returnedCount: filtered.length,
       pageCount: 1,
       completeness: complete ? "complete" : "partial",
@@ -405,6 +453,15 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         uniqueVisibleIsinCount: uniqueProducts.length,
         missingNavCount: uniqueProducts.filter(product => !product.nav).length,
         navWithoutPublicationDateCount: uniqueProducts.filter(product => Boolean(product.nav) && !product.navDate).length,
+        productsWithTicker: uniqueProducts.filter(product => Boolean(product.ticker)).length,
+        productsWithCurrency: uniqueProducts.filter(product => /^[A-Z]{3}$/.test(product.currency)).length,
+        productsWithTer: uniqueProducts.filter(product => product.ongoingCharges !== null).length,
+        productsWithSrri: uniqueProducts.filter(product => product.srri !== null).length,
+        productsWithListing: uniqueProducts.filter(product => Boolean(product.listings?.length)).length,
+        productsWithListingPlaceMismatch: uniqueProducts.filter(product => product.listingPlaceMismatch).length,
+        missingNameCount,
+        totalDistinctListings: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
+        listingsWithoutRecognizedVenue: uniqueProducts.reduce((total, product) => total + (product.listings ?? []).filter(listing => !listing.exchangePlace).length, 0),
         performanceCoverage: {
           ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
           oneYear: uniqueProducts.filter(product => product.performance1y !== null).length,

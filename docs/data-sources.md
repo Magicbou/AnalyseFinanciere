@@ -4,16 +4,33 @@
 
 Source primaire utilisée par le connecteur :
 - https://www.amundietf.fr/fr/particuliers/produits-etf/recherche
-- Consultation du catalogue : 27 novembre 2026
-- Le moteur de recherche Amundi affichait 654 produits sur cette page à cette date.
+- API observée : `POST https://www.amundietf.fr/mapi/ProductAPI/getProductsData`
+- Contexte de requête : France (`FRA`), profil `RETAIL`, langue française.
+- Audit réel exécuté le 28 novembre 2026 dans GitHub Actions.
 
-Le connecteur Cloudflare Pages lit les lignes de résultats et extrait les champs réellement présents : ticker tel que publié, WKN, nom, ISIN, devise de part, frais de gestion affichés, encours affiché, classification SFDR, exposition, valeur liquidative et date de VL, performances YTD et 1 an.
+### Audit API observé le 28 novembre 2026
 
-L'ISIN identifie le produit/compartiment dans InvestPilot. Le ticker accompagné du suffixe de place identifie la ligne de cotation publiée. Les lignes sont regroupées par ISIN et peuvent être dépliées dans l'interface.
+La requête POST a répondu HTTP 200 avec un tableau JSON exploitable :
+- 656 enregistrements API, dont 655 produits actifs.
+- 654 produits visibles pour le contexte France / RETAIL.
+- 654 ISIN valides et distincts ; 0 ISIN invalide et 0 doublon.
+- Pour les 654 produits : devise, VL, date de VL et TER étaient présents. Le champ SRRI était présent dans la réponse brute, mais seuls 607/654 produits fournissaient une valeur exploitable sur l'échelle 1–7 utilisée par l'interface ; les autres restent indisponibles pour cet indicateur.
+- Les champs génériques `TICKER` et `EXCHANGE_PLACE` étaient absents (0/654). Les informations de cotation sont exposées dans `MAIN_LISTINGS` (objet code pays → ticker suffixé) et `LISTING_PLACES` (liste de places), présents pour 654/654 produits.
+- 1 550 tickers distincts sont extraits de `MAIN_LISTINGS` pour les 654 ISIN. Après rapprochement des suffixes BW → BX Swiss et PW → WSE, 1 541 lignes disposent d'une place reconnue ; 9 lignes restent non classées, avec les suffixes SP, IX et GF. Ces suffixes ne sont pas assimilés à une place tant qu'ils ne sont pas rapprochés.
+- Le contrôle conservateur vérifie que chaque place inférée depuis un suffixe connu figure dans `LISTING_PLACES`. Résultat du dernier test Worker : 0 écart sur 654 produits. Les 9 lignes aux suffixes inconnus restent non vérifiées et ne sont pas forcées dans une place.
+- Couverture des performances cumulées retournées par l'API : YTD 599/654, 1 an 593/654, 3 ans 491/654, 5 ans 416/654, 10 ans 240/654. Une valeur absente reste indisponible ; elle n'est jamais estimée.
+
+### Cotations et limites de rapprochement
+
+Le connecteur conserve les tickers distincts contenus dans `MAIN_LISTINGS` pour chaque ISIN, en regroupant les codes pays qui répètent le même ticker. Le suffixe du ticker est rapproché d'une table de places connue (FP, GY, LN, IM, SW, NA, BB, SM, GR, SS, BW, PW). Les codes BW et PW ont été rapprochés respectivement de BX Swiss et WSE à partir des codes pays CHE/POL dans `MAIN_LISTINGS` et des places déclarées par Amundi. Le suffixe SS est rapproché de Nasdaq Stockholm ; le libellé déclaré OMX est normalisé vers cette même place. Les places déclarées dans `LISTING_PLACES` peuvent être plus nombreuses que les tickers principaux de `MAIN_LISTINGS` : le contrôle exige donc que chaque place inférée soit déclarée, sans exiger l'égalité des deux listes. Les suffixes inconnus restent non vérifiés dans l'audit.
+
+Cette extraction donne les principales cotations publiées par Amundi ; elle ne prouve pas à elle seule que la liste couvre toutes les lignes réellement négociables, ni que chaque symbole tiers correspond à l'ISIN. Le rapprochement indépendant ISIN + ticker + MIC et la validation des historiques restent obligatoires avant certification.
+
+L'ISIN identifie le produit/compartiment ; chaque ticker/place identifie une ligne de cotation distincte. L'interface regroupe les cotations par ISIN et permet de les déplier.
 
 ### Contrôle d'exhaustivité
 
-Le nombre annoncé par Amundi et le nombre de lignes réellement extraites sont comparés. La réponse API indique `completeness: complete` uniquement si les deux nombres concordent. Sinon, elle indique `partial`. Le connecteur suit les liens de pagination présents dans le HTML de la page ; si Amundi ne publie pas ces liens dans la réponse HTML, la collecte doit être complétée par le mécanisme officiel d'export avant de revendiquer l'exhaustivité.
+Le statut de complétude exige que tous les produits visibles retournés par l'API soient mappés, nommés, dotés d'un ISIN valide et sans doublon. Le seuil minimal de 500 produits sert de garde-fou contre une réponse anormalement tronquée ; il ne remplace pas une preuve indépendante de l'univers complet Amundi. La complétude du catalogue ISIN ne certifie ni les cotations, ni les cours, ni les historiques.
 
 Les champs absents restent vides. Aucun ticker, ISIN, frais, cours ou historique n'est fabriqué.
 
@@ -65,3 +82,57 @@ Limite importante : l'endpoint de graphique Yahoo Finance est public mais non do
 Les graphiques assurance-vie utilisent les taux annuels publiés du fonds euros dans le jeu de données ouvert « taux des fonds euros des contrats d'assurance vie et PER ». Ils ne décrivent ni les unités de compte, ni les performances du contrat complet. Les années sans taux publié restent visibles comme « n.c. » et ne sont ni interpolées ni estimées.
 
 La collecte Euronext différée toutes les 15 minutes n'est pas un historique intraday : la publication réglementaire a jusqu'à 15 minutes de délai et les fichiers de transactions récents ne constituent pas une base historique durable. Aucun relevé intraday n'est reconstitué artificiellement.
+
+
+## Règle qualité obligatoire — ETF (à appliquer à chaque ISIN et à chaque cotation)
+
+Aucune valeur ETF ne doit être affichée comme vérifiée sur la seule base d'une correspondance de ticker supposée. Cette règle s'applique à l'ensemble du catalogue, et pas uniquement à un échantillon ou aux ETF Amundi.
+
+### Identité et rapprochement
+- L'ISIN est l'identifiant de la part/fonds ; il ne suffit pas à identifier une ligne de cotation.
+- Chaque cotation doit être décrite par le triplet ISIN + ticker exact publié par l'émetteur + place/MIC, avec devise et type de cotation.
+- Une conversion de suffixe (par exemple « FP » vers « .PA ») est une hypothèse technique, pas une preuve d'identité.
+- Avant d'associer un historique à un ISIN, vérifier que la source de marché retourne une identité de cotation compatible (symbole, place, devise) et que cette ligne est explicitement rattachée à l'ISIN dans une source officielle. Si le rapprochement n'est pas démontré, refuser la série et afficher « non vérifié »/« indisponible ».
+
+### Hiérarchie des sources
+1. Émetteur/gestionnaire (Amundi pour ses fonds) : identité, caractéristiques de la part, devise, politique de distribution, valeur liquidative, dates de VL, distributions et performances officielles publiées.
+2. Place de cotation officielle : transactions/cours de marché et métadonnées de cotation, dans la limite des droits et délais documentés.
+3. Fournisseur tiers (ex. Yahoo Finance) : source secondaire de série historique uniquement après validation instrument par instrument ; ne jamais la présenter comme source officielle de la place ou de l'émetteur.
+
+### Séries et calculs à ne pas confondre
+- VL, cours de clôture coté, cours ajusté et performance officielle sont quatre notions distinctes.
+- Une VL Amundi ne doit jamais être présentée comme un cours négocié.
+- Un cours ajusté tiers ne doit pas être présenté comme une VL ni comme une performance officielle.
+- Pour une part distribuante, vérifier le traitement des dividendes et fractionnements. Si la série ajustée, les distributions et leur réinvestissement ne sont pas documentés et contrôlés, ne pas qualifier le rendement de « total return ».
+- Les périodes, devises, dates de début/fin et conventions de calcul doivent être visibles et cohérentes. Aucun remplissage, interpolation, extrapolation ou remplacement silencieux d'une donnée absente.
+
+### Statut de validation par donnée
+Chaque série affichée doit exposer au minimum : ISIN, ticker et place/MIC rapprochés, source et URL, nature de la donnée (VL/cours/clôture ajustée/performance officielle), devise, date de l'observation la plus récente, date de récupération, statut temps réel/différé/EOD, méthode de calcul et statut de validation.
+- « Vérifié » uniquement si l'identité, la provenance, la devise, les dates et la méthode ont passé les contrôles.
+- « Partiellement vérifié » si un contrôle secondaire manque ; afficher explicitement lequel et ne pas présenter la donnée comme certifiée.
+- « Non vérifié » ou « indisponible » si l'identité ou la provenance ne peut pas être démontrée ; ne pas tracer de courbe ni calculer de performance à partir de cette série.
+
+### Audit exhaustif avant certification du catalogue
+L'audit doit couvrir 100 % des ISIN du catalogue et 100 % des lignes de cotation utilisées dans les graphiques, et non un simple échantillon. Pour chaque ligne, conserver le résultat de résolution, la source consultée, les champs comparés, l'horodatage, les écarts et la décision. Les échecs et absences doivent être comptés et consultables. La complétude du catalogue ne signifie pas que les historiques ou les cotations sont validés.
+
+### État réel au 28 novembre 2026
+- Le catalogue et les caractéristiques sont récupérés depuis l'API du site officiel Amundi.
+- Le graphique ETF du code actuel interroge Yahoo Finance en construisant le symbole à partir du ticker Amundi et d'une table de suffixes. Le code valide le format de l'ISIN, mais ne démontre pas actuellement que le symbole Yahoo retourné correspond à cet ISIN et à la ligne/place exacte.
+- En conséquence, les historiques Yahoo ne sont pas encore certifiés instrument par instrument. Ils ne doivent pas être décrits comme « validés » tant que le rapprochement exhaustif ci-dessus n'est pas implémenté et exécuté.
+- La fiche officielle Amundi et l'historique de VL doivent être privilégiés pour contrôler la part. Les cours boursiers restent une série séparée.
+
+Cette règle est bloquante : aucune couverture de 654 produits, aucun taux de réussite global et aucune courbe ne peut être qualifié de fiable si les lignes concernées n'ont pas passé leurs propres contrôles.
+
+
+## Affichage obligatoire du statut de certification
+
+Le libellé de statut de chaque donnée (et non un badge global qui masquerait les différences entre champs) utilise exactement trois niveaux :
+- **Vert — Certifié** : contrôles d'identité, source primaire, rapprochement indépendant quand disponible, devise, dates, fraîcheur et méthode tous satisfaits. Le libellé affiché est « Certifié ».
+- **Orange — Partiellement vérifié** : une partie des contrôles est satisfaite, mais au moins un contrôle important reste manquant ou non concluant. Le libellé affiché est « Partiellement vérifié », avec le contrôle manquant explicité.
+- **Rouge — Non vérifié** : aucune vérification suffisante, identité/provenance non démontrée, source invalide ou donnée indisponible. Le libellé affiché est « Non vérifié » ou « Indisponible » selon le cas. Une série rouge ne doit pas alimenter un graphique ni un calcul de performance.
+
+Le statut est attribué **par donnée et par période/série**, jamais par fournisseur entier, par fonds entier ou par simple présence dans le catalogue. Une donnée officielle Amundi peut être certifiée pour la VL publiée à une date donnée, sans certifier automatiquement le cours coté ni l'historique tiers du même ETF. Une donnée manuelle est non vérifiée tant que ses justificatifs n'ont pas été contrôlés.
+
+État de l'interface au 28 novembre 2026 : les statuts sont maintenant séparés par famille de données dans chaque fiche ETF. La VL Amundi est verte uniquement si sa valeur est numérique, positive et accompagnée d'une date publiée ; le SRRI est vert uniquement si la valeur est comprise entre 1 et 7. Les performances restent orange lorsqu'au moins une période est publiée, car la couverture varie selon les horizons. Les cotations sont rouges en cas de suffixe non reconnu ou d'écart avec les places déclarées, sinon orange tant que le MIC n'est pas rapproché indépendamment. Les cours et historiques restent rouges jusqu'à validation ISIN + ticker + MIC. Le statut des performances est encore agrégé par famille et devra être décliné période par période avant certification fine.
+
+Les couleurs ne remplacent jamais le texte : toujours afficher le libellé explicite, accessible et compréhensible sans couleur. Les mêmes règles doivent s'appliquer dans le catalogue, les graphiques, les fiches détaillées, les comparaisons et les exports.

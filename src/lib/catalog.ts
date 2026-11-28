@@ -8,6 +8,12 @@ export type AmundiCatalogProduct = {
   sourceType?: "amundi" | "manual";
   manualSource?: string | null;
   manualAddedAt?: string | null;
+  certificationStatus?: "certified" | "partial" | "unverified";
+  certificationReason?: string | null;
+  exchangePlace?: string | null;
+  listings?: { ticker: string; exchangePlace: string | null; countryCodes: string[] }[];
+  declaredListingPlaces?: string[];
+  listingPlaceMismatch?: boolean;
 };
 
 export type AmundiCatalogResponse = {
@@ -25,6 +31,16 @@ export type AmundiCatalogResponse = {
     duplicateIsinCount: number;
     missingNavCount: number;
     navWithoutPublicationDateCount: number;
+    productsWithTicker?: number;
+    productsWithCurrency?: number;
+    productsWithTer?: number;
+    productsWithSrri?: number;
+    productsWithListing?: number;
+    productsWithListingPlaceMismatch?: number;
+    missingNameCount?: number;
+    totalDistinctListings?: number;
+    listingsWithoutRecognizedVenue?: number;
+    performanceCoverage?: { ytd: number; oneYear: number; threeYears: number; fiveYears: number; tenYears: number };
     country: string;
     countryCode: string;
     profile: string;
