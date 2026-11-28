@@ -190,8 +190,7 @@ function App() {
   const [historyByIsin, setHistoryByIsin] = useState<Record<string,EuronextHistory>>({});
   const [historyLoadingIsin, setHistoryLoadingIsin] = useState<string|null>(null);
   const [historyOpenIsin, setHistoryOpenIsin] = useState<string|null>(null);
-  const [dashboardHistoryIsin, setDashboardHistoryIsin] = useState<string>("");
-  const [dashboardHistoryPeriod, setDashboardHistoryPeriod] = useState<MarketPeriod>("year");
+  const [dashboardHistoryPeriods, setDashboardHistoryPeriods] = useState<Record<string,MarketPeriod>>({});
   const [assuranceHistorySlug, setAssuranceHistorySlug] = useState<string|null>(null);
   const [assuranceHistoryBySlug,setAssuranceHistoryBySlug]=useState<Record<string,AssuranceHistoryResponse>>({});
   const [assuranceHistoryLoadingSlug,setAssuranceHistoryLoadingSlug]=useState<string|null>(null);
@@ -240,11 +239,6 @@ function App() {
       const data = await response.json() as AmundiCatalogResponse;
       if (!response.ok || data.status !== "ok") throw new Error(data.status === "unparsed_source" ? "La page Amundi a changé de format. Aucune donnée n'a été importée." : "La source Amundi est momentanément indisponible.");
       setCatalog(data);
-      const firstChartable = data.products.find(product => Boolean(product.ticker));
-      if (firstChartable) {
-        setDashboardHistoryIsin(current => current || firstChartable.isin);
-        if (!historyByIsin[firstChartable.isin]) void loadEtfHistory(firstChartable);
-      }
       await loadEuronext(data.products);
     } catch (error) {
       setCatalogError(error instanceof Error ? error.message : "Erreur inconnue lors du chargement.");
@@ -367,7 +361,6 @@ function App() {
   const removeManualProduct = (isin: string) => setManualProducts(current => current.filter(product => product.isin !== isin));
   const resetFilters = () => { setSearch(""); setFilters(emptyFilters); };
   const hasFilters = search.length > 0 || Object.values(filters).some(v=>v!=="Toutes");
-  const dashboardHistoryProduct = catalog?.products.find(product => product.isin === dashboardHistoryIsin) ?? catalog?.products.find(product => Boolean(product.ticker));
   const nav = [
     { id: "overview" as const, label: "Vue d'ensemble", icon: ChartNoAxesCombined },
     { id: "etfs" as const, label: "Catalogue ETF", icon: Layers3 },
@@ -394,18 +387,21 @@ function App() {
         <section className="section-heading"><div><span className="eyebrow">SITUATION ACTUELLE</span><h2>Vos indicateurs</h2></div><span className="muted small">En attente de connexion aux sources</span></section>
         <div className="metric-grid"><article className="metric-card"><div className="metric-label">Portefeuille analysé <Wallet size={17}/></div><div className="metric-value">—</div><div className="metric-note">Aucune donnée importée</div></article><article className="metric-card"><div className="metric-label">ETF Amundi <FileSpreadsheet size={17}/></div><div className="metric-value">{catalog?.sourceTotal ?? "—"}</div><div className="metric-note">Catalogue officiel à synchroniser</div></article><article className="metric-card"><div className="metric-label">Dernière actualisation <Activity size={17}/></div><div className="metric-value">—</div><div className="metric-note">Pas de flux de marché connecté</div></article><article className="metric-card"><div className="metric-label">Alertes de fiabilité <CircleAlert size={17}/></div><div className="metric-value">—</div><div className="metric-note">Contrôles en cours de construction</div></article></div>
         <section className="fx-section dashboard-history-section">
-          <div className="section-heading"><div><span className="eyebrow">MARCHÉS · HISTORIQUES</span><h2>Graphiques de performance</h2><p className="muted small">Historique de cours du support sélectionné. Les données manquantes restent manquantes : aucune interpolation.</p></div>
-            <div className="dashboard-chart-controls">
-              <label htmlFor="dashboard-history-select" className="muted small">ETF à afficher</label>
-              <select id="dashboard-history-select" value={dashboardHistoryProduct?.isin ?? ""} onChange={event=>{const product=catalog?.products.find(item=>item.isin===event.target.value);if(!product)return;setDashboardHistoryIsin(product.isin);if(!historyByIsin[product.isin])void loadEtfHistory(product);}}>
-                {(catalog?.products.filter(product=>Boolean(product.ticker)) ?? []).map(product=><option key={product.isin} value={product.isin}>{product.name} · {product.isin}</option>)}
-              </select>
-            </div>
-          </div>
-          {!catalog&&!loading?<div className="history-empty">Le graphique sera disponible après le chargement du catalogue ETF.</div>:null}
-          {loading&&!catalog?<div className="history-empty">Chargement du catalogue et de l’historique…</div>:null}
-          {catalog&&dashboardHistoryProduct?(historyLoadingIsin===dashboardHistoryProduct.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[dashboardHistoryProduct.isin]?<MarketHistoryChart title={dashboardHistoryProduct.name} history={historyByIsin[dashboardHistoryProduct.isin]} period={dashboardHistoryPeriod} onPeriodChange={setDashboardHistoryPeriod}/>:<div className="history-empty">Aucun historique disponible pour ce support. La source et la cotation doivent être vérifiées avant d’afficher une courbe.</div>):null}
-          {catalog&&(!catalog.products.some(product=>Boolean(product.ticker)))?<div className="history-empty">Aucun ETF avec ticker exploitable : impossible de tracer une courbe fiable.</div>:null}
+          <div className="section-heading"><div><span className="eyebrow">MARCHÉS · HISTORIQUES</span><h2>Un graphique par ETF</h2><p className="muted small">Chaque ETF dispose de son propre historique, identifié par ISIN et cotation. Les historiques sont chargés individuellement à la demande pour éviter 654 appels simultanés. Aucune valeur manquante ne sera inventée ou interpolée.</p></div></div>
+          {!catalog&&!loading?<div className="history-empty">Les graphiques seront disponibles après le chargement du catalogue ETF.</div>:null}
+          {loading&&!catalog?<div className="history-empty">Chargement du catalogue ETF…</div>:null}
+          {catalog&&<div className="dashboard-etf-chart-list">
+            {(catalog.products.filter(product=>Boolean(product.ticker))).map(product=>{
+              const history=historyByIsin[product.isin];
+              const isLoading=historyLoadingIsin===product.isin;
+              const period=dashboardHistoryPeriods[product.isin]??"year";
+              return <article className="dashboard-etf-chart-card" key={product.isin}>
+                <div className="dashboard-etf-chart-title"><div><strong>{product.name}</strong><small>ISIN : {product.isin} · Ticker : {product.ticker} · {product.currency??"Devise non renseignée"}</small></div><button className="secondary-button" type="button" disabled={historyLoadingIsin!==null||Boolean(history?.points?.length)} onClick={()=>void loadEtfHistory(product)}>{isLoading?<><RefreshCw size={14} className="spin"/> Chargement…</>:history?.points?.length?"Historique chargé":"Charger le graphique"}</button></div>
+                {history?.points?.length?<MarketHistoryChart title={product.name} history={history} period={period} onPeriodChange={next=>setDashboardHistoryPeriods(current=>({...current,[product.isin]:next}))}/>:history?<div className="history-empty">{history.message??"Aucun historique exploitable pour cette cotation."}</div>:<div className="dashboard-etf-chart-placeholder">Graphique indépendant de cet ETF · historique non encore chargé</div>}
+              </article>;
+            })}
+          </div>}
+          {catalog&&catalog.products.filter(product=>Boolean(product.ticker)).length===0?<div className="history-empty">Aucun ETF avec ticker exploitable : impossible de tracer une courbe fiable.</div>:null}
         </section>
         <section className="fx-section"><div className="section-heading"><div><span className="eyebrow">REPÈRES DE CHANGE</span><h2>Références quotidiennes BCE</h2></div><button className="secondary-button" onClick={()=>void loadFx()} disabled={fxLoading}><RefreshCw size={14}/> Actualiser</button></div><div className="fx-grid">{fxData?.observations.map(item=><article className="fx-card" key={item.currency}><div className="fx-currency"><Globe2 size={15}/> EUR / {item.currency}</div><strong>{item.status==="ok"&&item.rate!==null?item.rate.toLocaleString("fr-FR",{minimumFractionDigits:4,maximumFractionDigits:4}):"Indisponible"}</strong><small>{item.observationDate?("Référence du "+new Date(item.observationDate+"T00:00:00Z").toLocaleDateString("fr-FR")):"Aucune observation récente"}</small></article>) || <div className="fx-empty">{fxLoading?"Chargement des taux BCE…":fxError||"Données BCE non disponibles"}</div>}</div><p className="fx-source">Source : <a href="https://data.ecb.europa.eu/data/datasets/EXR" target="_blank" rel="noreferrer">Banque centrale européenne</a> · Taux de référence quotidiens, non assimilables à des cours de transaction. Collecte : {fxData?.retrievedAt?new Date(fxData.retrievedAt).toLocaleString("fr-FR"):"en attente"} · Toute observation de plus de 7 jours est masquée.</p></section>
         <section className="section-heading"><div><span className="eyebrow">MÉTHODE</span><h2>Notre règle de décision</h2></div><span className="tag"><ShieldCheck size={14}/> Factuel uniquement</span></section>
