@@ -405,6 +405,10 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         uniqueVisibleIsinCount: uniqueProducts.length,
         missingNavCount: uniqueProducts.filter(product => !product.nav).length,
         navWithoutPublicationDateCount: uniqueProducts.filter(product => Boolean(product.nav) && !product.navDate).length,
+        productsWithTicker: uniqueProducts.filter(product => Boolean(product.ticker)).length,
+        productsWithCurrency: uniqueProducts.filter(product => /^[A-Z]{3}$/.test(product.currency)).length,
+        productsWithTer: uniqueProducts.filter(product => product.ongoingCharges !== null).length,
+        productsWithSrri: uniqueProducts.filter(product => product.srri !== null).length,
         performanceCoverage: {
           ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
           oneYear: uniqueProducts.filter(product => product.performance1y !== null).length,
