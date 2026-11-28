@@ -25,24 +25,29 @@ function exchangeFromTicker(ticker: string): string {
 function unique(values: (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((v): v is string => Boolean(v && v.trim())))].sort((a,b)=>a.localeCompare(b,"fr"));
 }
-function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
-  // Sans statut explicite issu des contrôles, rester conservateur.
-  const status = product.certificationStatus
-    ?? (product.sourceType === "manual" ? "unverified" : "partial");
-  const labels = {
-    certified: "Certifié",
-    partial: "Partiellement vérifié",
-    unverified: "Non vérifié"
-  } as const;
-  const detail = product.certificationReason
-    ?? (status === "certified"
-      ? "Les contrôles de certification associés à cette donnée ont été validés."
-      : status === "partial"
-        ? "Source émetteur identifiée ; rapprochement indépendant de l'instrument/place et contrôles exhaustifs encore requis."
-        : "Identité, provenance et justificatifs non suffisamment contrôlés.");
-  return <span className={`certification-label certification-${status}`} title={detail} aria-label={`Statut de certification : ${labels[status]}. ${detail}`}>
-    <i aria-hidden="true"/>{labels[status]}
+type CertificationStatus = "certified" | "partial" | "unverified";
+function CertificationBadge({ name, status, detail }: { name:string; status:CertificationStatus; detail:string }) {
+  const labels = { certified:"Certifié", partial:"Partiellement vérifié", unverified:"Non vérifié" } as const;
+  return <span className={`certification-label certification-${status}`} title={detail} aria-label={`${name} : ${labels[status]}. ${detail}`}>
+    <i aria-hidden="true"/><span>{name} · {labels[status]}</span>
   </span>;
+}
+function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
+  const manual = product.sourceType === "manual";
+  const ficheStatus = product.certificationStatus ?? (manual ? "unverified" : "partial");
+  const validNav = !manual && Number.isFinite(Number(product.nav)) && Number(product.nav) > 0 && Boolean(product.navDate);
+  const validSrri = !manual && /^[1-7]$/.test(product.srri ?? "");
+  const performanceCount = [product.performanceYtd,product.performance1y,product.performance3y,product.performance5y,product.performance10y].filter(value => value !== null && value !== undefined).length;
+  const listings = product.listings ?? [];
+  const unknownListings = listings.filter(listing => !listing.exchangePlace).length;
+  return <div className="quality-status-list">
+    <CertificationBadge name="Fiche" status={ficheStatus} detail={product.certificationReason ?? (manual ? "Ajout manuel : source et justificatifs non contrôlés." : "Fiche issue de l'API officielle Amundi ; certains contrôles de rapprochement restent à effectuer.")}/>
+    <CertificationBadge name="VL Amundi" status={validNav ? "certified" : "unverified"} detail={validNav ? "Valeur numérique positive et date publiées par l'émetteur Amundi pour cet ISIN." : "Valeur liquidative ou date de publication absente, invalide ou non vérifiée."}/>
+    <CertificationBadge name="SRRI" status={validSrri ? "certified" : "unverified"} detail={validSrri ? "Valeur publiée par Amundi et conforme à l'échelle SRRI 1 à 7." : "Aucune valeur SRRI exploitable sur l'échelle 1 à 7."}/>
+    <CertificationBadge name="Performances" status={performanceCount ? "partial" : "unverified"} detail={performanceCount ? `${performanceCount}/5 périodes publiées par Amundi ; les périodes absentes ne sont ni estimées ni interpolées.` : "Aucune performance officielle exploitable dans la réponse Amundi."}/>
+    <CertificationBadge name="Cotations" status={!manual && listings.length ? "partial" : "unverified"} detail={listings.length ? `${listings.length} ticker(s) distinct(s) dans MAIN_LISTINGS ; ${unknownListings} suffixe(s) non reconnu(s). Rapprochement indépendant du MIC encore requis.` : "Aucune cotation exploitable ou ajout manuel non contrôlé."}/>
+    <CertificationBadge name="Cours / historique" status="unverified" detail="Aucun rapprochement exhaustif ISIN + ticker + MIC n'autorise encore à certifier les cours ou les historiques tiers."}/>
+  </div>;
 }
 
 function groupProducts(products: AmundiCatalogProduct[]) {
@@ -409,7 +414,7 @@ function App() {
           <button className="reset-button" onClick={resetFilters} disabled={!hasFilters}><FilterX size={15}/> Réinitialiser</button>
         </div>}
         <div className="catalog-summary"><div><strong>{filtered.length} lignes affichées</strong><span> · {groups.length} ISIN dans le résultat filtré</span></div><span className={`data-status ${catalog?.completeness==="complete"?"verified":"warning"}`}><i/>{catalog?.completeness==="complete"?"ISIN contrôlés : catalogue France / RETAIL":"Contrôle ISIN incomplet : exhaustivité non démontrée"}</span></div>
-        <div className="certification-legend" aria-label="Légende des statuts de vérification"><strong>Fiabilité des données</strong><span className="certification-label certification-certified"><i aria-hidden="true"/>Certifié</span><span className="certification-label certification-partial"><i aria-hidden="true"/>Partiellement vérifié</span><span className="certification-label certification-unverified"><i aria-hidden="true"/>Non vérifié</span><small>Statut de la fiche produit ; il ne certifie pas automatiquement chaque cours, VL, performance ou historique.</small></div>
+        <div className="certification-legend" aria-label="Légende des statuts de vérification"><strong>Fiabilité des données</strong><span className="certification-label certification-certified"><i aria-hidden="true"/>Certifié</span><span className="certification-label certification-partial"><i aria-hidden="true"/>Partiellement vérifié</span><span className="certification-label certification-unverified"><i aria-hidden="true"/>Non vérifié</span><small>Les statuts sont attribués par famille de données : une VL ou un SRRI certifié ne certifie pas les cours ni les historiques.</small></div>
         {catalog?.audit&&<div className="catalog-audit-grid" aria-label="Contrôle d'exhaustivité du catalogue Amundi">
           <div><small>Enregistrements de l'API</small><strong>{catalog.audit.apiProductRecords}</strong></div>
           <div><small>Produits actifs Amundi</small><strong>{catalog.audit.activeProductRecords}</strong></div>
