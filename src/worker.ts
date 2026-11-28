@@ -886,9 +886,16 @@ async function getAssuranceVieContracts(env: Env): Promise<Response> {
       performanceEndYear,
       rateDefinition: "Taux du fonds euros nets des frais de gestion du contrat et bruts des prélèvements sociaux ; bonus conditionnels non inclus.",
       contractCount: contracts.length,
+      sourceCoverage: {
+        feeRows: feeRows.length,
+        feeAssuranceVieRows: feeRows.filter(row => assuranceVieType(row.type ?? "")).length,
+        euroRows: euroRows.length,
+        euroAssuranceVieRows: euroRows.filter(row => assuranceVieType(row.type ?? "")).length,
+        coverageNotice: "Référentiel issu des contrats recensés dans les deux jeux de données Savoir Placer ; il ne constitue pas un inventaire exhaustif et certifié de tout le marché français."
+      },
       history: { layer: 'euro_fund', status: historyStatus, processedRows: historyStored, endpoint: '/api/assurance-vie/history?slug={contract_slug}' },
       contracts
-    }, 200, { "Cache-Control": "public, max-age=300, s-maxage=900" });
+    }, 200, { "Cache-Control": "no-store" });
   } catch (error) {
     return json({
       status: "source_unavailable",
