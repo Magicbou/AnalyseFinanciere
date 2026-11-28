@@ -320,6 +320,21 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         || asText(Object.values(listings)[0])
         || asText(data.MNEMO);
       const tickerSuffix = ticker.trim().split(/\s+/).pop()?.toUpperCase() ?? "";
+      const declaredListingPlaces = Array.isArray(data.LISTING_PLACES)
+        ? data.LISTING_PLACES.map(asText).filter(Boolean)
+        : [];
+      const normalizePlace = (place: string) => {
+        const value = place.trim().toUpperCase();
+        if (value === "LSE") return "LONDON STOCK EXCHANGE";
+        if (value === "SIX") return "SIX SWISS EXCHANGE";
+        return value;
+      };
+      const inferredPlaces = [...new Set(listingRows.map(listing => listing.exchangePlace).filter((place): place is string => Boolean(place)))];
+      const declaredPlaceSet = new Set(declaredListingPlaces.map(normalizePlace));
+      const inferredPlaceSet = new Set(inferredPlaces.map(normalizePlace));
+      const listingPlaceMismatch = declaredPlaceSet.size > 0
+        && (declaredPlaceSet.size !== inferredPlaceSet.size
+          || [...declaredPlaceSet].some(place => !inferredPlaceSet.has(place)));
       const primaryListing = listingRows.find(listing => listing.ticker === ticker);
       const orderedListingRows = primaryListing
         ? [primaryListing, ...listingRows.filter(listing => listing.ticker !== ticker)]
@@ -365,6 +380,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         ticker,
         exchangePlace: exchangeBySuffix[tickerSuffix] ?? null,
         listings: orderedListingRows,
+        declaredListingPlaces,
+        listingPlaceMismatch,
         wkn: asText(data.WKN),
         name,
         isin,
@@ -397,8 +414,11 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       return !/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin);
     }).length;
     const duplicateIsinCount = mapped.length - uniqueProducts.length;
+    const missingNameCount = visibleProducts.filter(product => !asText(product.characteristics?.SHARE_MARKETING_NAME)).length;
     const complete = uniqueProducts.length > 500
+      && uniqueProducts.length === visibleProducts.length
       && missingIsinCount === 0
+      && missingNameCount === 0
       && duplicateIsinCount === 0
       && uniqueProducts.every(product => Boolean(product.isin && product.name));
     const filtered = search
@@ -432,6 +452,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         productsWithTer: uniqueProducts.filter(product => product.ongoingCharges !== null).length,
         productsWithSrri: uniqueProducts.filter(product => product.srri !== null).length,
         productsWithListing: uniqueProducts.filter(product => Boolean(product.listings?.length)).length,
+        productsWithListingPlaceMismatch: uniqueProducts.filter(product => product.listingPlaceMismatch).length,
+        missingNameCount,
         totalDistinctListings: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
         listingsWithoutRecognizedVenue: uniqueProducts.reduce((total, product) => total + (product.listings ?? []).filter(listing => !listing.exchangePlace).length, 0),
         performanceCoverage: {
