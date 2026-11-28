@@ -293,6 +293,11 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       }).format(date);
     };
 
+    const exchangeBySuffix: Record<string, string> = {
+      FP: "Euronext Paris", GY: "Xetra", LN: "London Stock Exchange",
+      IM: "Borsa Italiana", SW: "SIX Swiss Exchange", NA: "Euronext Amsterdam",
+      BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm"
+    };
     const mapped = visibleProducts.flatMap(product => {
       const data = product.characteristics ?? {};
       const isin = asText(data.ISIN).toUpperCase();
@@ -300,10 +305,21 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) || !name) return [];
       const listings = data.MAIN_LISTINGS && typeof data.MAIN_LISTINGS === "object"
         ? data.MAIN_LISTINGS as Record<string, unknown> : {};
+      const listingCountries = new Map<string, string[]>();
+      for (const [countryCode, rawTicker] of Object.entries(listings)) {
+        const listingTicker = asText(rawTicker);
+        if (!listingTicker) continue;
+        listingCountries.set(listingTicker, [...(listingCountries.get(listingTicker) ?? []), countryCode]);
+      }
+      const listingRows = [...listingCountries.entries()].map(([listingTicker, countryCodes]) => {
+        const suffix = listingTicker.trim().split(/\\s+/).pop()?.toUpperCase() ?? "";
+        return { ticker: listingTicker, exchangePlace: exchangeBySuffix[suffix] ?? null, countryCodes };
+      });
       const ticker = asText(listings[context.countryCode])
         || asText(listings.DEU)
         || asText(Object.values(listings)[0])
         || asText(data.MNEMO);
+      const tickerSuffix = ticker.trim().split(/\\s+/).pop()?.toUpperCase() ?? "";
       const productMetrics = Array.isArray(product.metrics) ? product.metrics : [];
       const performance = (period: string) => {
         const aliases: Record<string, string[]> = {
@@ -343,6 +359,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       const ter = asNumberText(data.TER);
       return [{
         ticker,
+        exchangePlace: exchangeBySuffix[tickerSuffix] ?? null,
+        listings: listingRows,
         wkn: asText(data.WKN),
         name,
         isin,
@@ -393,7 +411,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       retrievedAt,
       sourceTotal: uniqueProducts.length,
       productCount: uniqueProducts.length,
-      listingCount: mapped.length,
+      listingCount: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
       returnedCount: filtered.length,
       pageCount: 1,
       completeness: complete ? "complete" : "partial",
@@ -409,6 +427,9 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         productsWithCurrency: uniqueProducts.filter(product => /^[A-Z]{3}$/.test(product.currency)).length,
         productsWithTer: uniqueProducts.filter(product => product.ongoingCharges !== null).length,
         productsWithSrri: uniqueProducts.filter(product => product.srri !== null).length,
+        productsWithListing: uniqueProducts.filter(product => Boolean(product.listings?.length)).length,
+        totalDistinctListings: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
+        listingsWithoutRecognizedVenue: uniqueProducts.reduce((total, product) => total + (product.listings ?? []).filter(listing => !listing.exchangePlace).length, 0),
         performanceCoverage: {
           ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
           oneYear: uniqueProducts.filter(product => product.performance1y !== null).length,
