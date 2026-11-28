@@ -95,6 +95,9 @@ jobs:
             const listingRows = withIsin.flatMap(p => [...new Set(Object.values(p.characteristics?.MAIN_LISTINGS ?? {}).map(v => String(v ?? "").trim()).filter(Boolean))]);
             const suffixes = listingRows.map(ticker => ticker.split(/\s+/).pop()?.toUpperCase() ?? "");
             const unknownSuffixes = [...new Set(suffixes.filter(suffix => !knownSuffixes.has(suffix)))];
+            const unknownListingExamples = withIsin.flatMap(p => [...new Set(Object.values(p.characteristics?.MAIN_LISTINGS ?? {}).map(v => String(v ?? "").trim()).filter(Boolean))]
+              .filter(ticker => !knownSuffixes.has(ticker.split(/\s+/).pop()?.toUpperCase() ?? ""))
+              .map(ticker => ({ name: p.characteristics?.SHARE_MARKETING_NAME ?? null, isin: p.characteristics?.ISIN ?? null, ticker, listingPlaces: p.characteristics?.LISTING_PLACES ?? [] }))).slice(0, 25);
             console.log("POST validé : JSON + tableau products.");
             console.log(JSON.stringify({
               apiProductRecords: records.length,
@@ -118,6 +121,7 @@ jobs:
               listingTickersWithRecognizedSuffix: suffixes.filter(suffix => knownSuffixes.has(suffix)).length,
               listingTickersWithUnknownSuffix: suffixes.filter(suffix => !knownSuffixes.has(suffix)).length,
               unknownListingSuffixes: unknownSuffixes,
+              unknownListingExamples,
               metricsCoverage: Object.fromEntries(["YEAR_TO_DATE", "ONE_YEAR", "THREE_YEARS", "FIVE_YEARS", "TEN_YEARS"].map(period => [period, withIsin.filter(p => p.metrics?.some(m => ["SHARECUMULATIVEPERFORMANCE", "PERFORMANCE"].includes(String(m.indicator ?? "").toUpperCase()) && String(m.period ?? "").toUpperCase() === period && m.value !== null && m.value !== undefined)).length])),
               sample: withIsin.slice(0, 5).map(p => ({
                 name: p.characteristics?.SHARE_MARKETING_NAME ?? null,
