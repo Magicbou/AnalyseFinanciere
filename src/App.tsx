@@ -406,7 +406,12 @@ function App() {
           <div><small>ISIN distincts visibles</small><strong>{catalog.audit.uniqueVisibleIsinCount}</strong></div>
           <div><small>VL sans valeur</small><strong>{catalog.audit.missingNavCount}</strong></div>
           <div><small>VL sans date</small><strong>{catalog.audit.navWithoutPublicationDateCount}</strong></div>
-          <p>Règle : catalogue exhaustif pour le contexte France / profil institutionnel ; produits liquidés et produits masqués par les règles de visibilité exclus du décompte.</p>
+          <div><small>Fiches avec ticker</small><strong>{catalog.audit.productsWithTicker ?? "n.c."} / {catalog.audit.uniqueVisibleIsinCount}</strong></div>
+          <div><small>Devises valides</small><strong>{catalog.audit.productsWithCurrency ?? "n.c."} / {catalog.audit.uniqueVisibleIsinCount}</strong></div>
+          <div><small>Frais TER renseignés</small><strong>{catalog.audit.productsWithTer ?? "n.c."} / {catalog.audit.uniqueVisibleIsinCount}</strong></div>
+          <div><small>SRRI renseignés</small><strong>{catalog.audit.productsWithSrri ?? "n.c."} / {catalog.audit.uniqueVisibleIsinCount}</strong></div>
+          <div><small>Performances 1 an</small><strong>{catalog.audit.performanceCoverage?.oneYear ?? "n.c."} / {catalog.audit.uniqueVisibleIsinCount}</strong></div>
+          <p>Le contrôle ISIN valide le périmètre et l’unicité du catalogue ; la couverture des autres champs est mesurée séparément. Cela ne certifie pas les cours de marché ni les historiques.</p>
         </div>}
         {loading&&<div className="catalog-message"><RefreshCw className="spin" size={18}/> Chargement des données officielles Amundi…</div>}
         {catalogError&&<div className="catalog-error"><CircleAlert size={18}/><span>{catalogError}</span><button onClick={()=>void loadCatalog()}>Réessayer</button></div>}
