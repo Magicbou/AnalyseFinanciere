@@ -284,7 +284,7 @@ function App() {
   }, [catalog?.products, manualProducts]);
   const filtered = useMemo(() => products.filter(p => {
     const matchesVenue = filters.venue === "Toutes"
-      || (p.listings?.some(listing => listing.exchangePlace === filters.venue)
+      || (p.listings?.some(listing => (listing.exchangePlace || exchangeFromTicker(listing.ticker)) === filters.venue)
         ?? (p.exchangePlace === filters.venue || exchangeFromTicker(p.ticker) === filters.venue));
     return matchesAmundiSearch(p, search)
       && matchesAmundiFilters(p, { ...filters, venue: "Toutes" }, exchangeFromTicker(p.ticker))
@@ -293,7 +293,7 @@ function App() {
   const groups = useMemo(() => groupProducts(filtered), [filtered]);
   const currencies = unique(products.map(p=>p.currency));
   const venues = unique(products.flatMap(p => p.listings?.length
-    ? p.listings.map(listing => listing.exchangePlace)
+    ? p.listings.map(listing => listing.exchangePlace || exchangeFromTicker(listing.ticker))
     : [p.exchangePlace || exchangeFromTicker(p.ticker)]));
   const sfdrs = unique(products.map(p=>p.sfdr));
   const exposures = unique(products.map(p=>p.exposure));
@@ -408,7 +408,7 @@ function App() {
           <label className="filter-control"><span>Exposition publiée</span><select value={filters.exposure} onChange={e=>setFilters(p=>({...p,exposure:e.target.value}))}><option>Toutes</option>{exposures.map(v=><option key={v}>{v}</option>)}</select></label>
           <button className="reset-button" onClick={resetFilters} disabled={!hasFilters}><FilterX size={15}/> Réinitialiser</button>
         </div>}
-        <div className="catalog-summary"><div><strong>{filtered.length} lignes affichées</strong><span> · {groups.length} ISIN dans le résultat filtré</span></div><span className={`data-status ${catalog?.completeness==="complete"?"verified":"warning"}`}><i/>{catalog?.completeness==="complete"?"Audit complet : catalogue officiel France / RETAIL":"Audit incomplet : exhaustivité non démontrée"}</span></div>
+        <div className="catalog-summary"><div><strong>{filtered.length} lignes affichées</strong><span> · {groups.length} ISIN dans le résultat filtré</span></div><span className={`data-status ${catalog?.completeness==="complete"?"verified":"warning"}`}><i/>{catalog?.completeness==="complete"?"ISIN contrôlés : catalogue France / RETAIL":"Contrôle ISIN incomplet : exhaustivité non démontrée"}</span></div>
         <div className="certification-legend" aria-label="Légende des statuts de vérification"><strong>Fiabilité des données</strong><span className="certification-label certification-certified"><i aria-hidden="true"/>Certifié</span><span className="certification-label certification-partial"><i aria-hidden="true"/>Partiellement vérifié</span><span className="certification-label certification-unverified"><i aria-hidden="true"/>Non vérifié</span><small>Statut de la fiche produit ; il ne certifie pas automatiquement chaque cours, VL, performance ou historique.</small></div>
         {catalog?.audit&&<div className="catalog-audit-grid" aria-label="Contrôle d'exhaustivité du catalogue Amundi">
           <div><small>Enregistrements de l'API</small><strong>{catalog.audit.apiProductRecords}</strong></div>
