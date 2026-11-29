@@ -132,12 +132,15 @@ Sources officielles :
 
 Pour les autres places (Xetra, Londres, SIX, Milan, etc.), un fournisseur couvrant chaque marché sera nécessaire. Un fournisseur unique ne sera retenu qu'après vérification de la couverture, des horodatages, des droits d'affichage, de l'historique, du coût et des conditions de redistribution.
 
-## Statut de mise en service
+## Statut de mise en service au 29 novembre 2026
 
-- Catalogue Amundi : connecteur développé, validation d'exécution et d'exhaustivité encore requise.
-- Cours temps réel : non connecté ; aucun droit de marché ni identifiant fournisseur n'est configuré.
-- Cloudflare D1 : schéma initial présent dans `migrations/0001_initial.sql`, base et binding à créer.
-- Production : non validée tant que CI, collecte réelle, migration D1, sécurité et tests de déploiement ne sont pas passés.
+- Catalogue Amundi : le CI exécute le POST réel du site émetteur et contrôle le JSON, le nombre de produits, l'unicité des ISIN, la présence de lignes de cotation et un exemple de performance. Cela ne signifie pas que chaque champ est renseigné : les absences restent nulles et doivent rester visibles.
+- Transactions Euronext : fichier différé de dernière heure pour Paris uniquement ; ce n'est ni un flux temps réel ni une couverture des autres places.
+- Historiques Yahoo : séries quotidiennes utilisées pour les graphiques et le portefeuille, avec rapprochement ISIN/ticker et symbole, mais validation indépendante MIC/devise et droits d'accès/réutilisation encore incomplets. Ne pas les qualifier de cours certifiés.
+- Taux de change : références quotidiennes BCE, avec date d'observation et règle de fraîcheur de 7 jours.
+- Assurance-vie : jeux de données Savoir Placer publiés sur data.gouv.fr sous Licence Ouverte 2.0 ; chaque taux conserve sa source principale et sa date de relevé.
+- Cloudflare D1 : migrations versionnées dans `migrations/`; le CI applique désormais toutes les migrations à une base D1 locale et vérifie les tables et le curseur. Le binding de production est déclaré dans `wrangler.worker.toml`, mais cette revue n'a pas effectué de migration distante ni de déploiement.
+- Production : non validée par cet audit ; aucune fusion ni aucun déploiement n'ont été effectués.
 
 ## Étude préliminaire des fournisseurs de cours
 
