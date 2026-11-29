@@ -57,3 +57,18 @@ export function evaluateThresholdCrossing(
     shouldNotify: crossed !== null
   };
 }
+
+
+/**
+ * Portfolio alerts must use the unadjusted market close and the quote currency
+ * reported by the market-data provider. Never fall back to adjusted close.
+ */
+export function resolvePortfolioRawQuote(
+  rawClose: unknown,
+  currency: unknown
+): { price: number; currency: string } | null {
+  const normalizedCurrency = typeof currency === "string" ? currency.trim().toUpperCase() : "";
+  if (typeof rawClose !== "number" || !Number.isFinite(rawClose) || rawClose <= 0) return null;
+  if (!/^[A-Z]{3}$/.test(normalizedCurrency)) return null;
+  return { price: rawClose, currency: normalizedCurrency };
+}
