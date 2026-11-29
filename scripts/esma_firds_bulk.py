@@ -275,25 +275,20 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
         shard = shard_for_isin(listing["isin"])
         instrument = by_shard[shard].get(listing["isin"])
         metadata = {
-            "issuerLei": listing["issuerLei"],
             "fullName": listing["fullName"],
             "shortName": listing["shortName"],
             "cfiCode": listing["cfiCode"],
             "notionalCurrency": listing["notionalCurrency"],
         }
         if instrument is None:
-            instrument = {**metadata, "listings": []}
-            by_shard[shard][listing["isin"]] = instrument
-        elif any(instrument[key] != value for key, value in metadata.items()):
-            differences = {
-                key: {"first": instrument[key], "current": value}
-                for key, value in metadata.items()
-                if instrument[key] != value
+            instrument = {
+                "issuerLei": listing["issuerLei"],
+                "metadataCounts": {key: collections.Counter() for key in metadata},
+                "listings": [],
             }
-            raise EsmaSourceError(
-                f"Instrument metadata differs across MICs for ISIN {listing['isin']}: "
-                + json.dumps(differences, ensure_ascii=False, sort_keys=True)
-            )
+            by_shard[shard][listing["isin"]] = instrument
+        for key, value in metadata.items():
+            instrument["metadataCounts"][key][value] += 1
         instrument["listings"].append({
             "mic": listing["mic"],
             "referenceMic": listing["referenceMic"],
@@ -304,6 +299,7 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
             "tradingStartDate": listing["tradingStartDate"],
             "admissionRequestDate": listing["admissionRequestDate"],
             "tradingTerminationDate": listing["tradingTerminationDate"],
+            "_metadata": metadata,
         })
 
     if not by_pair or not lei_by_isin:
@@ -315,8 +311,20 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
     shard_manifest: dict[str, dict[str, Any]] = {}
     total_shard_bytes = 0
 
+    metadata_keys = ("fullName", "shortName", "cfiCode", "notionalCurrency")
     for shard, items in sorted(by_shard.items()):
         for instrument in items.values():
+            for key in metadata_keys:
+                counts = instrument.pop("metadataCounts")[key] if key == metadata_keys[0] else instrument["metadataCounts"][key]
+                non_empty = [(value, count) for value, count in counts.items() if value is not None]
+                common_value = sorted(non_empty, key=lambda item: (-item[1], str(item[0])))[0][0] if non_empty else None
+                instrument[key] = common_value
+                for listing in instrument["listings"]:
+                    value = listing["_metadata"][key]
+                    if value != common_value:
+                        listing[key + "Override"] = value
+            for listing in instrument["listings"]:
+                listing.pop("_metadata", None)
             instrument["listings"].sort(key=lambda row: row["mic"])
         payload = {
             "schemaVersion": 1,
