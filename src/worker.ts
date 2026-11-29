@@ -593,13 +593,91 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
 async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const isin = (url.searchParams.get("isin") ?? "").trim().toUpperCase();
-  const ticker = (url.searchParams.get("ticker") ?? "").trim().toUpperCase();
+  const requestedTicker = (url.searchParams.get("ticker") ?? "").trim().toUpperCase().replace(/\\s+/g, " ");
   if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin)) {
     return json({ status: "invalid_request", message: "ISIN invalide." }, 400);
   }
-  const symbol = yahooSymbolFromTicker(ticker);
+  if (!requestedTicker) {
+    return json({ status: "invalid_request", message: "Ticker de cotation manquant." }, 400);
+  }
+
+  // Resolve the ISIN/ticker pair against the issuer catalogue before contacting
+  // Yahoo. The browser-provided ticker is never trusted as an instrument identity.
+  let verifiedProduct: {
+    isin: string; ticker: string; exchangePlace: string | null; currency: string;
+    listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+  } | undefined;
+  try {
+    const catalogueRequest = new Request(
+      url.origin + "/api/catalog/amundi?q=" + encodeURIComponent(isin),
+      { method: "GET" }
+    );
+    const catalogueResponse = await getAmundiCatalog(catalogueRequest);
+    if (!catalogueResponse.ok) {
+      return json({
+        status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
+        verificationSource: AMUNDI_SOURCE,
+        message: "Le référentiel officiel Amundi est indisponible ou incomplet. Aucun historique n'est demandé ni affiché."
+      }, 503);
+    }
+    const catalogue = await catalogueResponse.json() as {
+      status?: string;
+      products?: Array<{
+        isin: string; ticker: string; exchangePlace: string | null; currency: string;
+        listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+      }>;
+    };
+    if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) {
+      return json({
+        status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
+        verificationSource: AMUNDI_SOURCE,
+        message: "Le catalogue officiel n'a pas passé ses contrôles d'intégrité. Aucun historique n'est affiché."
+      }, 503);
+    }
+    verifiedProduct = catalogue.products.find(product => product.isin.toUpperCase() === isin);
+  } catch {
+    return json({
+      status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
+      verificationSource: AMUNDI_SOURCE,
+      message: "Impossible de vérifier l'identité de l'instrument auprès de l'émetteur. Aucun historique n'est affiché."
+    }, 503);
+  }
+
+  if (!verifiedProduct) {
+    return json({
+      status: "instrument_not_in_verified_catalogue", isin, ticker: requestedTicker,
+      verificationSource: AMUNDI_SOURCE,
+      message: "Cet ISIN n'est pas présent dans le catalogue Amundi vérifié. Aucun historique n'est attribué."
+    }, 404);
+  }
+
+  const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\\s+/g, " ");
+  const matchedListing = (verifiedProduct.listings ?? []).find(
+    listing => normalizeTicker(listing.ticker) === requestedTicker
+  );
+  const primaryListing = normalizeTicker(verifiedProduct.ticker) === requestedTicker
+    ? { ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace }
+    : null;
+  const verifiedListing = matchedListing ?? primaryListing;
+  if (!verifiedListing || !verifiedListing.exchangePlace) {
+    return json({
+      status: "isin_ticker_mismatch", isin, ticker: requestedTicker,
+      officialTicker: verifiedProduct.ticker,
+      officialListings: verifiedProduct.listings ?? [],
+      verificationSource: AMUNDI_SOURCE,
+      message: "La paire ISIN / ticker ne correspond pas à une cotation publiée par l'émetteur. Aucun historique n'est demandé ni affiché."
+    }, 409);
+  }
+
+  const verifiedTicker = verifiedListing.ticker;
+  const verifiedExchangePlace = verifiedListing.exchangePlace;
+  const symbol = yahooSymbolFromTicker(verifiedTicker);
   if (!symbol) {
-    return json({ status: "unsupported_listing", message: "Ticker non reconnu par la correspondance des places de cotation Yahoo Finance. Aucun historique de remplacement n'est affiché." }, 200);
+    return json({
+      status: "unsupported_verified_listing", isin, ticker: verifiedTicker,
+      exchangePlace: verifiedExchangePlace, verificationSource: AMUNDI_SOURCE,
+      message: "La cotation est identifiée par l'émetteur, mais sa correspondance Yahoo n'est pas prise en charge. Aucun symbole de remplacement n'est inventé."
+    }, 200);
   }
   const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(symbol) + "/history/";
   const apiUrl = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol));
@@ -633,6 +711,16 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       };
     };
     const result = payload.chart?.result?.[0];
+    const returnedSymbol = String(result?.meta?.symbol ?? "").trim().toUpperCase();
+    if (returnedSymbol !== symbol.toUpperCase()) {
+      return json({
+        status: "yahoo_symbol_mismatch", isin, ticker: verifiedTicker, symbol,
+        yahooReturnedSymbol: returnedSymbol || null,
+        exchangePlace: verifiedExchangePlace,
+        source: sourceUrl, retrievedAt,
+        message: "Yahoo Finance n'a pas confirmé le symbole exact attendu. Les données reçues sont rejetées et ne sont pas archivées."
+      }, 502);
+    }
     const quote = result?.indicators?.quote?.[0];
     const timestamps = result?.timestamp ?? [];
     const adjustedValues = result?.indicators?.adjclose?.[0]?.adjclose;
@@ -664,7 +752,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     if (env.HISTORY_DB) {
       try {
         storage = await persistEtfMarketHistory(env, {
-          isin, ticker, symbol, currency: result?.meta?.currency ?? null,
+          isin, ticker: verifiedTicker, symbol, currency: result?.meta?.currency ?? null,
           exchangeName: result?.meta?.exchangeName ?? null, adjusted, sourceUrl, retrievedAt, points
         });
         const stored = await env.HISTORY_DB.prepare(
@@ -687,10 +775,15 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     });
     return json({
       status: "ok", source: sourceUrl, sourceName: "Yahoo Finance · historique quotidien",
-      isin, ticker, symbol, currency: result?.meta?.currency ?? null,
+      isin, ticker: verifiedTicker, symbol, currency: result?.meta?.currency ?? null,
       exchangeName: result?.meta?.exchangeName ?? null,
       adjusted, from: displayedPoints[0].date, to: displayedPoints[displayedPoints.length-1].date,
       retrievedAt, points: displayedPoints, annualReturns: displayAnnualReturns,
+      verifiedListing: {
+        isin, ticker: verifiedTicker, exchangePlace: verifiedExchangePlace,
+        yahooSymbol: symbol, verificationSource: AMUNDI_SOURCE, verifiedAt: retrievedAt
+      },
+      shareClassCurrency: verifiedProduct.currency || null,
       storage: { ...storage, layer: "etf_market_history", methodology: "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
       methodology: adjusted
         ? "Cours de clôture ajustés retournés par Yahoo Finance, avec les événements de dividendes et de fractionnement demandés à la source. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
