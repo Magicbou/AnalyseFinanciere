@@ -60,7 +60,7 @@ function stubSources(yahooSymbol: string) {
 async function requestHistory(ticker: string) {
   return worker.fetch(
     new Request("https://investpilot.test/api/market/history?isin=" + targetIsin + "&ticker=" + encodeURIComponent(ticker)),
-    { ASSETS: { fetch: async request => new Response(request.url) } } as any
+    { ASSETS: { fetch: async (request: Request) => new Response(request.url) } } as any
   );
 }
 
