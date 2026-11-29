@@ -78,6 +78,7 @@ describe("Euronext Paris trade applicability", () => {
 
   it("does not apply a Paris trade to another exchange or an explicitly conflicting venue", () => {
     expect(isEuronextParisListing({ ticker: "CW8 GY", exchangePlace: "Xetra" })).toBe(false);
+    expect(isEuronextParisListing({ ticker: "CW8 GY", exchangePlace: "Euronext Paris" })).toBe(false);
     expect(isEuronextParisListing({ ticker: "CW8 FP", exchangePlace: "Xetra" })).toBe(false);
     expect(isEuronextParisListing({ ticker: "CW8 ZZ", exchangePlace: null })).toBe(false);
   });
