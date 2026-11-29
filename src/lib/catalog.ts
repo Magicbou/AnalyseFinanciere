@@ -81,3 +81,16 @@ export function matchesAmundiFilters(
     && (filters.sfdr === "Toutes" || product.sfdr === filters.sfdr)
     && (filters.exposure === "Toutes" || product.exposure === filters.exposure);
 }
+
+
+/**
+ * The Euronext trades endpoint queried by InvestPilot is Paris-only.
+ * Never attach its ISIN-level trade to a listing on another venue.
+ */
+export function isEuronextParisListing(
+  listing: Pick<AmundiCatalogProduct, "ticker" | "exchangePlace">
+): boolean {
+  const declaredPlace = listing.exchangePlace?.trim().toLocaleLowerCase("fr-FR") ?? "";
+  if (declaredPlace) return declaredPlace.includes("euronext paris");
+  return listing.ticker.trim().toUpperCase().split(/\\s+/).pop() === "FP";
+}
