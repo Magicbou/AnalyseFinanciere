@@ -103,7 +103,7 @@
       "fees": null,
       "shareClass": "E",
       "riskLevel": null,
-      "solidarity": false,
+      "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
         "identityEvidence": "https://www.amundi-ee.com/entr/dl/doc/prospectus/FR0014001B73/FRA/FRA/20260313",
@@ -130,7 +130,7 @@
       "fees": null,
       "shareClass": "F",
       "riskLevel": null,
-      "solidarity": false,
+      "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
         "identityEvidence": "https://www.amundi-ee.com/entr/dl/doc/prospectus/FR0014001B73/FRA/FRA/20260313",
@@ -177,7 +177,7 @@
       "legalForm": "FCPE",
       "assetClass": "Actions",
       "currency": "EUR",
-      "amfCode": null,
+      "amfCode": "990000127279",
       "nav": null,
       "navDate": null,
       "performance": null,
@@ -212,7 +212,7 @@
       "fees": null,
       "shareClass": "PER CA",
       "riskLevel": null,
-      "solidarity": false,
+      "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
         "identityEvidence": "https://www.amundi-ee.com/entr/dl/doc/prospectus/FR0014001B73/FRA/FRA/20260313",
@@ -1674,7 +1674,7 @@
       "fees": null,
       "shareClass": "E",
       "riskLevel": 4,
-      "solidarity": false,
+      "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009108166",
@@ -1702,7 +1702,7 @@
       "fees": null,
       "shareClass": "F",
       "riskLevel": null,
-      "solidarity": false,
+      "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009084177",
@@ -1730,7 +1730,7 @@
       "fees": null,
       "shareClass": "PER",
       "riskLevel": null,
-      "solidarity": false,
+      "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/FR00140019Y1",
@@ -1814,7 +1814,7 @@
       "fees": null,
       "shareClass": "C",
       "riskLevel": 2,
-      "solidarity": false,
+      "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009080167",
@@ -1842,7 +1842,7 @@
       "fees": null,
       "shareClass": "C",
       "riskLevel": null,
-      "solidarity": false,
+      "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009041896",
