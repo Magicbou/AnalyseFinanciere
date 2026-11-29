@@ -88,3 +88,48 @@ export function isFreshRawPortfolioQuote(
   const ageDays = (now - quoteDay) / 86400000;
   return Number.isFinite(ageDays) && ageDays >= -1 && ageDays <= 7;
 }
+
+
+export interface GlobalPortfolioPositionQuote {
+  marketCurrency: unknown;
+  quoteBasis: unknown;
+  lastQuote: unknown;
+  lastQuoteDate: unknown;
+  quantity: unknown;
+}
+
+export interface GlobalPortfolioValue {
+  value: number;
+  currency: "EUR";
+  quoteDate: string;
+}
+
+/**
+ * A global value is usable only when every position has a fresh raw EUR close
+ * from the same observation date. Mixed dates are not silently combined.
+ */
+export function resolveGlobalPortfolioValue(
+  positions: GlobalPortfolioPositionQuote[],
+  now = Date.now()
+): GlobalPortfolioValue | null {
+  if (!positions.length) return null;
+  const quoteDate = positions[0].lastQuoteDate;
+  if (typeof quoteDate !== "string") return null;
+
+  let value = 0;
+  for (const position of positions) {
+    if (position.marketCurrency !== "EUR"
+      || !isFreshRawPortfolioQuote(position.quoteBasis, position.lastQuote, position.lastQuoteDate, now)
+      || position.lastQuoteDate !== quoteDate
+      || typeof position.quantity !== "number"
+      || !Number.isFinite(position.quantity)
+      || position.quantity <= 0) {
+      return null;
+    }
+    value += (position.lastQuote as number) * position.quantity;
+  }
+
+  return Number.isFinite(value) && value > 0
+    ? { value, currency: "EUR", quoteDate }
+    : null;
+}
