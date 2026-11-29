@@ -1,6 +1,7 @@
 import { normalizeEsmaFirdsListings } from "./lib/esma-firds";
+import { fetchWithRetry } from "./lib/retry-fetch";
 
-const APP_VERSION = "0.8.0";
+const APP_VERSION = "0.8.1";
 
 interface D1PreparedStatement { bind(...values: unknown[]): D1PreparedStatement; all<T = Record<string, unknown>>(): Promise<{ results: T[] }>; }
 interface D1Database { prepare(query: string): D1PreparedStatement; batch<T = unknown>(statements: D1PreparedStatement[]): Promise<T[]>; }
@@ -666,12 +667,16 @@ async function getEsmaInstrumentReference(request: Request): Promise<Response> {
         "latest_received_flag", "publication_date"
       ].join(","));
 
-      const response = await fetch(upstreamUrl, {
+      const response = await fetchWithRetry(upstreamUrl, {
         headers: {
           Accept: "application/json",
-          "User-Agent": "InvestPilot/0.8.0 (public ESMA FIRDS reference lookup)"
-        },
-        signal: AbortSignal.timeout(15000)
+          "User-Agent": "InvestPilot/0.8.1 (public ESMA FIRDS reference lookup)"
+        }
+      }, {
+        attempts: 3,
+        timeoutMs: 8000,
+        delaysMs: [750, 1500],
+        maxRetryAfterMs: 3000
       });
       if (!response.ok) {
         return json({
