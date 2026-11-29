@@ -206,7 +206,7 @@ jobs:
             const waits = [2000, 5000, 10000];
             for (let attempt = 1; attempt <= 4; attempt++) {
               try {
-                const response = await fetch(url, options);
+                const response = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) });
                 if (!retryableStatuses.has(response.status) || attempt === 4) return response;
                 const retryAfter = Number(response.headers.get("retry-after"));
                 const delay = Number.isFinite(retryAfter) && retryAfter > 0
@@ -258,7 +258,7 @@ jobs:
             const waits = [2000, 5000, 10000];
             for (let attempt = 1; attempt <= 4; attempt++) {
               try {
-                const response = await fetch(url, options);
+                const response = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) });
                 if (!retryableStatuses.has(response.status) || attempt === 4) return response;
                 const retryAfter = Number(response.headers.get("retry-after"));
                 const delay = Number.isFinite(retryAfter) && retryAfter > 0
@@ -309,7 +309,7 @@ jobs:
             const waits = [2000, 5000, 10000];
             for (let attempt = 1; attempt <= 4; attempt++) {
               try {
-                const response = await fetch(url, options);
+                const response = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) });
                 if (!retryableStatuses.has(response.status) || attempt === 4) return response;
                 const retryAfter = Number(response.headers.get("retry-after"));
                 const delay = Number.isFinite(retryAfter) && retryAfter > 0
