@@ -468,6 +468,8 @@ function App() {
       marketCurrency: null, quoteBasis: null, quantity,
       lower, upper, lastQuote: null, lastQuoteDate: null, lastRetrievedAt: null, lastSide: null
     }]);
+    // A changed portfolio composition starts a new global monitoring baseline.
+    setPortfolioGlobalSide(null);
     setPortfolioDraft({ isin:"", quantity:"", lower:"", upper:"" });
     setPortfolioError(null);
   };
@@ -561,8 +563,10 @@ function App() {
     setPortfolioRefreshing(false);
     setPortfolioRefreshMessage(
       checked === 0
-        ? "Aucune nouvelle cotation vérifiable. Les seuils n'ont pas été évalués."
-        : updated + " nouvelle(s) cotation(s) traitée(s), " + newAlerts + " franchissement(s) détecté(s)" + (failed ? ", " + failed + " ligne(s) indisponible(s)." : ".")
+        ? "Aucune cotation récente et vérifiable. Les seuils n'ont pas été évalués."
+        : updated === 0
+          ? "Aucune nouvelle clôture depuis le dernier contrôle. Les seuils n'ont pas été réévalués."
+          : updated + " nouvelle(s) clôture(s) brute(s) traitée(s), " + newAlerts + " franchissement(s) détecté(s)" + (failed ? ", " + failed + " ligne(s) indisponible(s)." : ".")
     );
   };
 
@@ -967,12 +971,12 @@ function App() {
         {portfolioRefreshMessage&&<div className="portfolio-refresh-message">{portfolioRefreshMessage}</div>}
         <div className="portfolio-summary-grid">
           <article><span>Positions</span><strong>{portfolioPositions.length}</strong></article>
-          <article><span>Valeur estimée (cours disponibles)</span><strong>{portfolioPositions.length && portfolioPositions.every(position=>position.marketCurrency==="EUR" && position.quoteBasis==="raw_close" && position.lastQuote!==null && position.lastQuoteDate!==null && (Date.now()-Date.parse(position.lastQuoteDate+"T00:00:00Z"))/86400000>=-1 && (Date.now()-Date.parse(position.lastQuoteDate+"T00:00:00Z"))/86400000<=7) ? portfolioPositions.reduce((sum,position)=>sum+(position.lastQuote??0)*position.quantity,0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"}) : "n.c."}</strong><small>{portfolioPositions.length && portfolioPositions.every(position=>position.marketCurrency==="EUR" && position.quoteBasis==="raw_close" && position.lastQuote!==null && position.lastQuoteDate!==null && (Date.now()-Date.parse(position.lastQuoteDate+"T00:00:00Z"))/86400000>=-1 && (Date.now()-Date.parse(position.lastQuoteDate+"T00:00:00Z"))/86400000<=7) ? "Cours bruts récents libellés en EUR" : "Cours manquants, anciens ou devises mixtes"}</small></article>
+          <article><span>Valeur estimée (cours bruts récents en EUR)</span><strong>{portfolioPositions.length && portfolioPositions.every(position=>position.marketCurrency==="EUR" && position.quoteBasis==="raw_close" && position.lastQuote!==null && position.lastQuoteDate!==null && (Date.now()-Date.parse(position.lastQuoteDate+"T00:00:00Z"))/86400000>=-1 && (Date.now()-Date.parse(position.lastQuoteDate+"T00:00:00Z"))/86400000<=7) ? portfolioPositions.reduce((sum,position)=>sum+(position.lastQuote??0)*position.quantity,0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"}) : "n.c."}</strong><small>{portfolioPositions.length && portfolioPositions.every(position=>position.marketCurrency==="EUR" && position.quoteBasis==="raw_close" && position.lastQuote!==null && position.lastQuoteDate!==null && (Date.now()-Date.parse(position.lastQuoteDate+"T00:00:00Z"))/86400000>=-1 && (Date.now()-Date.parse(position.lastQuoteDate+"T00:00:00Z"))/86400000<=7) ? "Cours bruts récents libellés en EUR" : "Cours manquants, anciens ou devises mixtes"}</small></article>
           <article><span>Alertes enregistrées</span><strong>{portfolioAlerts.length}</strong></article>
         </div>
         <div className="portfolio-position-list">
           {portfolioPositions.map(position=><article className="portfolio-position" key={position.isin}>
-            <div className="portfolio-position-heading"><div><strong>{position.name}</strong><small>{position.isin} · {position.ticker} · {position.quantity} part(s) · devise de part : {position.currency}</small></div><button className="text-button" type="button" onClick={()=>setPortfolioPositions(current=>current.filter(item=>item.isin!==position.isin))}>Retirer</button></div>
+            <div className="portfolio-position-heading"><div><strong>{position.name}</strong><small>{position.isin} · {position.ticker} · {position.quantity} part(s) · devise de part : {position.currency}</small></div><button className="text-button" type="button" onClick={()=>{setPortfolioPositions(current=>current.filter(item=>item.isin!==position.isin));setPortfolioGlobalSide(null);}}>Retirer</button></div>
             <div className="portfolio-position-data"><div><span>Dernière clôture brute</span><strong>{position.lastQuote===null?"Non chargée":position.lastQuote.toLocaleString("fr-FR",{maximumFractionDigits:4})+" "+(position.marketCurrency??"devise inconnue")}</strong><small>{position.lastQuoteDate??"Aucune date"} · Source Yahoo Finance</small></div><div><span>Valeur de la ligne</span><strong>{position.lastQuote===null?"n.c.":(position.lastQuote*position.quantity).toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+(position.marketCurrency??"devise inconnue")}</strong></div><label>Seuil bas<input aria-label={"Seuil bas "+position.name} type="number" min="0" value={position.lower??""} onChange={event=>updatePortfolioThreshold(position.isin,"lower",event.target.value)}/></label><label>Seuil haut<input aria-label={"Seuil haut "+position.name} type="number" min="0" value={position.upper??""} onChange={event=>updatePortfolioThreshold(position.isin,"upper",event.target.value)}/></label></div>
             <div className="portfolio-position-foot">{position.lastSide==="below"?<span className="portfolio-state danger">Sous le seuil bas</span>:position.lastSide==="above"?<span className="portfolio-state warning">Au-dessus du seuil haut</span>:<span className="portfolio-state">{position.lastQuote===null?"En attente de cotation":"Dans la fourchette"}</span>}<span>Dernière collecte : {position.lastRetrievedAt?new Date(position.lastRetrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
           </article>)}
