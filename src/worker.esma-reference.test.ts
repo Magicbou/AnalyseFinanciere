@@ -46,7 +46,7 @@ function stubEsma(docs: unknown[], status = 200) {
 async function requestReference(value = isin) {
   return worker.fetch(
     new Request("https://investpilot.test/api/market/reference/esma?isin=" + encodeURIComponent(value)),
-    { ASSETS: { fetch: async request => new Response(request.url) } } as any
+    { ASSETS: { fetch: async (request: Request) => new Response(request.url) } } as any
   );
 }
 
@@ -136,6 +136,6 @@ describe("ESMA FIRDS listing reference", () => {
     const body = await response.json() as any;
 
     expect(response.status).toBe(502);
-    expect(body.status).toBe("source_unavailable");
+    expect(body.status).toBe("invalid_reference_data");
   });
 });
