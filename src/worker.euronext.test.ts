@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "./worker";
 
 const isin = "LU1681043599";
-const url = "https://marketdata.euronext.com/data-reporting-service/trades-file/download/ETFS_FUNDS/LAST_HOUR/PAR";
-
 function csv(rows: string[]) {
   return [
     "MifidInstrumentID,MifidInstrumentIdType,MifidPrice,MifidCurrency,TradingDateTime,PublicationDateTime,MifidQuantity",
@@ -14,7 +12,7 @@ function csv(rows: string[]) {
 async function request(isins = isin) {
   return worker.fetch(new Request(
     "https://investpilot.test/api/market/euronext?isins=" + encodeURIComponent(isins)
-  ), { ASSETS: { fetch: async request => new Response(request.url) } } as any);
+  ), { ASSETS: { fetch: async () => new Response("asset") } } as any);
 }
 
 afterEach(() => vi.unstubAllGlobals());
