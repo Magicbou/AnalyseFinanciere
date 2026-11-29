@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight, CircleAlert, Database, FileSpreadsheet, FilterX, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
 import type { AmundiCatalogProduct, AmundiCatalogResponse } from "./lib/catalog";
 
@@ -23,6 +23,74 @@ function groupProducts(products: AmundiCatalogProduct[]) {
   for (const product of products) map.set(product.isin, [...(map.get(product.isin) ?? []), product]);
   return [...map.entries()].map(([isin, listings]) => ({ isin, product: listings[0], listings }));
 }
+
+function FixedHorizontalScrollbar() {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const innerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    const inner = innerRef.current;
+    const root = document.querySelector<HTMLElement>(".main-content");
+    if (!track || !inner || !root) return;
+
+    let targets: HTMLElement[] = [];
+    let active: HTMLElement | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+
+    const syncFromTarget = (target: HTMLElement) => {
+      active = target;
+      const rect = target.getBoundingClientRect();
+      track.style.left = `${rect.left}px`;
+      track.style.width = `${rect.width}px`;
+      inner.style.width = `${target.scrollWidth}px`;
+      track.scrollLeft = target.scrollLeft;
+      track.hidden = target.scrollWidth <= target.clientWidth + 1;
+    };
+
+    const onTargetScroll = (event: Event) => {
+      const target = event.currentTarget as HTMLElement;
+      syncFromTarget(target);
+    };
+
+    const onTrackScroll = () => {
+      if (active) active.scrollLeft = track.scrollLeft;
+    };
+
+    const refresh = () => {
+      targets.forEach(target => target.removeEventListener("scroll", onTargetScroll));
+      targets = Array.from(root.querySelectorAll<HTMLElement>(".catalog-table-wrap, .insurance-table"))
+        .filter(target => target.getClientRects().length > 0 && target.scrollWidth > target.clientWidth + 1);
+      targets.forEach(target => target.addEventListener("scroll", onTargetScroll, { passive: true }));
+      active = targets[0] ?? null;
+      if (active) syncFromTarget(active);
+      else track.hidden = true;
+      resizeObserver?.disconnect();
+      resizeObserver = new ResizeObserver(refresh);
+      resizeObserver.observe(root);
+      targets.forEach(target => resizeObserver?.observe(target));
+    };
+
+    track.addEventListener("scroll", onTrackScroll, { passive: true });
+    const mutationObserver = new MutationObserver(refresh);
+    mutationObserver.observe(root, { childList: true, subtree: true });
+    window.addEventListener("resize", refresh);
+    refresh();
+
+    return () => {
+      track.removeEventListener("scroll", onTrackScroll);
+      targets.forEach(target => target.removeEventListener("scroll", onTargetScroll));
+      mutationObserver.disconnect();
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", refresh);
+    };
+  }, []);
+
+  return <div ref={trackRef} className="fixed-horizontal-scrollbar" aria-label="Défilement horizontal du tableau" role="region" hidden>
+    <div ref={innerRef} className="fixed-horizontal-scrollbar-inner" />
+  </div>;
+}
+
 function App() {
   const [page, setPage] = useState<Page>(() => { const candidate = window.location.hash.slice(1) as Page; return ["overview","etfs","epargne-salariale","assurance","portfolio","sources"].includes(candidate) ? candidate : "overview"; });
   const [search, setSearch] = useState("");
@@ -198,6 +266,7 @@ function App() {
       {page==="portfolio"&&<section className="placeholder-page"><Wallet size={24}/><h2>Suivi du portefeuille</h2><p>Cette section sera activée avec l'import des positions et le rapprochement des ISIN.</p></section>}
       {page==="sources"&&<section className="placeholder-page"><Database size={24}/><h2>Sources & qualité des données</h2><p>Catalogue : outil de recherche officiel Amundi. Cotations temps réel : fournisseur de marché et droits de diffusion à configurer. Aucune valeur liquidative n'est assimilée à un cours boursier.</p></section>}
       <footer><span>INVESTPILOT · 2026</span><span>Les performances passées ne préjugent pas des performances futures.</span></footer>
+      <FixedHorizontalScrollbar />
     </section>
   </main>;
 }
