@@ -326,7 +326,7 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
         "listingCount": len(by_pair),
         "distinctIssuerLeiCount": len(set(lei_by_isin.values())),
         "listingCountsWithMultipleMics": sum(
-            1 for isin in lei_by_isin if sum(1 for listing in by_pair if listing[0] == isin) > 1
+            1 for count in mic_counts_by_isin.values() if count > 1
         ),
         "cfiCodeCounts": dict(sorted(cfi_counts.items())),
         "totalShardBytes": total_shard_bytes,
