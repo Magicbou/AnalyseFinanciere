@@ -162,6 +162,56 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(batches).toEqual([2]);
   });
 
+  it("rewrites the stored series when Yahoo falls back from adjusted to raw closes", async () => {
+    const dates = [
+      new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),
+      new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+    ];
+    const payload = {
+      chart: { error: null, result: [{
+        meta: { currency: "EUR", exchangeName: "PAR", symbol: "CW8.PA" },
+        timestamp: dates.map(date => Date.parse(date + "T12:00:00Z") / 1000),
+        indicators: {
+          quote: [{ open: [99, 100], high: [101, 102], low: [98, 99], close: [100, 101], volume: [1000, 1100] }],
+          adjclose: [{ adjclose: [99, null] }]
+        }
+      }] }
+    };
+    mockSources(payload);
+    const insertBindings: unknown[][] = [];
+    const rawRows = dates.map((date, index) => ({
+      date, close: index ? 101 : 100, rawClose: index ? 101 : 100,
+      open: index ? 100 : 99, high: index ? 102 : 101, low: index ? 99 : 98, volume: index ? 1100 : 1000
+    }));
+    const db = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            if (sql.startsWith("INSERT INTO etf_market_history")) insertBindings.push(values);
+            return {
+              all: async () => ({
+                results: sql.includes("SELECT DISTINCT price_basis")
+                  ? [{ priceBasis: "adjusted_close" }]
+                  : sql.includes("SELECT observation_date") ? rawRows : []
+              })
+            };
+          }
+        };
+      },
+      batch: async (_statements: unknown[]) => []
+    };
+    const response = await worker.fetch(new Request(
+      "https://investpilot.test/api/market/history?isin=LU1681043599&ticker=CW8%20FP"
+    ), { ASSETS: { fetch: async request => new Response(request.url) }, HISTORY_DB: db as any });
+    const body = await response.json() as any;
+
+    expect(response.status).toBe(200);
+    expect(body.adjusted).toBe(false);
+    expect(body.points.map((point: any) => point.close)).toEqual([100, 101]);
+    expect(insertBindings).toHaveLength(2);
+    expect(insertBindings.map(values => values[values.length - 1])).toEqual([1, 1]);
+  });
+
   it("does not invent a Yahoo symbol when the Amundi ticker suffix is unknown", async () => {
     const upstream = mockSources({}, "UNKNOWN ZZ");
     const response = await worker.fetch(new Request(
