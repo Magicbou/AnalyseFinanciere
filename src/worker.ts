@@ -1,3 +1,5 @@
+import { normalizeEsmaFirdsListings } from "./lib/esma-firds";
+
 interface D1PreparedStatement { bind(...values: unknown[]): D1PreparedStatement; all<T = Record<string, unknown>>(): Promise<{ results: T[] }>; }
 interface D1Database { prepare(query: string): D1PreparedStatement; batch<T = unknown>(statements: D1PreparedStatement[]): Promise<T[]>; }
 interface Env {
@@ -626,6 +628,136 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
   }
 }
 
+const ESMA_FIRDS_SOURCE = "https://registers.esma.europa.eu/solr/esma_registers_firds/select";
+const ESMA_FIRDS_PAGE_SIZE = 200;
+const ESMA_FIRDS_MAX_RECORDS = 2000;
+
+async function getEsmaInstrumentReference(request: Request): Promise<Response> {
+  const isin = (new URL(request.url).searchParams.get("isin") ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin)) {
+    return json({ status: "invalid_request", message: "Fournir un ISIN valide de 12 caractères." }, 400);
+  }
+
+  const retrievedAt = new Date().toISOString();
+  const documents: unknown[] = [];
+  let totalRecords: number | null = null;
+
+  try {
+    for (let start = 0; totalRecords === null || start < totalRecords; start += ESMA_FIRDS_PAGE_SIZE) {
+      if (start >= ESMA_FIRDS_MAX_RECORDS) {
+        return json({
+          status: "reference_incomplete", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          expectedRecords: totalRecords, retrievedRecords: documents.length,
+          message: "Le nombre de cotations dépasse la limite de sécurité. Aucune liste partielle n'est présentée comme exhaustive."
+        }, 502);
+      }
+
+      const upstreamUrl = new URL(ESMA_FIRDS_SOURCE);
+      upstreamUrl.searchParams.set("q", `isin:${isin} AND latest_received_flag:1`);
+      upstreamUrl.searchParams.set("wt", "json");
+      upstreamUrl.searchParams.set("rows", String(ESMA_FIRDS_PAGE_SIZE));
+      upstreamUrl.searchParams.set("start", String(start));
+      upstreamUrl.searchParams.set("fl", [
+        "isin", "mic", "rca_mic", "status", "status_label", "gnr_full_name",
+        "gnr_short_name", "gnr_cfi_code", "valid_from_date",
+        "mrkt_trdng_start_date", "mrkt_trdng_trmination_date",
+        "latest_received_flag", "publication_date"
+      ].join(","));
+
+      const response = await fetch(upstreamUrl, {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "InvestPilot/0.7 (public ESMA FIRDS reference lookup)"
+        },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!response.ok) {
+        return json({
+          status: "source_unavailable", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          upstreamStatus: response.status,
+          message: "Le registre ESMA FIRDS est indisponible. Aucune cotation n'est certifiée."
+        }, 502);
+      }
+
+      const payload = await response.json() as {
+        response?: { numFound?: unknown; docs?: unknown[] };
+      };
+      const count = payload.response?.numFound;
+      const page = payload.response?.docs;
+      if (!Number.isInteger(count) || Number(count) < 0 || !Array.isArray(page)) {
+        return json({
+          status: "unrecognized_source_format", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          message: "La structure renvoyée par ESMA n'est pas reconnue. Aucune cotation n'est certifiée."
+        }, 502);
+      }
+      if (totalRecords === null) totalRecords = Number(count);
+      if (Number(count) !== totalRecords || page.length === 0 && start < totalRecords) {
+        return json({
+          status: "reference_incomplete", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          expectedRecords: totalRecords, retrievedRecords: documents.length + page.length,
+          message: "Le registre ESMA a renvoyé un résultat incomplet ou instable. Aucune liste partielle n'est présentée comme exhaustive."
+        }, 502);
+      }
+
+      documents.push(...page);
+      if (documents.length > ESMA_FIRDS_MAX_RECORDS) {
+        return json({
+          status: "reference_incomplete", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          expectedRecords: totalRecords, retrievedRecords: documents.length,
+          message: "Le nombre de cotations dépasse la limite de sécurité. Aucune liste partielle n'est présentée comme exhaustive."
+        }, 502);
+      }
+    }
+
+    if (totalRecords === null || documents.length !== totalRecords) {
+      return json({
+        status: "reference_incomplete", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+        expectedRecords: totalRecords, retrievedRecords: documents.length,
+        message: "L'exhaustivité du résultat ESMA n'est pas démontrée. Aucune cotation n'est certifiée."
+      }, 502);
+    }
+
+    let listings: ReturnType<typeof normalizeEsmaFirdsListings>;
+    try {
+      listings = normalizeEsmaFirdsListings(documents, isin, retrievedAt);
+    } catch (error) {
+      return json({
+        status: "invalid_reference_data", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+        message: error instanceof Error ? error.message : "Les enregistrements ESMA n'ont pas passé les contrôles d'intégrité. Aucune cotation n'est certifiée."
+      }, 502);
+    }
+    const activeCount = listings.filter(listing => listing.state === "active").length;
+    const inactiveCount = listings.filter(listing => listing.state === "inactive").length;
+    const unknownCount = listings.filter(listing => listing.state === "unknown").length;
+
+    return json({
+      status: listings.length ? "ok" : "not_found",
+      isin,
+      source: ESMA_FIRDS_SOURCE,
+      sourceName: "ESMA · FIRDS · registre public de données de référence MiFIR",
+      retrievedAt,
+      coverage: "Référentiel européen des instruments déclarés par les plateformes et entreprises d'investissement relevant du périmètre MiFIR. Ce n'est pas un inventaire mondial de toutes les places ni un référentiel de tickers.",
+      referenceCount: totalRecords,
+      listingCount: listings.length,
+      activeListingCount: activeCount,
+      inactiveListingCount: inactiveCount,
+      unknownStatusCount: unknownCount,
+      listings,
+      methodology: "Interrogation par ISIN et latest_received_flag=1. Les codes de statut ESMA NEWS, UNCH, MODF, TERM et CANC doivent correspondre à leur libellé officiel respectif (New, Unchanged, Modified, Terminated, Cancelled). Seuls NEWS, UNCH et MODF peuvent être actifs, et aucune date de fin antérieure ne doit contredire ce statut. Les codes/libellés inconnus ou incohérents restent non certifiés.",
+      limitations: [
+        "ESMA fournit un MIC et des données de référence, pas le ticker de négociation utilisé par un fournisseur de cours.",
+        "La devise notionnelle de l'instrument n'est pas assimilée à la devise de négociation de chaque place.",
+        "La présence dans FIRDS ne prouve pas une cotation mondiale ni une disponibilité chez un courtier."
+      ]
+    }, listings.length ? 200 : 404, { "Cache-Control": "public, max-age=900, s-maxage=900" });
+  } catch (error) {
+    return json({
+      status: "source_unavailable", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+      message: error instanceof Error ? error.message : "Erreur de lecture du registre ESMA FIRDS. Aucune cotation n'est certifiée."
+    }, 502);
+  }
+}
+
 async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const isin = (url.searchParams.get("isin") ?? "").trim().toUpperCase();
@@ -1057,6 +1189,7 @@ export default {
       if (url.pathname === "/api/assurance-vie/contracts") return getAssuranceVieContracts(env);
       if (url.pathname === "/api/assurance-vie/history") return getAssuranceVieHistory(request, env);
       if (url.pathname === "/api/market/euronext") return getEuronextTrades(request);
+      if (url.pathname === "/api/market/reference/esma") return getEsmaInstrumentReference(request);
       if (url.pathname === "/api/market/history") return getEtfHistory(request, env);
       return json({ status: "not_found", path: url.pathname }, 404);
     }
