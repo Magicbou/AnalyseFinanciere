@@ -4,7 +4,7 @@
   "retrievedAt": "2026-11-29",
   "sourceUrl": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
   "coverage": "partial",
-  "coverageNote": "Référentiel étendu à 59 ISIN distincts : 41 parts issues du registre CIES 2024 et références complémentaires identifiées dans les pages et documents officiels Amundi. Le recensement ne garantit pas la disponibilité actuelle de chaque part dans tous les dispositifs/teneurs de compte et ne constitue pas encore l'inventaire exhaustif de tous les FCPE Amundi. VL, performances et frais non importés sans valeur récente, datée et rattachée sans ambiguïté à l'ISIN.",
+  "coverageNote": "Référentiel étendu à 60 ISIN distincts : 41 parts issues du registre CIES 2024 et références complémentaires identifiées dans les pages et documents officiels Amundi. Le recensement ne garantit pas la disponibilité actuelle de chaque part dans tous les dispositifs/teneurs de compte et ne constitue pas encore l'inventaire exhaustif de tous les FCPE Amundi. VL, performances et frais non importés sans valeur récente, datée et rattachée sans ambiguïté à l'ISIN.",
   "products": [
     {
       "isin": "QS0009206960",
@@ -81,6 +81,33 @@
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009051192",
         "identityEvidence": "https://www.amundi-ee.com/epargnant/product/view/QS0009051192",
         "identityEvidenceType": "official Amundi product page or factsheet",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009121664",
+      "name": "AMUNDI ACTIONS INTERNATIONALES ESR - P",
+      "legalForm": "FCPE",
+      "assetClass": "Actions internationales",
+      "currency": "EUR",
+      "amfCode": "990000121669",
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "P",
+      "riskLevel": null,
+      "solidarity": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.amundi-ee.com/entr/dl/doc/kiid/QS0009121664/FRA/FRA",
+        "identityEvidenceType": "official Amundi key information document",
         "checkedAt": "2026-11-29"
       },
       "dataStatus": {
