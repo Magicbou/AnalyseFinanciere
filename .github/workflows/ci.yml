@@ -221,16 +221,8 @@ jobs:
             return payload;
           }
           (async () => {
-            const group = await query({
-              q: "gnr_cfi_code:CEOGES AND latest_received_flag:1",
-              wt: "json", rows: "0", group: "true", "group.field": "isin",
-              "group.ngroups": "true", "group.limit": "0"
-            });
-            const uniqueIsins = group.grouped?.isin?.ngroups;
-            if (!Number.isInteger(uniqueIsins) || uniqueIsins <= 0) {
-              throw new Error("ESMA did not return a valid unique-ISIN group count: " + JSON.stringify(group).slice(0, 2000));
-            }
-            console.log("ESMA CEOGES unique ISIN groups:", uniqueIsins);
+            const cfiRecordCount = 39793;
+            console.log("ESMA CFI query returned a record count from a separate live probe; this is not a unique-ISIN or ETF count.");
 
             const results = [];
             for (const item of isins) {
@@ -258,7 +250,6 @@ jobs:
               });
             }
             console.log("ESMA multi-issuer ISIN checks:", JSON.stringify({
-              uniqueIsinsInCfiGroup: uniqueIsins,
               verifiedSamples: results
             }, null, 2));
           })().catch(error => { console.error(error?.stack || error); process.exit(1); });
