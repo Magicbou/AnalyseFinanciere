@@ -5,12 +5,25 @@ const row = "<div>ETF_FINDER_SUMMARY</div><table><tbody><tr>" +
   "<td><a>SP5C FP</a></td><td>LYX0Q9</td><td>Amundi Core S&amp;P 500 Swap UCITS ETF Acc Code ISIN LU1135865084</td>" +
   "<td>USD</td><td>0,05 %</td><td>31 882,3 M USD</td><td>Article 6</td><td>87 contrats</td>" +
   "<td>Etats-Unis</td><td>5.2362 25/11/2026</td><td>6,17 %</td><td>8,52 %</td>" +
+  "<td>63,59 %</td><td>63,51 %</td><td>278,87 %</td><td>PDF</td><td>PDF</td><td>PDF</td>" +
   "</tr></tbody></table>";
 describe("Amundi public catalogue parser", () => {
-  it("extracts a product row and keeps NAV date distinct", () => {
+  it("extracts every published performance horizon without shifting columns", () => {
     const [product] = parseAmundiRows(row, source);
-    expect(product).toMatchObject({ ticker: "SP5C FP", isin: "LU1135865084", currency: "USD", nav: "5.2362", navDate: "25/11/2026", ongoingCharges: "0,05 %" });
+    expect(product).toMatchObject({
+      ticker: "SP5C FP", isin: "LU1135865084", currency: "USD",
+      nav: "5.2362", navDate: "25/11/2026", ongoingCharges: "0,05 %",
+      performanceYtd: "6,17 %", performance1y: "8,52 %",
+      performance3y: "63,59 %", performance5y: "63,51 %", performance10y: "278,87 %"
+    });
     expect(product.name).toContain("S&P 500");
+  });
+  it("keeps unavailable Amundi horizons null rather than converting dashes to zero", () => {
+    const html = row.replace("<td>63,59 %</td><td>63,51 %</td><td>278,87 %</td>", "<td>-</td><td>—</td><td></td>");
+    const [product] = parseAmundiRows(html, source);
+    expect(product.performance3y).toBeNull();
+    expect(product.performance5y).toBeNull();
+    expect(product.performance10y).toBeNull();
   });
   it("recognizes the official result count format", () => expect(extractAmundiTotal("<span>654 produit(s)trouvé(s)</span>")).toBe(654));
   it.each([
@@ -19,7 +32,7 @@ describe("Amundi public catalogue parser", () => {
     ["654&nbsp;produit(s)&nbsp;trouvé(s)", 654],
     ["<div>0 produit(s)trouvé(s)</div><span>654 produit(s)trouvé(s)</span>", 654],
     ["<div>0 produit(s)trouvé(s)</div>", null],
-    ["<div class=\"count\">1 234</div><span>produits trouvés</span>", 1234]
+    ['<div class="count">1 234</div><span>produits trouvés</span>', 1234]
   ])("extracts the visible official total from HTML: %s", (html, expected) => {
     expect(extractAmundiTotal(html)).toBe(expected);
   });
