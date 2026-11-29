@@ -19,7 +19,13 @@ function exchangeFromTicker(ticker: string): string {
 function unique(values: (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((v): v is string => Boolean(v && v.trim())))].sort((a,b)=>a.localeCompare(b,"fr"));
 }
-function parsePerformance(value: string | null | undefined): number | null {\n  if (!value) return null;\n  const normalized = value.replace(/\\s/g, "").replace(/%/g, "").replace(/,/g, ".");\n  const parsed = Number(normalized);\n  return Number.isFinite(parsed) ? parsed : null;\n}\nfunction groupProducts(products: AmundiCatalogProduct[]) {
+function parsePerformance(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const normalized = value.replace(/\s/g, "").replace(/%/g, "").replace(/,/g, ".");
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+function groupProducts(products: AmundiCatalogProduct[]) {
   const map = new Map<string, AmundiCatalogProduct[]>();
   for (const product of products) map.set(product.isin, [...(map.get(product.isin) ?? []), product]);
   return [...map.entries()].map(([isin, listings]) => ({ isin, product: listings[0], listings }));
@@ -29,7 +35,8 @@ function App() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(true);
-  const [grouped, setGrouped] = useState(false);\n  const [performanceSort, setPerformanceSort] = useState<"performance1y" | "performanceYtd">("performance1y");
+  const [grouped, setGrouped] = useState(false);
+  const [performanceSort, setPerformanceSort] = useState<"performance1y" | "performanceYtd">("performance1y");
   const [visibleEtfCount, setVisibleEtfCount] = useState(30);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [catalog, setCatalog] = useState<AmundiCatalogResponse | null>(null);
@@ -110,7 +117,15 @@ function App() {
       && (filters.sfdr === "Toutes" || p.sfdr === filters.sfdr)
       && (filters.exposure === "Toutes" || p.exposure === filters.exposure);
   }), [products, search, filters]);
-  const sortedFiltered = useMemo(() => [...filtered].sort((a,b) => {\n    const av = parsePerformance(a[performanceSort]);\n    const bv = parsePerformance(b[performanceSort]);\n    if (av === null && bv === null) return a.name.localeCompare(b.name, "fr");\n    if (av === null) return 1;\n    if (bv === null) return -1;\n    return bv - av;\n  }), [filtered, performanceSort]);\n  const groups = useMemo(() => groupProducts(sortedFiltered), [sortedFiltered]);
+  const sortedFiltered = useMemo(() => [...filtered].sort((a,b) => {
+    const av = parsePerformance(a[performanceSort]);
+    const bv = parsePerformance(b[performanceSort]);
+    if (av === null && bv === null) return a.name.localeCompare(b.name, "fr");
+    if (av === null) return 1;
+    if (bv === null) return -1;
+    return bv - av;
+  }), [filtered, performanceSort]);
+  const groups = useMemo(() => groupProducts(sortedFiltered), [sortedFiltered]);
   const visibleGroups = useMemo(() => groups.slice(0, visibleEtfCount), [groups, visibleEtfCount]);
   const visibleEtfs = useMemo(() => sortedFiltered.slice(0, visibleEtfCount), [sortedFiltered, visibleEtfCount]);
   const resultCount = grouped ? groups.length : sortedFiltered.length;
