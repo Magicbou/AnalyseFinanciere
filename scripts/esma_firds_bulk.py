@@ -314,8 +314,9 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
     metadata_keys = ("fullName", "shortName", "cfiCode", "notionalCurrency")
     for shard, items in sorted(by_shard.items()):
         for instrument in items.values():
+            counts_by_key = instrument.pop("metadataCounts")
             for key in metadata_keys:
-                counts = instrument.pop("metadataCounts")[key] if key == metadata_keys[0] else instrument["metadataCounts"][key]
+                counts = counts_by_key[key]
                 non_empty = [(value, count) for value, count in counts.items() if value is not None]
                 common_value = sorted(non_empty, key=lambda item: (-item[1], str(item[0])))[0][0] if non_empty else None
                 instrument[key] = common_value
