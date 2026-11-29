@@ -20,12 +20,13 @@ def ref_data(
     cfi="CEOIES",
     lei="549300F1TODGOV4WQV40",
     termination="9999-12-31T22:00:00Z",
+    full_name="SPDR S&amp;P 500 UCITS ETF",
 ):
     return f"""
     <RefData xmlns="urn:iso:std:iso:20022:tech:xsd:auth.017.001.02">
       <FinInstrmGnlAttrbts>
         <Id>{isin}</Id>
-        <FullNm>SPDR S&amp;P 500 UCITS ETF</FullNm>
+        <FullNm>{full_name}</FullNm>
         <ShrtNm>SPDR S&amp;P 500 ETF</ShrtNm>
         <ClssfctnTp>{cfi}</ClssfctnTp>
         <NtnlCcy>USD</NtnlCcy>
@@ -82,6 +83,7 @@ class EsmaFirdsBulkTests(unittest.TestCase):
         rows = [
             parse_ref_data(ET.fromstring(ref_data(mic="XLON")), date(2026, 11, 28), SOURCE),
             parse_ref_data(ET.fromstring(ref_data(mic="XAMS")), date(2026, 11, 28), SOURCE),
+            parse_ref_data(ET.fromstring(ref_data(mic="XPAR", full_name="Alternative market name")), date(2026, 11, 28), SOURCE),
         ]
         rows = [row for row in rows if row]
         with tempfile.TemporaryDirectory() as tmp:
@@ -90,10 +92,15 @@ class EsmaFirdsBulkTests(unittest.TestCase):
             shard = shard_for_isin("IE000XZSV718")
             shard_payload = json.loads((Path(tmp) / "shards" / f"{shard}.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["distinctIsinCount"], 1)
-            self.assertEqual(manifest["listingCount"], 2)
+            self.assertEqual(manifest["listingCount"], 3)
             self.assertEqual(manifest["listingCountsWithMultipleMics"], 1)
             self.assertEqual(saved["status"], "complete")
-            self.assertEqual(len(shard_payload["items"]["IE000XZSV718"]["listings"]), 2)
+            instrument = shard_payload["items"]["IE000XZSV718"]
+            self.assertEqual(len(instrument["listings"]), 3)
+            self.assertEqual(instrument["fullName"], "SPDR S&P 500 UCITS ETF")
+            alternative = next(row for row in instrument["listings"] if row["mic"] == "XPAR")
+            self.assertEqual(alternative["fullNameOverride"], "Alternative market name")
+            self.assertNotIn("fullNameOverride", next(row for row in instrument["listings"] if row["mic"] == "XLON"))
             self.assertEqual(shard_payload["items"]["IE000XZSV718"]["issuerLei"], "549300F1TODGOV4WQV40")
             self.assertLessEqual((Path(tmp) / "shards" / f"{shard}.json").stat().st_size, 25 * 1024 * 1024)
 
