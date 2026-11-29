@@ -40,3 +40,28 @@
 
 /* Onglet autonome épargne salariale */
 .salary-intro-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.salary-intro-grid article{display:grid;gap:8px;padding:17px;background:#fff;border:1px solid #e6ebe3;border-radius:9px}.salary-intro-grid article .eyebrow{font-size:8px;color:#829080;letter-spacing:.8px}.salary-intro-grid article strong{font:700 15px Manrope,sans-serif;color:#314235}.salary-intro-grid article p{margin:0;color:#7c897e;font-size:11px;line-height:1.55}.salary-source-note{display:flex;align-items:flex-start;gap:13px;padding:18px;border:1px solid #e5e9e2;border-radius:10px;background:#f8faf7;color:#667568}.salary-source-note>svg{flex:none;margin-top:2px}.salary-source-note strong{display:block;color:#354438;font-size:12px}.salary-source-note p{margin:7px 0;font-size:11px;line-height:1.65}.salary-source-note a{font-size:11px;color:#607b51;text-decoration:underline;text-underline-offset:2px}@media(max-width:760px){.salary-intro-grid{grid-template-columns:1fr}}
+
+/* Barre horizontale toujours accessible en bas de l'écran */
+.fixed-horizontal-scrollbar {
+  position: fixed;
+  bottom: 0;
+  z-index: 100;
+  height: 17px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: rgba(248, 250, 247, .97);
+  border: 1px solid #dfe6dc;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  box-shadow: 0 -2px 10px rgba(28, 41, 36, .08);
+  overscroll-behavior-x: contain;
+  scrollbar-width: auto;
+  scrollbar-color: #83977b #e8eee5;
+}
+.fixed-horizontal-scrollbar[hidden] { display: none; }
+.fixed-horizontal-scrollbar-inner { height: 1px; min-width: 100%; }
+.main-content { padding-bottom: 34px; }
+@media(max-width:760px) {
+  .main-content { padding-bottom: 38px; }
+  .fixed-horizontal-scrollbar { bottom: env(safe-area-inset-bottom, 0px); height: 19px; }
+}
