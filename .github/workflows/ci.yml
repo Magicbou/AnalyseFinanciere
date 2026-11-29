@@ -201,8 +201,31 @@ jobs:
           url.searchParams.set("wt", "json");
           url.searchParams.set("rows", "100");
           url.searchParams.set("fl", "isin,mic,rca_mic,status,status_label,gnr_full_name,gnr_short_name,gnr_cfi_code,gnr_notional_curr_code,valid_from_date,mrkt_trdng_start_date,mrkt_trdng_trmination_date,latest_received_flag,publication_date");
+          async function fetchWithRetry(url, options, label) {
+            const retryableStatuses = new Set([429, 502, 503, 504]);
+            const waits = [2000, 5000, 10000];
+            for (let attempt = 1; attempt <= 4; attempt++) {
+              try {
+                const response = await fetch(url, options);
+                if (!retryableStatuses.has(response.status) || attempt === 4) return response;
+                const retryAfter = Number(response.headers.get("retry-after"));
+                const delay = Number.isFinite(retryAfter) && retryAfter > 0
+                  ? Math.min(retryAfter * 1000, 15000)
+                  : waits[attempt - 1];
+                await response.arrayBuffer();
+                console.warn(`${label}: HTTP ${response.status}, nouvelle tentative ${attempt + 1}/4 dans ${delay} ms.`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              } catch (error) {
+                if (attempt === 4) throw error;
+                const delay = waits[attempt - 1];
+                console.warn(`${label}: erreur réseau à la tentative ${attempt}/4, nouvelle tentative dans ${delay} ms: ${error?.message || error}`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              }
+            }
+            throw new Error(`${label}: échec après 4 tentatives.`);
+          }
           (async () => {
-            const response = await fetch(url, {
+            const response = await fetchWithRetry(url, {
               headers: { Accept: "application/json", "User-Agent": "InvestPilot/0.7 (public financial-instrument reference validation)" },
               signal: AbortSignal.timeout(60000)
             });
@@ -230,8 +253,31 @@ jobs:
           url.searchParams.set("wt", "json");
           url.searchParams.set("rows", "5");
           url.searchParams.set("fl", "*");
+          async function fetchWithRetry(url, options, label) {
+            const retryableStatuses = new Set([429, 502, 503, 504]);
+            const waits = [2000, 5000, 10000];
+            for (let attempt = 1; attempt <= 4; attempt++) {
+              try {
+                const response = await fetch(url, options);
+                if (!retryableStatuses.has(response.status) || attempt === 4) return response;
+                const retryAfter = Number(response.headers.get("retry-after"));
+                const delay = Number.isFinite(retryAfter) && retryAfter > 0
+                  ? Math.min(retryAfter * 1000, 15000)
+                  : waits[attempt - 1];
+                await response.arrayBuffer();
+                console.warn(`${label}: HTTP ${response.status}, nouvelle tentative ${attempt + 1}/4 dans ${delay} ms.`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              } catch (error) {
+                if (attempt === 4) throw error;
+                const delay = waits[attempt - 1];
+                console.warn(`${label}: erreur réseau à la tentative ${attempt}/4, nouvelle tentative dans ${delay} ms: ${error?.message || error}`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              }
+            }
+            throw new Error(`${label}: échec après 4 tentatives.`);
+          }
           (async () => {
-            const response = await fetch(url, {
+            const response = await fetchWithRetry(url, {
               headers: { Accept: "application/json", "User-Agent": "InvestPilot/0.7 (public financial-instrument reference validation)" },
               signal: AbortSignal.timeout(60000)
             });
@@ -258,10 +304,33 @@ jobs:
             { issuer: "Vanguard", isin: "IE00BFMXXD54" },
             { issuer: "Xtrackers / DWS", isin: "IE00BJ0KDQ92" }
           ];
+          async function fetchWithRetry(url, options, label) {
+            const retryableStatuses = new Set([429, 502, 503, 504]);
+            const waits = [2000, 5000, 10000];
+            for (let attempt = 1; attempt <= 4; attempt++) {
+              try {
+                const response = await fetch(url, options);
+                if (!retryableStatuses.has(response.status) || attempt === 4) return response;
+                const retryAfter = Number(response.headers.get("retry-after"));
+                const delay = Number.isFinite(retryAfter) && retryAfter > 0
+                  ? Math.min(retryAfter * 1000, 15000)
+                  : waits[attempt - 1];
+                await response.arrayBuffer();
+                console.warn(`${label}: HTTP ${response.status}, nouvelle tentative ${attempt + 1}/4 dans ${delay} ms.`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              } catch (error) {
+                if (attempt === 4) throw error;
+                const delay = waits[attempt - 1];
+                console.warn(`${label}: erreur réseau à la tentative ${attempt}/4, nouvelle tentative dans ${delay} ms: ${error?.message || error}`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              }
+            }
+            throw new Error(`${label}: échec après 4 tentatives.`);
+          }
           async function query(params) {
             const url = new URL(base);
             for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-            const response = await fetch(url, {
+            const response = await fetchWithRetry(url, {
               headers: { Accept: "application/json", "User-Agent": userAgent },
               signal: AbortSignal.timeout(60000)
             });
