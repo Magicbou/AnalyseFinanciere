@@ -60,7 +60,7 @@ jobs:
           node <<'NODE'
           const fs = require("fs");
           const d = JSON.parse(fs.readFileSync("/tmp/health.json", "utf8"));
-          if (d.status !== "ok" || d.version !== "0.8.0") {
+          if (d.status !== "ok" || d.version !== "0.8.1") {
             console.error("Version Worker inattendue:", d);
             process.exit(1);
           }
