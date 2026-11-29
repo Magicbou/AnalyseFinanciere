@@ -19,6 +19,57 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm test
+      - name: Tests du générateur ESMA et audit du bulk public réel
+        shell: bash
+        run: |
+          python3 scripts/test_esma_firds_bulk.py
+          python3 scripts/esma_firds_bulk.py --output-dir /tmp/investpilot-esma-snapshot
+          python3 <<'PY'
+          import json, pathlib, sys
+          sys.path.insert(0, "scripts")
+          from esma_firds_bulk import shard_for_isin
+
+          root = pathlib.Path("/tmp/investpilot-esma-snapshot")
+          manifest = json.loads((root / "index.json").read_text(encoding="utf-8"))
+          expected = {
+              "IE00B4L5Y983": "549300QS4Q1IT6XCA514",
+              "IE000XZSV718": "549300F1TODGOV4WQV40",
+              "IE0032077012": "549300G3HDTLNIY9YW25",
+              "IE00BFMXXD54": "B8GS85IADJB33D8WL305",
+              "IE00BJ0KDQ92": "549300ZPCMJ0UKSMRS71",
+          }
+          if manifest.get("status") != "complete" or manifest["distinctIsinCount"] < 8000:
+              raise SystemExit("ESMA full snapshot is not complete or has unexpectedly few distinct ISINs.")
+          if manifest["listingCount"] < 100000:
+              raise SystemExit("ESMA full snapshot has unexpectedly few ISIN/MIC rows.")
+          if manifest["distinctIssuerLeiCount"] < 1000:
+              raise SystemExit("ESMA snapshot issuer LEI coverage is unexpectedly low.")
+          if manifest["listingCountsWithMultipleMics"] < 1000:
+              raise SystemExit("ESMA snapshot multi-MIC coverage is unexpectedly low.")
+          for isin, lei in expected.items():
+              shard = shard_for_isin(isin)
+              payload = json.loads((root / "shards" / f"{shard}.json").read_text(encoding="utf-8"))
+              instrument = payload["items"].get(isin)
+              rows = instrument.get("listings", []) if instrument else []
+              if not rows or instrument.get("issuerLei") != lei:
+                  raise SystemExit(f"Bulk issuer LEI mismatch or missing ISIN: {isin}")
+              if any("ticker" in row or "tradingCurrency" in row for row in rows):
+                  raise SystemExit(f"Unjustified ticker/tradingCurrency field in ESMA output: {isin}")
+          sizes = [item["byteSize"] for item in manifest["shards"].values()]
+          if not sizes or max(sizes) >= 25 * 1024 * 1024:
+              raise SystemExit("An ESMA static shard reaches the Cloudflare 25 MiB per-file limit.")
+          print("ESMA static snapshot verified:", json.dumps({
+              "snapshotDate": manifest["snapshotDate"],
+              "distinctIsins": manifest["distinctIsinCount"],
+              "listingRows": manifest["listingCount"],
+              "issuerLeis": manifest["distinctIssuerLeiCount"],
+              "isinWithMultipleMics": manifest["listingCountsWithMultipleMics"],
+              "shardCount": manifest["shardCount"],
+              "totalShardBytes": manifest["totalShardBytes"],
+              "largestShardBytes": max(sizes),
+              "issuerCrossChecks": list(expected.keys())
+          }, ensure_ascii=False, indent=2))
+          PY
       - name: Test réel du POST Amundi catalogue (sans déploiement)
         shell: bash
         run: |
@@ -150,8 +201,31 @@ jobs:
           url.searchParams.set("wt", "json");
           url.searchParams.set("rows", "100");
           url.searchParams.set("fl", "isin,mic,rca_mic,status,status_label,gnr_full_name,gnr_short_name,gnr_cfi_code,gnr_notional_curr_code,valid_from_date,mrkt_trdng_start_date,mrkt_trdng_trmination_date,latest_received_flag,publication_date");
+          async function fetchWithRetry(url, options, label) {
+            const retryableStatuses = new Set([429, 502, 503, 504]);
+            const waits = [2000, 5000, 10000];
+            for (let attempt = 1; attempt <= 4; attempt++) {
+              try {
+                const response = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) });
+                if (!retryableStatuses.has(response.status) || attempt === 4) return response;
+                const retryAfter = Number(response.headers.get("retry-after"));
+                const delay = Number.isFinite(retryAfter) && retryAfter > 0
+                  ? Math.min(retryAfter * 1000, 15000)
+                  : waits[attempt - 1];
+                await response.arrayBuffer();
+                console.warn(`${label}: HTTP ${response.status}, nouvelle tentative ${attempt + 1}/4 dans ${delay} ms.`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              } catch (error) {
+                if (attempt === 4) throw error;
+                const delay = waits[attempt - 1];
+                console.warn(`${label}: erreur réseau à la tentative ${attempt}/4, nouvelle tentative dans ${delay} ms: ${error?.message || error}`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              }
+            }
+            throw new Error(`${label}: échec après 4 tentatives.`);
+          }
           (async () => {
-            const response = await fetch(url, {
+            const response = await fetchWithRetry(url, {
               headers: { Accept: "application/json", "User-Agent": "InvestPilot/0.7 (public financial-instrument reference validation)" },
               signal: AbortSignal.timeout(60000)
             });
@@ -179,8 +253,31 @@ jobs:
           url.searchParams.set("wt", "json");
           url.searchParams.set("rows", "5");
           url.searchParams.set("fl", "*");
+          async function fetchWithRetry(url, options, label) {
+            const retryableStatuses = new Set([429, 502, 503, 504]);
+            const waits = [2000, 5000, 10000];
+            for (let attempt = 1; attempt <= 4; attempt++) {
+              try {
+                const response = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) });
+                if (!retryableStatuses.has(response.status) || attempt === 4) return response;
+                const retryAfter = Number(response.headers.get("retry-after"));
+                const delay = Number.isFinite(retryAfter) && retryAfter > 0
+                  ? Math.min(retryAfter * 1000, 15000)
+                  : waits[attempt - 1];
+                await response.arrayBuffer();
+                console.warn(`${label}: HTTP ${response.status}, nouvelle tentative ${attempt + 1}/4 dans ${delay} ms.`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              } catch (error) {
+                if (attempt === 4) throw error;
+                const delay = waits[attempt - 1];
+                console.warn(`${label}: erreur réseau à la tentative ${attempt}/4, nouvelle tentative dans ${delay} ms: ${error?.message || error}`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              }
+            }
+            throw new Error(`${label}: échec après 4 tentatives.`);
+          }
           (async () => {
-            const response = await fetch(url, {
+            const response = await fetchWithRetry(url, {
               headers: { Accept: "application/json", "User-Agent": "InvestPilot/0.7 (public financial-instrument reference validation)" },
               signal: AbortSignal.timeout(60000)
             });
@@ -207,10 +304,33 @@ jobs:
             { issuer: "Vanguard", isin: "IE00BFMXXD54" },
             { issuer: "Xtrackers / DWS", isin: "IE00BJ0KDQ92" }
           ];
+          async function fetchWithRetry(url, options, label) {
+            const retryableStatuses = new Set([429, 502, 503, 504]);
+            const waits = [2000, 5000, 10000];
+            for (let attempt = 1; attempt <= 4; attempt++) {
+              try {
+                const response = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) });
+                if (!retryableStatuses.has(response.status) || attempt === 4) return response;
+                const retryAfter = Number(response.headers.get("retry-after"));
+                const delay = Number.isFinite(retryAfter) && retryAfter > 0
+                  ? Math.min(retryAfter * 1000, 15000)
+                  : waits[attempt - 1];
+                await response.arrayBuffer();
+                console.warn(`${label}: HTTP ${response.status}, nouvelle tentative ${attempt + 1}/4 dans ${delay} ms.`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              } catch (error) {
+                if (attempt === 4) throw error;
+                const delay = waits[attempt - 1];
+                console.warn(`${label}: erreur réseau à la tentative ${attempt}/4, nouvelle tentative dans ${delay} ms: ${error?.message || error}`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              }
+            }
+            throw new Error(`${label}: échec après 4 tentatives.`);
+          }
           async function query(params) {
             const url = new URL(base);
             for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-            const response = await fetch(url, {
+            const response = await fetchWithRetry(url, {
               headers: { Accept: "application/json", "User-Agent": userAgent },
               signal: AbortSignal.timeout(60000)
             });
