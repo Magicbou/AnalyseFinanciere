@@ -49,8 +49,9 @@ jobs:
           for isin, lei in expected.items():
               shard = shard_for_isin(isin)
               payload = json.loads((root / "shards" / f"{shard}.json").read_text(encoding="utf-8"))
-              rows = payload["items"].get(isin, [])
-              if not rows or {row["issuerLei"] for row in rows} != {lei}:
+              instrument = payload["items"].get(isin)
+              rows = instrument.get("listings", []) if instrument else []
+              if not rows or instrument.get("issuerLei") != lei:
                   raise SystemExit(f"Bulk issuer LEI mismatch or missing ISIN: {isin}")
               if any("ticker" in row or "tradingCurrency" in row for row in rows):
                   raise SystemExit(f"Unjustified ticker/tradingCurrency field in ESMA output: {isin}")
