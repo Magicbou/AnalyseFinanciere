@@ -69,16 +69,14 @@ describe("scheduled ETF history refresh", () => {
     const db = {
       prepare(sql: string) {
         statements.push(sql);
+        const all = async () => {
+          if (sql.includes("SELECT last_key AS lastKey")) return { results: [{ lastKey: "" }] };
+          if (sql.includes("SELECT isin, ticker, yahoo_symbol AS yahooSymbol")) return { results: storedListings };
+          return { results: [] };
+        };
         return {
-          bind(..._values: unknown[]) {
-            return {
-              all: async () => {
-                if (sql.includes("SELECT last_key AS lastKey")) return { results: [{ lastKey: "" }] };
-                if (sql.includes("SELECT isin, ticker, yahoo_symbol AS yahooSymbol")) return { results: storedListings };
-                return { results: [] };
-              }
-            };
-          }
+          all,
+          bind(..._values: unknown[]) { return { all }; }
         };
       },
       batch: async (items: unknown[]) => { batches.push(items.length); return []; }
