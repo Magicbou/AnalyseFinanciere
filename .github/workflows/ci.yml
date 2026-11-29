@@ -289,6 +289,9 @@ jobs:
           etf_with_mic = 0
           unique_isin_lei = collections.defaultdict(set)
           unique_isin_mic = collections.defaultdict(set)
+          unique_isin_reference_mic = collections.defaultdict(set)
+          distinct_isins_by_lei = collections.defaultdict(set)
+          names_by_lei = collections.defaultdict(set)
           samples = []
           target_isins = {
               "IE00B4L5Y983": "549300QS4Q1IT6XCA514",
@@ -305,19 +308,19 @@ jobs:
                       continue
                   general = direct_child(element, "FinInstrmGnlAttrbts")
                   venue = direct_child(element, "TradgVnRltdAttrbts")
-                  tech = direct_child(venue, "TechAttrbts")
+                  tech = direct_child(element, "TechAttrbts")
                   isin = first_text(general, "Id")
                   full_name = first_text(general, "FullNm")
                   cfi = first_text(general, "ClssfctnTp")
-                  lei = first_text(general, "LEI")
+                  lei = first_text(element, "Issr")
                   notional_currency = first_text(general, "NtnlCcy")
-                  mic = first_text(tech, "RlvntTradgVn")
+                  mic = first_text(venue, "Id")
+                  reference_mic = first_text(tech, "RlvntTradgVn")
                   admission_date = first_text(venue, "ReqForAdmssnDt")
                   first_trade_date = first_text(venue, "FrstTradDt")
+                  termination_date = first_text(venue, "TermntdDt")
 
                   counts[cfi or "MISSING"] += 1
-                  if isin == "IE00B4L5Y983" and len(target_matches.get(isin, [])) == 0:
-                      print("ESMA iShares sample XML:", ET.tostring(element, encoding="unicode")[:8000])
                   if cfi and cfi.startswith("CE"):
                       etf_records += 1
                       if isin:
@@ -381,6 +384,12 @@ jobs:
               "distinctIsinsWithMic": sum(1 for isin in etf_isins if unique_isin_mic.get(isin)),
               "distinctIsinsWithConflictingLei": len(conflicting_leis),
               "distinctIsinsWithMultipleMic": len(conflicting_mics),
+              "distinctReferenceMics": len({mic for values in unique_isin_reference_mic.values() for mic in values}),
+              "distinctIssuerLeis": len(distinct_isins_by_lei),
+              "topIssuerLeisByDistinctEtfIsin": [
+                  {"lei": lei, "distinctIsins": len(isins), "sampleNames": sorted(names_by_lei[lei])[:3]}
+                  for lei, isins in sorted(distinct_isins_by_lei.items(), key=lambda item: (-len(item[1]), item[0]))[:20]
+              ],
               "targetIssuerCrossChecks": target_summary,
               "ceoSample": samples
           }, ensure_ascii=False, indent=2))
