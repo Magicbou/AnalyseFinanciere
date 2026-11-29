@@ -18,7 +18,7 @@ import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 INDEX_URL = "https://registers.esma.europa.eu/solr/esma_registers_firds_files/select"
 DOWNLOAD_BASE = "https://firds.esma.europa.eu/firds/"
@@ -26,7 +26,6 @@ USER_AGENT = "InvestPilot/0.8.0 (public ESMA FIRDS bulk reference snapshot)"
 ISIN_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{10}$")
 MIC_RE = re.compile(r"^[A-Z0-9]{4}$")
 LEI_RE = re.compile(r"^[A-Z0-9]{20}$")
-SHARD_COUNT = 256
 MAX_STATIC_ASSET_BYTES = 25 * 1024 * 1024
 
 
@@ -259,7 +258,7 @@ def download_and_parse_file(file_info: dict[str, str], as_of_date: dt.date) -> t
 def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_files: list[dict[str, Any]], retrieved_at: str) -> dict[str, Any]:
     by_pair: dict[tuple[str, str], dict[str, Any]] = {}
     lei_by_isin: dict[str, str] = {}
-    names_by_isin: dict[str, str] = {}
+    mic_counts_by_isin: collections.Counter[str] = collections.Counter()
     by_shard: dict[str, dict[str, list[dict[str, Any]]]] = collections.defaultdict(lambda: collections.defaultdict(list))
 
     for listing in listings:
@@ -272,7 +271,7 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
             raise EsmaSourceError(
                 f"Conflicting issuer LEI for ISIN {listing['isin']}: {previous_lei} vs {listing['issuerLei']}"
             )
-        names_by_isin.setdefault(listing["isin"], listing["fullName"])
+        mic_counts_by_isin[listing["isin"]] += 1
         shard = shard_for_isin(listing["isin"])
         by_shard[shard][listing["isin"]].append(listing)
 
