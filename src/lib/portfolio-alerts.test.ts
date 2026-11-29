@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyThresholdSide, evaluateThresholdCrossing } from "./portfolio-alerts";
+import { classifyThresholdSide, evaluateThresholdCrossing, resolvePortfolioRawQuote } from "./portfolio-alerts";
 
 const thresholds = { lower: 90, upper: 110 };
 
@@ -34,5 +34,24 @@ describe("portfolio threshold alerts", () => {
   it("rejects invalid quote values and inverted thresholds", () => {
     expect(() => classifyThresholdSide(Number.NaN, thresholds)).toThrow();
     expect(() => evaluateThresholdCrossing(100, { lower: 110, upper: 90 }, "inside")).toThrow();
+  });
+});
+
+
+describe("portfolio market quote validation", () => {
+  it("uses only the raw close and the provider quote currency", () => {
+    expect(resolvePortfolioRawQuote(101.25, "eur")).toEqual({ price: 101.25, currency: "EUR" });
+  });
+
+  it("rejects a missing raw close instead of substituting an adjusted close", () => {
+    expect(resolvePortfolioRawQuote(null, "EUR")).toBeNull();
+    expect(resolvePortfolioRawQuote(undefined, "EUR")).toBeNull();
+  });
+
+  it("rejects invalid prices and missing or malformed quote currencies", () => {
+    expect(resolvePortfolioRawQuote(0, "EUR")).toBeNull();
+    expect(resolvePortfolioRawQuote(Number.NaN, "EUR")).toBeNull();
+    expect(resolvePortfolioRawQuote(100, null)).toBeNull();
+    expect(resolvePortfolioRawQuote(100, "EURO")).toBeNull();
   });
 });
