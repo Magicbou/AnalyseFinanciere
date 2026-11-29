@@ -226,26 +226,32 @@ jobs:
             const spdrLei = results.find(item => item.issuer === "State Street / SPDR").issuerLei;
             const issuerPayload = await fetchJson(makeUrl({
               q: `lei:${spdrLei} AND gnr_cfi_code:CEOGES AND latest_received_flag:1`,
-              rows: "0",
-              fl: "isin,lei,gnr_cfi_code,latest_received_flag",
-              group: "true",
-              "group.field": "isin",
-              "group.ngroups": "true",
-              "group.limit": "0"
+              rows: "100",
+              start: "0",
+              sort: "isin asc,mic asc",
+              fl: "isin,lei,mic,status,status_label,gnr_cfi_code,latest_received_flag,mrkt_trdng_trmination_date"
             }));
-            const distinctIsins = issuerPayload.grouped?.isin?.ngroups;
-            const rawRecords = issuerPayload.response?.numFound;
-            if (!Number.isInteger(distinctIsins) || distinctIsins < 1
-              || !Number.isInteger(rawRecords) || rawRecords < distinctIsins) {
-              throw new Error("ESMA issuer LEI grouping returned an incomplete or unrecognized count: "
-                + JSON.stringify({ distinctIsins, rawRecords, sample: issuerPayload }).slice(0, 3000));
+            const docs = issuerPayload.response.docs;
+            const rawRecords = issuerPayload.response.numFound;
+            const distinctIsinsInPage = new Set(docs.map(doc => String(doc.isin ?? "").toUpperCase()).filter(Boolean));
+            if (!Number.isInteger(rawRecords) || rawRecords < 1 || !docs.length
+              || distinctIsinsInPage.size < 1
+              || docs.some(doc => String(doc.lei ?? "").toUpperCase() !== spdrLei
+                || String(doc.latest_received_flag ?? "") !== "1"
+                || String(doc.gnr_cfi_code ?? "") !== "CEOGES")) {
+              throw new Error("ESMA issuer LEI page returned incomplete or mismatched records: "
+                + JSON.stringify({ rawRecords, pageRows: docs.length, sample: docs.slice(0, 3) }).slice(0, 3000));
             }
-            console.log("ESMA issuer universe by LEI:", JSON.stringify({
+            console.log("ESMA issuer universe paginated sample:", JSON.stringify({
               issuer: "State Street / SPDR",
               lei: spdrLei,
-              rawReferenceRecords: rawRecords,
-              distinctIsins,
-              note: "Count is restricted to FIRDS records classified CEOGES and is not a count of all ETF share classes worldwide."
+              totalReferenceRecords: rawRecords,
+              firstPageRows: docs.length,
+              distinctIsinsInFirstPage: distinctIsinsInPage.size,
+              firstPageSample: docs.slice(0, 5).map(doc => ({
+                isin: doc.isin, mic: doc.mic, status: doc.status, name: doc.gnr_full_name
+              })),
+              note: "The result count is the number of FIRDS reference records, not the number of unique ETFs. Full distinct-ISIN coverage requires reading every page and deduplicating by ISIN."
             }, null, 2));
           })().catch(error => { console.error(error?.stack || error); process.exit(1); });
           NODE
