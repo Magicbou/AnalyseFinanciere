@@ -5,7 +5,7 @@ import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, B
 import { matchesAmundiFilters, matchesAmundiSearch, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
 import type { EsmaFirdsListing } from "./lib/esma-firds";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
-import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, type ThresholdSide } from "./lib/portfolio-alerts";
+import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, type ThresholdSide } from "./lib/portfolio-alerts";
 
 type PortfolioPosition = {
   id: string;
@@ -410,6 +410,7 @@ function App() {
   const [portfolioGlobalLower, setPortfolioGlobalLower] = useState(() => localStorage.getItem("investpilot.portfolio.globalLower") || "");
   const [portfolioGlobalUpper, setPortfolioGlobalUpper] = useState(() => localStorage.getItem("investpilot.portfolio.globalUpper") || "");
   const [portfolioGlobalSide, setPortfolioGlobalSide] = useState<ThresholdSide | null>(() => (localStorage.getItem("investpilot.portfolio.globalSide") as ThresholdSide | null) || null);
+  const portfolioGlobalValue = useMemo(() => resolveGlobalPortfolioValue(portfolioPositions), [portfolioPositions]);
 
   const [manualDraft, setManualDraft] = useState({ name:"", isin:"", ticker:"", wkn:"", currency:"EUR", exposure:"", sfdr:"", ongoingCharges:"", nav:"", navDate:"", manualSource:"" });
   const [manualError, setManualError] = useState<string|null>(null);
@@ -482,7 +483,7 @@ function App() {
       if (position.isin !== isin) return position;
       const next = { ...position, [key]: value };
       if (next.lower !== null && next.upper !== null && next.lower >= next.upper) return position;
-      return next;
+      return { ...next, lastSide: null };
     }));
   };
 
@@ -532,16 +533,13 @@ function App() {
       } catch { failed++; }
     }
     if (updated > 0 && nextPositions.length > 0) {
-      const allFreshEur = nextPositions.every(position =>
-        position.marketCurrency === "EUR"
-        && isFreshRawPortfolioQuote(position.quoteBasis, position.lastQuote, position.lastQuoteDate)
-      );
+      const globalValue = resolveGlobalPortfolioValue(nextPositions);
       const lower = portfolioGlobalLower.trim() ? Number(portfolioGlobalLower) : null;
       const upper = portfolioGlobalUpper.trim() ? Number(portfolioGlobalUpper) : null;
-      if (allFreshEur && (lower === null || (Number.isFinite(lower) && lower > 0))
+      if (globalValue && (lower === null || (Number.isFinite(lower) && lower > 0))
         && (upper === null || (Number.isFinite(upper) && upper > 0))
         && (lower === null || upper === null || lower < upper)) {
-        const total = nextPositions.reduce((sum, position) => sum + (position.lastQuote ?? 0) * position.quantity, 0);
+        const total = globalValue.value;
         const globalEvaluation = evaluateThresholdCrossing(total, { lower, upper }, portfolioGlobalSide);
         setPortfolioGlobalSide(globalEvaluation.currentSide);
         if (globalEvaluation.crossed) {
@@ -550,7 +548,7 @@ function App() {
             nextAlerts.unshift({
               id: "GLOBAL-" + new Date().toISOString().slice(0,10) + "-" + globalEvaluation.crossed,
               isin:"GLOBAL", name:"Portefeuille global", side:globalEvaluation.crossed,
-              quote:total, threshold, currency:"EUR", quoteDate:new Date().toISOString().slice(0,10), detectedAt:new Date().toISOString()
+              quote:total, threshold, currency:"EUR", quoteDate:globalValue.quoteDate, detectedAt:new Date().toISOString()
             });
             newAlerts++;
           }
@@ -964,20 +962,20 @@ function App() {
           {portfolioError&&<p className="portfolio-error">{portfolioError}</p>}
         </section>
         <section className="portfolio-global-panel">
-          <div><span className="eyebrow">SEUILS DU PORTEFEUILLE GLOBAL</span><h3>Valeur totale surveillée</h3><p>Le total n'est calculé que si toutes les positions disposent d'une clôture brute récente libellée en EUR. Sinon, il reste non communiqué.</p></div>
-          <div className="portfolio-global-inputs"><label>Seuil bas global (€)<input type="number" min="0" value={portfolioGlobalLower} onChange={event=>setPortfolioGlobalLower(event.target.value)} placeholder="Facultatif"/></label><label>Seuil haut global (€)<input type="number" min="0" value={portfolioGlobalUpper} onChange={event=>setPortfolioGlobalUpper(event.target.value)} placeholder="Facultatif"/></label></div>
+          <div><span className="eyebrow">SEUILS DU PORTEFEUILLE GLOBAL</span><h3>Valeur totale surveillée</h3><p>Le total n'est calculé que si toutes les positions disposent d'une clôture brute récente en EUR à la même date d'observation. Sinon, il reste non communiqué.</p></div>
+          <div className="portfolio-global-inputs"><label>Seuil bas global (€)<input type="number" min="0" value={portfolioGlobalLower} onChange={event=>{setPortfolioGlobalLower(event.target.value);setPortfolioGlobalSide(null);}} placeholder="Facultatif"/></label><label>Seuil haut global (€)<input type="number" min="0" value={portfolioGlobalUpper} onChange={event=>{setPortfolioGlobalUpper(event.target.value);setPortfolioGlobalSide(null);}} placeholder="Facultatif"/></label></div>
         </section>
         {portfolioRefreshMessage&&<div className="portfolio-refresh-message">{portfolioRefreshMessage}</div>}
         <div className="portfolio-summary-grid">
           <article><span>Positions</span><strong>{portfolioPositions.length}</strong></article>
-          <article><span>Valeur estimée (cours bruts récents en EUR)</span><strong>{portfolioPositions.length && portfolioPositions.every(position=>position.marketCurrency==="EUR" && isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate)) ? portfolioPositions.reduce((sum,position)=>sum+(position.lastQuote??0)*position.quantity,0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"}) : "n.c."}</strong><small>{portfolioPositions.length && portfolioPositions.every(position=>position.marketCurrency==="EUR" && isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate)) ? "Cours bruts récents libellés en EUR" : "Cours manquants, anciens ou devises mixtes"}</small></article>
+          <article><span>Valeur estimée (cours bruts récents en EUR)</span><strong>{portfolioGlobalValue ? portfolioGlobalValue.value.toLocaleString("fr-FR",{style:"currency",currency:"EUR"}) : "n.c."}</strong><small>{portfolioGlobalValue ? "Clôtures brutes en EUR · " + portfolioGlobalValue.quoteDate : "Cours manquants, anciens, dates différentes ou devises mixtes"}</small></article>
           <article><span>Alertes enregistrées</span><strong>{portfolioAlerts.length}</strong></article>
         </div>
         <div className="portfolio-position-list">
           {portfolioPositions.map(position=><article className="portfolio-position" key={position.isin}>
             <div className="portfolio-position-heading"><div><strong>{position.name}</strong><small>{position.isin} · {position.ticker} · {position.quantity} part(s) · devise de part : {position.currency}</small></div><button className="text-button" type="button" onClick={()=>{setPortfolioPositions(current=>current.filter(item=>item.isin!==position.isin));setPortfolioGlobalSide(null);}}>Retirer</button></div>
             <div className="portfolio-position-data"><div><span>Dernière clôture brute</span><strong>{position.lastQuote===null?"Non chargée":position.lastQuote.toLocaleString("fr-FR",{maximumFractionDigits:4})+" "+(position.marketCurrency??"devise inconnue")}</strong><small>{position.lastQuoteDate??"Aucune date"} · Source Yahoo Finance</small></div><div><span>Valeur de la ligne</span><strong>{position.lastQuote===null?"n.c.":(position.lastQuote*position.quantity).toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+(position.marketCurrency??"devise inconnue")}</strong></div><label>Seuil bas ({position.marketCurrency??"devise inconnue"})<input aria-label={"Seuil bas "+position.name} type="number" min="0" value={position.lower??""} onChange={event=>updatePortfolioThreshold(position.isin,"lower",event.target.value)}/></label><label>Seuil haut ({position.marketCurrency??"devise inconnue"})<input aria-label={"Seuil haut "+position.name} type="number" min="0" value={position.upper??""} onChange={event=>updatePortfolioThreshold(position.isin,"upper",event.target.value)}/></label></div>
-            <div className="portfolio-position-foot">{position.lastQuote===null?<span className="portfolio-state">En attente de cotation</span>:!isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate)?<span className="portfolio-state warning">Cours ancien — seuil non évalué</span>:position.lastSide==="below"?<span className="portfolio-state danger">Sous le seuil bas</span>:position.lastSide==="above"?<span className="portfolio-state warning">Au-dessus du seuil haut</span>:<span className="portfolio-state">Dans la fourchette</span>}<span>Dernière collecte : {position.lastRetrievedAt?new Date(position.lastRetrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
+            <div className="portfolio-position-foot">{position.lastQuote===null?<span className="portfolio-state">En attente de cotation</span>:!isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate)?<span className="portfolio-state warning">Cours ancien — seuil non évalué</span>:(position.lastQuote!==null && isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate) ? classifyThresholdSide(position.lastQuote,{lower:position.lower,upper:position.upper}) : position.lastSide)==="below"?<span className="portfolio-state danger">Sous le seuil bas</span>:(position.lastQuote!==null && isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate) ? classifyThresholdSide(position.lastQuote,{lower:position.lower,upper:position.upper}) : position.lastSide)==="above"?<span className="portfolio-state warning">Au-dessus du seuil haut</span>:<span className="portfolio-state">Dans la fourchette</span>}<span>Dernière collecte : {position.lastRetrievedAt?new Date(position.lastRetrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
           </article>)}
           {!portfolioPositions.length&&<div className="history-empty">Aucune position enregistrée. Ajoute un ETF pour commencer à définir tes seuils.</div>}
         </div>
