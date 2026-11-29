@@ -70,8 +70,8 @@ function EsmaReferencePanel({ reference }: { reference: EsmaReferenceResponse })
   });
   const stateLabel = (state: EsmaFirdsListing["state"]) =>
     state === "active" ? "Actif selon statut ESMA" : state === "inactive" ? "Terminé / annulé" : "Statut non concluant";
-  const renderListing = (listing: EsmaFirdsListing) => (
-    <article className="esma-reference-item" key={listing.mic + "-" + (listing.publicationDate ?? "")}>
+  const renderListing = (listing: EsmaFirdsListing, index: number) => (
+    <article className="esma-reference-item" key={listing.isin + "-" + listing.mic + "-" + listing.statusCode + "-" + (listing.validFromDate ?? "") + "-" + (listing.publicationDate ?? "") + "-" + index}>
       <div className="esma-reference-item-heading">
         <strong className="esma-reference-mic">{listing.mic}</strong>
         <span className={`esma-status-chip esma-status-${listing.state}`}>{stateLabel(listing.state)}</span>
@@ -81,6 +81,8 @@ function EsmaReferencePanel({ reference }: { reference: EsmaReferenceResponse })
         {listing.statusLabel || "Libellé absent"} ({listing.statusCode || "code absent"})
         {" · Début : "}{formatEsmaDate(listing.tradingStartDate) ?? "n.c."}
         {listing.tradingTerminationDate ? " · Fin : " + (formatEsmaDate(listing.tradingTerminationDate) ?? "n.c.") : ""}
+        {listing.referenceMic ? " · MIC de référence : " + listing.referenceMic : ""}
+        {listing.publicationDate ? " · Publication ESMA : " + (formatEsmaDate(listing.publicationDate) ?? "n.c.") : ""}
       </small>
     </article>
   );
@@ -109,7 +111,7 @@ function EsmaReferencePanel({ reference }: { reference: EsmaReferenceResponse })
       )}
       <details className="esma-reference-details">
         <summary>Consulter les {listings.length} enregistrements, y compris les cotations terminées</summary>
-        <div className="esma-reference-history-list">{allListings.map(renderListing)}</div>
+        <div className="esma-reference-history-list">{allListings.map((listing, index) => renderListing(listing, index))}</div>
       </details>
       <p className="esma-reference-caveat">
         Le MIC identifie une place ou plateforme déclarée dans FIRDS. ESMA ne fournit ici ni ticker de négociation ni devise de transaction : cette référence ne suffit pas à valider un symbole de marché ou un historique de cours.
