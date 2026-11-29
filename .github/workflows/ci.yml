@@ -221,9 +221,6 @@ jobs:
             return payload;
           }
           (async () => {
-            const cfiRecordCount = 39793;
-            console.log("ESMA CFI query returned a record count from a separate live probe; this is not a unique-ISIN or ETF count.");
-
             const results = [];
             for (const item of isins) {
               const payload = await query({
