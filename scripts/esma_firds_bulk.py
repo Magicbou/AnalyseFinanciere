@@ -259,7 +259,7 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
     by_pair: dict[tuple[str, str], dict[str, Any]] = {}
     lei_by_isin: dict[str, str] = {}
     mic_counts_by_isin: collections.Counter[str] = collections.Counter()
-    by_shard: dict[str, dict[str, list[dict[str, Any]]]] = collections.defaultdict(lambda: collections.defaultdict(list))
+    by_shard: dict[str, dict[str, dict[str, Any]]] = collections.defaultdict(dict)
 
     for listing in listings:
         pair = (listing["isin"], listing["mic"])
@@ -273,7 +273,30 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
             )
         mic_counts_by_isin[listing["isin"]] += 1
         shard = shard_for_isin(listing["isin"])
-        by_shard[shard][listing["isin"]].append(listing)
+        instrument = by_shard[shard].get(listing["isin"])
+        metadata = {
+            "issuerLei": listing["issuerLei"],
+            "fullName": listing["fullName"],
+            "shortName": listing["shortName"],
+            "cfiCode": listing["cfiCode"],
+            "notionalCurrency": listing["notionalCurrency"],
+        }
+        if instrument is None:
+            instrument = {**metadata, "listings": []}
+            by_shard[shard][listing["isin"]] = instrument
+        elif any(instrument[key] != value for key, value in metadata.items()):
+            raise EsmaSourceError(f"Conflicting instrument metadata for ISIN {listing['isin']}")
+        instrument["listings"].append({
+            "mic": listing["mic"],
+            "referenceMic": listing["referenceMic"],
+            "statusCode": listing["statusCode"],
+            "statusLabel": listing["statusLabel"],
+            "state": listing["state"],
+            "validFromDate": listing["validFromDate"],
+            "tradingStartDate": listing["tradingStartDate"],
+            "admissionRequestDate": listing["admissionRequestDate"],
+            "tradingTerminationDate": listing["tradingTerminationDate"],
+        })
 
     if not by_pair or not lei_by_isin:
         raise EsmaSourceError("No validated CE reference rows found in FULINS_C.")
@@ -285,8 +308,8 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
     total_shard_bytes = 0
 
     for shard, items in sorted(by_shard.items()):
-        for rows in items.values():
-            rows.sort(key=lambda row: row["mic"])
+        for instrument in items.values():
+            instrument["listings"].sort(key=lambda row: row["mic"])
         payload = {
             "schemaVersion": 1,
             "items": dict(sorted(items.items())),
@@ -300,7 +323,7 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
         shard_manifest[shard] = {
             "path": f"/esma/shards/{path.name}",
             "isinCount": len(items),
-            "listingCount": sum(len(rows) for rows in items.values()),
+            "listingCount": sum(len(item["listings"]) for item in items.values()),
             "byteSize": len(encoded),
             "sha256": hashlib.sha256(encoded).hexdigest(),
         }
