@@ -505,9 +505,7 @@ function App() {
         if (!response.ok || data.status !== "ok" || !data.points?.length) { failed++; continue; }
         const point = data.points[data.points.length - 1];
         const marketQuote = resolvePortfolioRawQuote(point.rawClose, data.currency);
-        const quoteDay = Date.parse(point.date + "T00:00:00Z");
-        const ageDays = (Date.now() - quoteDay) / 86400000;
-        if (!marketQuote || !Number.isFinite(ageDays) || ageDays < -1 || ageDays > 7) { failed++; continue; }
+        if (!marketQuote || !isFreshRawPortfolioQuote("raw_close", marketQuote.price, point.date)) { failed++; continue; }
         checked++;
         if (position.lastQuoteDate && point.date <= position.lastQuoteDate) continue;
         const quote = marketQuote.price;
