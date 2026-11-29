@@ -52,6 +52,24 @@ Sur l'ISIN iShares Core MSCI World UCITS ETF `IE00B4L5Y983`, le registre a renvo
 
 Le contrôle valide ensemble les codes et libellés de statut : `NEWS` / New, `UNCH` / Unchanged, `MODF` / Modified, `TERM` / Terminated et `CANC` / Cancelled. Seuls les trois premiers peuvent être considérés actifs, et une date de fin antérieure contradictoire ramène la ligne à « unknown ». Un code ou un libellé non reconnu n'est jamais réputé actif. L'API ne présente pas un résultat tronqué comme exhaustif.
 
+### Contrôle en direct sur cinq émetteurs — 29 novembre 2026
+
+La CI a interrogé séparément le registre FIRDS pour cinq ISIN documentés sur les sites des émetteurs. Tous les appels ont répondu et ont renvoyé des enregistrements courants marqués `latest_received_flag=1`.
+
+| Émetteur | ISIN de test | Enregistrements ESMA | Codes NEWS/UNCH/MODF | Codes TERM/CANC |
+|---|---|---:|---:|---:|
+| iShares / BlackRock | IE00B4L5Y983 | 75 | 40 | 35 |
+| State Street / SPDR | IE000XZSV718 | 40 | 37 | 3 |
+| Invesco | IE0032077012 | 67 | 37 | 30 |
+| Vanguard | IE00BFMXXD54 | 57 | 35 | 22 |
+| Xtrackers / DWS | IE00BJ0KDQ92 | 61 | 37 | 24 |
+
+Identité des échantillons confirmée dans les sources officielles : [BlackRock/iShares](https://www.blackrock.com/fr/particuliers/products/251882/), [SPDR](https://www.ssga.com/fr/fr/intermediary/etfs/state-street-spdr-sp-500-ucits-etf-acc-spyl-gy), [Invesco](https://www.invesco.com/fr/fr/financial-products/etfs/invesco-eqqq-nasdaq-100-ucits-etf-dist.html), [Vanguard](https://fund-docs.vanguard.com/ie00bfmxxd54_priipskid_fr.pdf) et [Xtrackers](https://etf.dws.com/fr-fr/IE00BJ0KDQ92-msci-world-ucits-etf-1c/).
+
+Ces nombres comptent des enregistrements ESMA pour chaque ISIN ; ils ne sont ni des nombres de places actives certifiées, ni des nombres d'ETF uniques. Les colonnes de statut sont des comptages par code brut. L'adaptateur applique ensuite les contrôles code/libellé/date et conserve les cas contradictoires en « unknown ». La devise notionnelle renvoyée par FIRDS n'est pas considérée comme devise de transaction.
+
+Une recherche large `gnr_cfi_code:CEOGES AND latest_received_flag:1` a renvoyé 39 793 enregistrements au même instant. Cette valeur est uniquement un nombre de lignes ESMA. Le regroupement global par ISIN a expiré en HTTP 504 ; aucun nombre d'ISIN uniques ou d'ETF européens n'est donc revendiqué. La collecte exhaustive de ce vaste jeu ne sera pas lancée par une requête synchrone coûteuse.
+
 ### Limites à respecter
 
 - ESMA est un référentiel de données de référence MiFIR alimenté par les entités déclarantes et les plateformes du périmètre réglementaire. Il ne constitue pas un inventaire mondial de toutes les places et de tous les ETF.
