@@ -4,7 +4,7 @@
   "retrievedAt": "2026-11-29",
   "sourceUrl": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
   "coverage": "partial",
-  "coverageNote": "Trois parts de FCPE ont été identifiées individuellement dans les pages et documents officiels Amundi. Le fichier reste un échantillon vérifié, pas un catalogue exhaustif. Les catégories de parts sont distinctes et identifiées par leur ISIN.",
+  "coverageNote": "Cinq parts de FCPE ont été identifiées individuellement. Ce fichier reste un catalogue partiel, pas un inventaire exhaustif de toute la gamme Amundi. Chaque catégorie de part est une ligne distincte identifiée par son ISIN. Les valeurs de VL, performance et frais ne sont pas importées tant qu'elles ne sont pas intégrées avec une date et une source vérifiables.",
   "products": [
     {
       "isin": "QS0009084227",
@@ -21,7 +21,7 @@
         "provider": "Amundi Épargne Salariale",
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
         "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009084227/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260930",
-        "keyInformationDocument": null,
+        "keyInformationDocument": "https://www.amundi-ee.com/epargnant/dl/doc/prospectus/FR0014001DI9/FRA/FRA/20250701",
         "factsheetAsOf": "2026-09-30",
         "checkedAt": "2026-11-29"
       },
@@ -77,6 +77,59 @@
         "factsheetAsOf": "2026-04-27",
         "checkedAt": "2026-11-29",
         "identityEvidence": "https://www.amundi-ee.com/epargnant/dl/doc/regulation/QS0009106012/FRA/FRA"
+      },
+      "dataStatus": {
+        "identity": "verified",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009080753",
+      "name": "AMUNDI LABEL DYNAMIQUE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": "990000080759",
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009080753",
+        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009080753/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260331",
+        "keyInformationDocument": "https://www.amundi-ee.com/epargnant/dl/doc/prospectus/FR0014001CC4/FRA/FRA",
+        "factsheetAsOf": "2026-03-31",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009102334",
+      "name": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009102334",
+        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009102334/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260331",
+        "keyInformationDocument": "https://www.amundi-ee.com/epargnant/dl/doc/prospectus/FR0014001AL9/FRA/FRA/20260401",
+        "factsheetAsOf": "2026-03-31",
+        "checkedAt": "2026-11-29",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf"
       },
       "dataStatus": {
         "identity": "verified",
