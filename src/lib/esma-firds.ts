@@ -16,6 +16,13 @@ export type EsmaFirdsListing = {
   publicationDate: string | null;
 };
 
+const STATUS_LABELS_BY_CODE: Record<string, string> = {
+  NEWS: "new",
+  UNCH: "unchanged",
+  MODF: "modified",
+  TERM: "terminated",
+  CANC: "cancelled"
+};
 const ACTIVE_STATUS_LABELS = new Set(["new", "unchanged", "modified"]);
 const INACTIVE_STATUS_LABELS = new Set(["terminated", "cancelled"]);
 
@@ -69,11 +76,14 @@ export function normalizeEsmaFirdsListings(
     const statusLabel = sourceText(item.status_label);
     const normalizedLabel = statusLabel.toLocaleLowerCase("en-US");
     const tradingTerminationDate = nullableText(item.mrkt_trdng_trmination_date);
-    let state: EsmaListingState = ACTIVE_STATUS_LABELS.has(normalizedLabel)
-      ? "active"
-      : INACTIVE_STATUS_LABELS.has(normalizedLabel)
-        ? "inactive"
-        : "unknown";
+    const expectedLabel = STATUS_LABELS_BY_CODE[statusCode];
+    let state: EsmaListingState = expectedLabel !== normalizedLabel
+      ? "unknown"
+      : ACTIVE_STATUS_LABELS.has(normalizedLabel)
+        ? "active"
+        : INACTIVE_STATUS_LABELS.has(normalizedLabel)
+          ? "inactive"
+          : "unknown";
 
     if (tradingTerminationDate) {
       if (!validIsoDate(tradingTerminationDate)) {
