@@ -21,7 +21,7 @@
         "provider": "Amundi Épargne Salariale",
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
         "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009084227/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260930",
-        "keyInformationDocument": "https://www.amundi-ee.com/epargnant/dl/doc/prospectus/FR0014001DI9/FRA/FRA",
+        "keyInformationDocument": null,
         "factsheetAsOf": "2026-09-30",
         "checkedAt": "2026-11-29"
       },
