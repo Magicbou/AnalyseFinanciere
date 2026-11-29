@@ -529,6 +529,29 @@ async function persistEtfMarketHistory(env: Env, observation: {
 async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
   if (!env.HISTORY_DB) return;
   const db = env.HISTORY_DB;
+
+  // Validate the stored ISIN/ticker/symbol triples against one fresh issuer
+  // catalogue before refreshing any archived market series.
+  let verifiedProducts: Array<{
+    isin: string; listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+  }> = [];
+  try {
+    const catalogueResponse = await getAmundiCatalog(
+      new Request("https://investpilot.internal/api/catalog/amundi")
+    );
+    if (!catalogueResponse.ok) return;
+    const catalogue = await catalogueResponse.json() as {
+      status?: string;
+      products?: Array<{ isin: string; listings?: Array<{ ticker: string; exchangePlace: string | null }> }>;
+    };
+    if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) return;
+    verifiedProducts = catalogue.products;
+  } catch {
+    return;
+  }
+  const productsByIsin = new Map(verifiedProducts.map(product => [product.isin.toUpperCase(), product]));
+  const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
+
   const state = await db.prepare("SELECT last_key AS lastKey FROM etf_market_history_refresh_state WHERE id = 1").all<{ lastKey: string }>();
   const lastKey = state.results?.[0]?.lastKey ?? "";
   const selectBatch = (after: string) => db.prepare(
@@ -543,8 +566,18 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
   let allSucceeded = true;
   for (const listing of candidates) {
     try {
-      const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(listing.yahooSymbol) + "/history/";
-      const apiUrl = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(listing.yahooSymbol));
+      const product = productsByIsin.get(listing.isin.toUpperCase());
+      const officialListing = product?.listings?.find(
+        item => normalizeTicker(item.ticker) === normalizeTicker(listing.ticker)
+      );
+      const expectedSymbol = officialListing ? yahooSymbolFromTicker(officialListing.ticker) : null;
+      if (!officialListing || !expectedSymbol || expectedSymbol !== listing.yahooSymbol) {
+        allSucceeded = false;
+        break;
+      }
+
+      const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(expectedSymbol) + "/history/";
+      const apiUrl = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(expectedSymbol));
       apiUrl.searchParams.set("range", "5d");
       apiUrl.searchParams.set("interval", "1d");
       apiUrl.searchParams.set("events", "div,splits");
@@ -552,13 +585,16 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       if (!response.ok) { allSucceeded = false; break; }
       const payload = await response.json() as {
         chart?: { result?: Array<{
-          meta?: { currency?: string; exchangeName?: string };
+          meta?: { currency?: string; exchangeName?: string; symbol?: string };
           timestamp?: number[];
           indicators?: { quote?: Array<{ open?: (number|null)[]; high?: (number|null)[]; low?: (number|null)[]; close?: (number|null)[]; volume?: (number|null)[] }>; adjclose?: Array<{ adjclose?: (number|null)[] }> };
         }> | null };
       };
       const result = payload.chart?.result?.[0];
-      if (!result) { allSucceeded = false; break; }
+      if (!result || String(result.meta?.symbol ?? "").trim().toUpperCase() !== expectedSymbol.toUpperCase()) {
+        allSucceeded = false;
+        break;
+      }
       const quote = result.indicators?.quote?.[0];
       const timestamps = result.timestamp ?? [];
       const adjustedValues = result.indicators?.adjclose?.[0]?.adjclose;
@@ -572,7 +608,7 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
         const date = new Date(timestamps[index] * 1000).toISOString().slice(0, 10);
         statements.push(db.prepare(
           "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date >= date('now', '-7 days')"
-        ).bind(listing.isin, listing.ticker, listing.yahooSymbol, date, close,
+        ).bind(listing.isin, officialListing.ticker, expectedSymbol, date, close,
           typeof rawClose === "number" && Number.isFinite(rawClose) ? rawClose : null,
           quote?.open?.[index] ?? null, quote?.high?.[index] ?? null, quote?.low?.[index] ?? null,
           quote?.volume?.[index] ?? null, result.meta?.currency ?? null, result.meta?.exchangeName ?? null,
