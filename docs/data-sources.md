@@ -34,6 +34,57 @@ Le statut de complétude exige que tous les produits visibles retournés par l'A
 
 Les champs absents restent vides. Aucun ticker, ISIN, frais, cours ou historique n'est fabriqué.
 
+## Référentiel indépendant des places — ESMA FIRDS
+
+Source officielle :
+- Registre public ESMA FIRDS : https://registers.esma.europa.eu/publication/searchRegister?core=esma_registers_firds
+- Point de consultation public utilisé par le Worker : `https://registers.esma.europa.eu/solr/esma_registers_firds/select`
+- Spécification fonctionnelle ESMA FIRDS : https://www.esma.europa.eu/sites/default/files/library/esma65-8-9568_-_firds_reference_data_functional_specifications_v2.10.pdf
+
+L'API consulte les enregistrements les plus récents par ISIN (`latest_received_flag=1`) et restitue le MIC, le libellé de l'instrument, le CFI, les dates de cotation et le statut ESMA. L'interface de l'API InvestPilot est `/api/market/reference/esma?isin={ISIN}`.
+
+### Vérification réelle du 29 novembre 2026
+
+Sur l'ISIN iShares Core MSCI World UCITS ETF `IE00B4L5Y983`, le registre a renvoyé HTTP 200 et 75 lignes courantes :
+- 39 `UNCH` / Unchanged ;
+- 1 `MODF` / Modified ;
+- 35 `TERM` / Terminated.
+
+Le contrôle valide ensemble les codes et libellés de statut : `NEWS` / New, `UNCH` / Unchanged, `MODF` / Modified, `TERM` / Terminated et `CANC` / Cancelled. Seuls les trois premiers peuvent être considérés actifs, et une date de fin antérieure contradictoire ramène la ligne à « unknown ». Un code ou un libellé non reconnu n'est jamais réputé actif. L'API ne présente pas un résultat tronqué comme exhaustif.
+
+### Limites à respecter
+
+- ESMA est un référentiel de données de référence MiFIR alimenté par les entités déclarantes et les plateformes du périmètre réglementaire. Il ne constitue pas un inventaire mondial de toutes les places et de tous les ETF.
+- Un MIC identifie un marché ou une plateforme déclarée ; il ne fournit pas le ticker utilisé par un fournisseur de cours.
+- Le champ de devise notionnelle du registre ne doit pas être repris comme devise de transaction de la ligne.
+- Une présence ESMA ne prouve ni l'éligibilité chez un courtier, ni l'existence d'un historique coté, ni l'identité d'un symbole Yahoo.
+
+ESMA est donc un contrôle indépendant ISIN/MIC, complémentaire des sources de chaque émetteur. Il ne remplace jamais leur preuve du ticker exact et de la devise de transaction.
+
+## Émetteurs autres qu'Amundi — état de l'étude des sources officielles
+
+Les sources publiques repérées ci-dessous sont des pistes à intégrer par adaptateur dédié. Aucune ligne n'est certifiée simplement parce que l'émetteur apparaît dans cette liste.
+
+| Émetteur | Source officielle vérifiée | Données visibles | État pour InvestPilot |
+|---|---|---|---|
+| Xtrackers / DWS | [Product Overview Xtrackers](https://etf.dws.com/download/asset/01a2c15e-b85b-4a79-803f-18580892cc80) | Catalogue d'environ 300 produits, ISIN, devise de part et ticker Bloomberg. | Bon contrôle ISIN/ticker principal ; une fiche de cotation par place reste nécessaire. |
+| Vanguard | [Factsheets Vanguard UCITS](https://fund-docs.vanguard.com/) | Les factsheets consultées publient, selon la part, la place, le ticker de Bourse, la devise de transaction, le code Reuters et le code Bloomberg. | Candidat prioritaire pour un adaptateur de cotations multi-places, après validation des fichiers et droits de réutilisation. |
+| State Street / SPDR | [Fiche produit SPYL](https://www.ssga.com/fr/fr/intermediary/etfs/state-street-spdr-sp-500-ucits-etf-acc-spyl-gy) | ISIN de la part et tableau de cotations avec Bourse, devise de transaction, ticker, SEDOL, Bloomberg et Reuters. | Candidat prioritaire ; il reste à identifier un catalogue complet et à vérifier le parcours de consultation autorisé pour le public cible. |
+| Invesco | [Screener ETF France](https://www.invesco.com/fr/fr/financial-products/etfs.html) | Plus de 300 produits affichés, ISIN, ticker, devise de VL et fonction de téléchargement des données. | Bon candidat pour un catalogue ISIN/ticker ; la liste exhaustive des lignes de cotation et leurs devises n'est pas démontrée par le screener consulté. |
+| BNP Paribas Easy | [Gamme ETF passive](https://docfinder.bnpparibas-am.com/api/files/b299abc1-0995-4088-b6af-242099b89425) | Document avec ISIN, ticker Bloomberg, places de cotation et devises de transaction. | Exclu de l'ingestion automatique et de l'affichage externe à ce stade : le document porte la mention « Professional investors — Do not disclose to external third parties ». Accord écrit requis avant réutilisation. |
+| iShares / BlackRock | Pages produits officielles avec données de cotation par place. | Des pages consultées détaillent ISIN, ticker, place et devise. | Pas de collecte automatisée tant que les conditions de copie, d'extraction et de redistribution n'autorisent pas explicitement cet usage. |
+| WisdomTree | Pages produits officielles avec des informations de cotation par fonds. | Des informations de listing sont présentées sur des fiches individuelles. | À étudier ; catalogue complet, automatisation et droits de réutilisation à confirmer. |
+
+### Ordre d'intégration retenu
+
+1. Maintenir Amundi comme connecteur émetteur déjà en place.
+2. Exploiter ESMA comme contrôle de référence ISIN/MIC commun aux émetteurs européens.
+3. Développer en priorité les adaptateurs Vanguard et SPDR, dont les factsheets/pages produits exposent les données de cotation par place.
+4. Ajouter ensuite les catalogues Xtrackers et Invesco pour enrichir l'univers des ISIN et tickers, sans présenter leur ticker principal comme la liste exhaustive des cotations.
+5. N'activer aucune collecte BNP Paribas Easy ou BlackRock/iShares tant que les droits d'utilisation et d'affichage ne sont pas explicitement établis.
+
+Chaque adaptateur devra conserver l'URL de la source, la date de récupération, le type de document, le statut de parsing et les champs bruts qui justifient le mapping. Les lignes sans preuve ISIN + ticker + place/MIC + devise de transaction restent « non vérifiées ». Aucun service payant ou abonnement n'est ajouté.
+
 ## Valeur liquidative et cours de Bourse
 
 La VL Amundi est une valeur publiée par la société de gestion, avec sa propre date de calcul. Elle n'est pas assimilée au dernier cours négocié en Bourse. Les deux séries doivent être conservées séparément.
