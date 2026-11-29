@@ -1184,11 +1184,20 @@ async function getAssuranceVieContracts(env: Env): Promise<Response> {
 export default {
   async scheduled(_event: { cron?: string }, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
     ctx.waitUntil((async () => {
-      const response = await fetch(INSURANCE_EURO_CSV, { headers: { Accept: "text/csv,*/*" } });
-      if (!response.ok) throw new Error("Source fonds euros indisponible: HTTP " + response.status);
-      const rows = parseCsvDocument(await response.text());
-      await persistAssuranceEuroRates(env, rows);
-      await refreshStoredEtfMarketHistory(env);
+      const tasks = await Promise.allSettled([
+        (async () => {
+          const response = await fetch(INSURANCE_EURO_CSV, { headers: { Accept: "text/csv,*/*" } });
+          if (!response.ok) throw new Error("Source fonds euros indisponible: HTTP " + response.status);
+          const rows = parseCsvDocument(await response.text());
+          await persistAssuranceEuroRates(env, rows);
+        })(),
+        refreshStoredEtfMarketHistory(env)
+      ]);
+      for (const task of tasks) {
+        if (task.status === "rejected") {
+          console.error("Échec d'une collecte planifiée InvestPilot:", task.reason);
+        }
+      }
     })());
   },
   async fetch(request: Request, env: Env): Promise<Response> {
