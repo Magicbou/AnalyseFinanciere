@@ -285,7 +285,15 @@ def write_snapshot(listings: list[dict[str, Any]], output_dir: Path, source_file
             instrument = {**metadata, "listings": []}
             by_shard[shard][listing["isin"]] = instrument
         elif any(instrument[key] != value for key, value in metadata.items()):
-            raise EsmaSourceError(f"Conflicting instrument metadata for ISIN {listing['isin']}")
+            differences = {
+                key: {"first": instrument[key], "current": value}
+                for key, value in metadata.items()
+                if instrument[key] != value
+            }
+            raise EsmaSourceError(
+                f"Instrument metadata differs across MICs for ISIN {listing['isin']}: "
+                + json.dumps(differences, ensure_ascii=False, sort_keys=True)
+            )
         instrument["listings"].append({
             "mic": listing["mic"],
             "referenceMic": listing["referenceMic"],
