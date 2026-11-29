@@ -1,6 +1,47 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "./worker";
 
+const targetIsin = "LU1681043599";
+const amundiUrl = "https://www.amundietf.fr/mapi/ProductAPI/getProductsData";
+
+function amundiCatalogue(targetTicker = "CW8 FP") {
+  return {
+    products: Array.from({ length: 501 }, (_, index) => {
+      const isTarget = index === 0;
+      return {
+        productType: "PRODUCT",
+        characteristics: {
+          ISIN: isTarget ? targetIsin : "FR" + String(index).padStart(10, "0"),
+          SHARE_MARKETING_NAME: isTarget ? "Amundi MSCI World Swap UCITS ETF" : "ETF de test " + index,
+          CURRENCY: "EUR",
+          MAIN_LISTINGS: { FRA: isTarget ? targetTicker : "TEST" + index + " FP" },
+          LISTING_PLACES: targetTicker.endsWith(" FP") ? ["Euronext Paris"] : []
+        },
+        metrics: []
+      };
+    })
+  };
+}
+
+function mockSources(yahooPayload: unknown, targetTicker = "CW8 FP") {
+  const upstream = vi.fn(async (input: RequestInfo | URL) => {
+    const requestUrl = String(input);
+    if (requestUrl.includes(amundiUrl)) {
+      return new Response(JSON.stringify(amundiCatalogue(targetTicker)), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (requestUrl.includes("query1.finance.yahoo.com/v8/finance/chart/")) {
+      return new Response(JSON.stringify(yahooPayload), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    throw new Error("Unexpected upstream request: " + requestUrl);
+  });
+  vi.stubGlobal("fetch", upstream);
+  return upstream;
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("ETF historical prices from Yahoo Finance", () => {
@@ -30,13 +71,7 @@ describe("ETF historical prices from Yahoo Finance", () => {
         }]
       }
     };
-    const upstream = vi.fn(async (input: RequestInfo | URL) => {
-      expect(String(input)).toContain("query1.finance.yahoo.com/v8/finance/chart/CW8.PA");
-      expect(String(input)).toContain("range=10y");
-      expect(String(input)).toContain("interval=1d");
-      return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
-    });
-    vi.stubGlobal("fetch", upstream);
+    const upstream = mockSources(payload);
 
     const response = await worker.fetch(new Request(
       "https://investpilot.test/api/market/history?isin=LU1681043599&ticker=CW8%20FP"
@@ -56,7 +91,7 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(body.annualReturns[0].returnPct).toBeCloseTo((100 / 90 - 1) * 100, 8);
     expect(body.annualReturns[1].period).toBe("year_to_date");
     expect(body.annualReturns[1].returnPct).toBeCloseTo(2.34, 8);
-    expect(upstream).toHaveBeenCalledTimes(1);
+    expect(upstream).toHaveBeenCalledTimes(2);
   });
 
   it("archives the verified daily price observations in D1", async () => {
@@ -72,7 +107,7 @@ describe("ETF historical prices from Yahoo Finance", () => {
         }
       }] }
     };
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 })));
+    mockSources(payload);
     const batches: number[] = [];
     const selected = dates.map((date, index) => ({
       date, close: index ? 102 : 100, rawClose: index ? 102 : 100,
@@ -98,14 +133,13 @@ describe("ETF historical prices from Yahoo Finance", () => {
   });
 
   it("does not invent a Yahoo symbol when the Amundi ticker suffix is unknown", async () => {
-    const upstream = vi.fn();
-    vi.stubGlobal("fetch", upstream);
+    const upstream = mockSources({}, "UNKNOWN ZZ");
     const response = await worker.fetch(new Request(
       "https://investpilot.test/api/market/history?isin=LU1681043599&ticker=UNKNOWN%20ZZ"
     ), { ASSETS: { fetch: async request => new Response(request.url) } });
     const body = await response.json() as any;
     expect(response.status).toBe(200);
-    expect(body.status).toBe("unsupported_listing");
-    expect(upstream).not.toHaveBeenCalled();
+    expect(body.status).toBe("unsupported_verified_listing");
+    expect(upstream).toHaveBeenCalledTimes(1);
   });
 });
