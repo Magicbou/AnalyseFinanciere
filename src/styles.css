@@ -168,3 +168,130 @@
 .dashboard-etf-chart-title .secondary-button{flex:none}
 .dashboard-etf-chart-placeholder{padding:18px 12px;border:1px dashed #d8e0d4;border-radius:8px;background:#fbfcfa;color:#7a877d;font-size:11px;text-align:center}
 @media(max-width:600px){.dashboard-etf-chart-card{padding:12px 9px}.dashboard-etf-chart-title{align-items:flex-start;flex-direction:column}.dashboard-etf-chart-title .secondary-button{width:100%;justify-content:center}}
+
+
+/* Références de cotation réglementaires ESMA — chargées à la demande par ISIN. */
+.esma-reference-panel{
+  margin:10px 15px 16px;
+  padding:16px;
+  border:1px solid #e1e8de;
+  border-radius:9px;
+  background:#fbfcfa;
+  color:#344338;
+}
+.esma-reference-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding-bottom:12px;
+  border-bottom:1px solid #e7ece5;
+}
+.esma-reference-heading>div{display:grid;gap:5px;min-width:0}
+.esma-reference-heading>div>strong{font:700 12px Manrope,sans-serif;color:#314236}
+.esma-reference-heading small{font-size:9px;color:#879389}
+.esma-reference-heading>a{
+  flex:none;
+  color:#5d7651;
+  font-size:10px;
+  text-decoration:underline;
+  text-underline-offset:2px;
+}
+.esma-reference-counts{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:9px;
+  margin:12px 0;
+}
+.esma-reference-counts>div{
+  display:grid;
+  gap:4px;
+  padding:10px 12px;
+  background:#fff;
+  border:1px solid #e8ede6;
+  border-radius:7px;
+}
+.esma-reference-counts strong{font:700 18px Manrope,sans-serif;color:#324638;font-variant-numeric:tabular-nums}
+.esma-reference-counts small{font-size:9px;color:#859087}
+.esma-reference-active,.esma-reference-history-list{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.esma-reference-item{
+  min-width:0;
+  padding:10px 11px;
+  border:1px solid #e8ede6;
+  border-radius:7px;
+  background:#fff;
+}
+.esma-reference-item-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.esma-reference-mic{
+  font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.5px;
+  color:#344c39;
+}
+.esma-status-chip{
+  display:inline-flex;
+  align-items:center;
+  padding:4px 6px;
+  border:1px solid #e1e7de;
+  border-radius:4px;
+  color:#5c6e5e;
+  background:#f5f7f3;
+  font-size:8px;
+  line-height:1.2;
+}
+.esma-status-active{border-color:#dbe5d2;background:#f1f5ec;color:#4f6c43}
+.esma-status-inactive{border-color:#e8e4dc;background:#f7f6f2;color:#817767}
+.esma-status-unknown{border-color:#eadfce;background:#faf6ee;color:#8a6b3f}
+.esma-reference-item p{
+  margin:7px 0 4px;
+  color:#455449;
+  font-size:10px;
+  line-height:1.45;
+}
+.esma-reference-item>small{display:block;color:#8a958b;font-size:9px;line-height:1.5}
+.esma-reference-details{margin-top:11px;border-top:1px solid #e7ece5;padding-top:10px}
+.esma-reference-details summary,.esma-reference-methodology summary{
+  color:#61765a;
+  font-size:10px;
+  cursor:pointer;
+  text-decoration:underline;
+  text-underline-offset:2px;
+}
+.esma-reference-history-list{max-height:360px;overflow:auto;margin-top:9px;padding-right:3px}
+.esma-reference-caveat{
+  margin:11px 0 0;
+  padding:9px 10px;
+  border-left:2px solid #cbd9bd;
+  background:#f5f8f2;
+  color:#69776b;
+  font-size:9px;
+  line-height:1.55;
+}
+.esma-reference-methodology{margin-top:9px}
+.esma-reference-methodology p{margin:8px 0 0;color:#7a877c;font-size:9px;line-height:1.6}
+.esma-reference-loading,.esma-reference-error,.esma-reference-empty{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:10px 15px 14px;
+  padding:12px 14px;
+  border:1px solid #e5ebe2;
+  border-radius:7px;
+  background:#fafcf9;
+  color:#71816f;
+  font-size:10px;
+}
+.esma-reference-error{border-color:#eadbd4;background:#fff9f6;color:#8d5f50}
+.esma-reference-empty{color:#7b877c}
+@media(max-width:760px){
+  .esma-reference-panel{margin:9px 8px 13px;padding:12px}
+  .esma-reference-heading{align-items:flex-start;flex-direction:column}
+  .esma-reference-counts{gap:6px}
+  .esma-reference-counts>div{padding:9px}
+  .esma-reference-active,.esma-reference-history-list{grid-template-columns:1fr}
+  .esma-reference-item-heading{align-items:flex-start}
+  .esma-reference-loading,.esma-reference-error,.esma-reference-empty{margin-left:8px;margin-right:8px}
+}
