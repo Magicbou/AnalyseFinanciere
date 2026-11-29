@@ -520,9 +520,16 @@ async function persistEtfMarketHistory(env: Env, observation: {
 }): Promise<{ status: "stored" | "unavailable"; storedCount: number; totalCount: number; latestStoredDate: string | null }> {
   if (!env.HISTORY_DB) return { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
   const db = env.HISTORY_DB;
+  const expectedBasis = observation.adjusted ? "adjusted_close" : "close";
+  const existingBases = await db.prepare(
+    "SELECT DISTINCT price_basis AS priceBasis FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ?"
+  ).bind(observation.isin, observation.symbol).all<{ priceBasis: string }>();
+  // If Yahoo changes adjusted-series availability, rewrite the complete fetched
+  // history so D1 never mixes adjusted and raw closes under one series label.
+  const replaceAllDates = (existingBases.results ?? []).some(row => row.priceBasis !== expectedBasis);
   const statements = observation.points.map(point => db.prepare(
-    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date >= date('now', '-7 days')"
-  ).bind(observation.isin, observation.ticker, observation.symbol, point.date, point.close, point.rawClose, point.open, point.high, point.low, point.volume, observation.currency, observation.exchangeName, observation.adjusted ? "adjusted_close" : "close", observation.sourceUrl, observation.retrievedAt, observation.retrievedAt));
+    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE ? = 1 OR excluded.observation_date >= date('now', '-7 days')"
+  ).bind(observation.isin, observation.ticker, observation.symbol, point.date, point.close, point.rawClose, point.open, point.high, point.low, point.volume, observation.currency, observation.exchangeName, expectedBasis, observation.sourceUrl, observation.retrievedAt, observation.retrievedAt, replaceAllDates ? 1 : 0));
   for (let offset = 0; offset < statements.length; offset += 80) await db.batch(statements.slice(offset, offset + 80));
   const result = await db.prepare(
     "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume, currency, exchange_name AS exchangeName, price_basis AS priceBasis, source_url AS sourceUrl, source_name AS sourceName, source_retrieved_at AS sourceRetrievedAt, collected_at AS collectedAt FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? ORDER BY observation_date"
@@ -928,7 +935,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
           exchangeName: result?.meta?.exchangeName ?? null, adjusted, sourceUrl, retrievedAt, points
         });
         const stored = await env.HISTORY_DB.prepare(
-          "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? ORDER BY observation_date"
+          "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? AND observation_date >= date('now', '-10 years') ORDER BY observation_date"
         ).bind(isin, symbol).all<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>();
         if (stored.results?.length) displayedPoints = stored.results;
       } catch {
