@@ -196,6 +196,73 @@ jobs:
             }, null, 2));
           })().catch(error => { console.error(error?.stack || error); process.exit(1); });
           NODE
+
+          node <<'NODE'
+          const base = "https://registers.esma.europa.eu/solr/esma_registers_firds/select";
+          const userAgent = "InvestPilot/0.7 (public financial-instrument reference validation)";
+          const isins = [
+            { issuer: "iShares / BlackRock", isin: "IE00B4L5Y983" },
+            { issuer: "State Street / SPDR", isin: "IE000XZSV718" },
+            { issuer: "Invesco", isin: "IE0032077012" },
+            { issuer: "Vanguard", isin: "IE00BFMXXD54" },
+            { issuer: "Xtrackers / DWS", isin: "IE00BJ0KDQ92" }
+          ];
+          async function query(params) {
+            const url = new URL(base);
+            for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+            const response = await fetch(url, {
+              headers: { Accept: "application/json", "User-Agent": userAgent },
+              signal: AbortSignal.timeout(60000)
+            });
+            const raw = await response.text();
+            if (!response.ok) throw new Error(`ESMA HTTP ${response.status}: ${raw.slice(0, 500)}`);
+            const payload = JSON.parse(raw);
+            if (!payload.response || !Array.isArray(payload.response.docs)) throw new Error("ESMA returned an unrecognized response.");
+            return payload;
+          }
+          (async () => {
+            const group = await query({
+              q: "gnr_cfi_code:CEOGES AND latest_received_flag:1",
+              wt: "json", rows: "0", group: "true", "group.field": "isin",
+              "group.ngroups": "true", "group.limit": "0"
+            });
+            const uniqueIsins = group.grouped?.isin?.ngroups;
+            if (!Number.isInteger(uniqueIsins) || uniqueIsins <= 0) {
+              throw new Error("ESMA did not return a valid unique-ISIN group count: " + JSON.stringify(group).slice(0, 2000));
+            }
+            console.log("ESMA CEOGES unique ISIN groups:", uniqueIsins);
+
+            const results = [];
+            for (const item of isins) {
+              const payload = await query({
+                q: `isin:${item.isin} AND latest_received_flag:1`,
+                wt: "json", rows: "100",
+                fl: "isin,mic,status,status_label,gnr_full_name,gnr_notional_curr_code,lei,latest_received_flag,mrkt_trdng_trmination_date"
+              });
+              const docs = payload.response.docs;
+              const valid = docs.filter(doc => String(doc.isin ?? "").toUpperCase() === item.isin
+                && String(doc.latest_received_flag ?? "") === "1");
+              if (!valid.length) throw new Error(`ESMA has no current FIRDS records for ${item.issuer} ${item.isin}`);
+              results.push({
+                issuer: item.issuer,
+                isin: item.isin,
+                records: valid.length,
+                activeStatusRecords: valid.filter(doc => ["NEWS", "UNCH", "MODF"].includes(String(doc.status ?? "").toUpperCase())).length,
+                terminatedRecords: valid.filter(doc => ["TERM", "CANC"].includes(String(doc.status ?? "").toUpperCase())).length,
+                issuerLeis: [...new Set(valid.map(doc => doc.lei).filter(Boolean))],
+                sample: valid.slice(0, 2).map(doc => ({
+                  mic: doc.mic, status: doc.status, statusLabel: doc.status_label,
+                  name: doc.gnr_full_name, notionalCurrency: doc.gnr_notional_curr_code,
+                  terminationDate: doc.mrkt_trdng_trmination_date
+                }))
+              });
+            }
+            console.log("ESMA multi-issuer ISIN checks:", JSON.stringify({
+              uniqueIsinsInCfiGroup: uniqueIsins,
+              verifiedSamples: results
+            }, null, 2));
+          })().catch(error => { console.error(error?.stack || error); process.exit(1); });
+          NODE
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
