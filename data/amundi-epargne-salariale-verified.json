@@ -4,13 +4,40 @@
   "retrievedAt": "2026-11-29",
   "sourceUrl": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
   "coverage": "partial",
-  "coverageNote": "Cinq parts de FCPE ont été identifiées individuellement. Ce fichier reste un catalogue partiel, pas un inventaire exhaustif de toute la gamme Amundi. Chaque catégorie de part est une ligne distincte identifiée par son ISIN. Les valeurs de VL, performance et frais ne sont pas importées tant qu'elles ne sont pas intégrées avec une date et une source vérifiables.",
+  "coverageNote": "Référentiel étendu à 41 catégories de parts et ISIN distincts recensés dans le registre CIES 2024 pour les fonds Amundi Label ESR. Le périmètre CIES n'est pas nécessairement l'intégralité des supports actuellement distribués par chaque teneur de compte. Les parts identifiées via le CIES sont distinguées des données produit Amundi directement contrôlées. VL, performances et frais non importés sans source et date vérifiées.",
   "products": [
+    {
+      "isin": "QS0009109305",
+      "name": "AMUNDI LABEL ACTIONS EUROLAND ESR - E2",
+      "legalForm": "FCPE",
+      "assetClass": "Actions",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E2",
+      "riskLevel": 4,
+      "solidarity": false
+    },
     {
       "isin": "QS0009084227",
       "name": "AMUNDI LABEL ACTIONS EUROLAND ESR - F",
       "legalForm": "FCPE",
-      "assetClass": "Actions zone euro",
+      "assetClass": "Actions",
       "currency": "EUR",
       "amfCode": "990000084229",
       "nav": null,
@@ -23,67 +50,208 @@
         "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009084227/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260930",
         "keyInformationDocument": "https://www.amundi-ee.com/epargnant/dl/doc/prospectus/FR0014001DI9/FRA/FRA/20250701",
         "factsheetAsOf": "2026-09-30",
-        "checkedAt": "2026-11-29"
-      },
-      "dataStatus": {
-        "identity": "verified",
-        "nav": "not_imported",
-        "performance": "not_imported",
-        "fees": "not_imported"
-      }
-    },
-    {
-      "isin": "QS0009084201",
-      "name": "AMUNDI LABEL OBLIGATAIRE ESR - F",
-      "legalForm": "FCPE",
-      "assetClass": "Obligataire zone euro",
-      "currency": "EUR",
-      "amfCode": "990000084209",
-      "nav": null,
-      "navDate": null,
-      "performance": null,
-      "fees": null,
-      "source": {
-        "provider": "Amundi Épargne Salariale",
-        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009084201",
-        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009084201/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260430",
-        "keyInformationDocument": "https://www.amundi-ee.com/entr/dl/doc/kid-priips/QS0009084201/FRA/FRA/20260401",
-        "factsheetAsOf": "2026-04-30",
-        "checkedAt": "2026-11-29"
-      },
-      "dataStatus": {
-        "identity": "verified",
-        "nav": "not_imported",
-        "performance": "not_imported",
-        "fees": "not_imported"
-      }
-    },
-    {
-      "isin": "QS0009080720",
-      "name": "AMUNDI LABEL MONETAIRE ESR - F",
-      "legalForm": "FCPE",
-      "assetClass": "Monétaire",
-      "currency": "EUR",
-      "amfCode": "990000106019",
-      "nav": null,
-      "navDate": null,
-      "performance": null,
-      "fees": null,
-      "source": {
-        "provider": "Amundi Épargne Salariale",
-        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009080720",
-        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/weekly-factsheet/QS0009080720/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260427",
-        "keyInformationDocument": null,
-        "factsheetAsOf": "2026-04-27",
         "checkedAt": "2026-11-29",
-        "identityEvidence": "https://www.amundi-ee.com/epargnant/dl/doc/regulation/QS0009106012/FRA/FRA"
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register"
       },
       "dataStatus": {
         "identity": "verified",
         "nav": "not_imported",
         "performance": "not_imported",
         "fees": "not_imported"
-      }
+      },
+      "shareClass": "F",
+      "riskLevel": 4,
+      "solidarity": false
+    },
+    {
+      "isin": "FR0014001DY6",
+      "name": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - ASSUREUR",
+      "legalForm": "FCPE",
+      "assetClass": "Actions",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "Assureur",
+      "riskLevel": 4,
+      "solidarity": true
+    },
+    {
+      "isin": "QS0009106004",
+      "name": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - E",
+      "legalForm": "FCPE",
+      "assetClass": "Actions",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E",
+      "riskLevel": 4,
+      "solidarity": true
+    },
+    {
+      "isin": "QS0009081488",
+      "name": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Actions",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "F",
+      "riskLevel": 4,
+      "solidarity": true
+    },
+    {
+      "isin": "FR0014001DW0",
+      "name": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Actions",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER",
+      "riskLevel": 4,
+      "solidarity": true
+    },
+    {
+      "isin": "FR0014001DX8",
+      "name": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - PER CA",
+      "legalForm": "FCPE",
+      "assetClass": "Actions",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER CA",
+      "riskLevel": 4,
+      "solidarity": true
+    },
+    {
+      "isin": "FR0014001CC4",
+      "name": "AMUNDI LABEL DYNAMIQUE ESR - ASSUREUR",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "Assureur",
+      "riskLevel": 4,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009109313",
+      "name": "AMUNDI LABEL DYNAMIQUE ESR - E2",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E2",
+      "riskLevel": 4,
+      "solidarity": false
     },
     {
       "isin": "QS0009080753",
@@ -102,14 +270,343 @@
         "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009080753/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260331",
         "keyInformationDocument": "https://www.amundi-ee.com/epargnant/dl/doc/prospectus/FR0014001CC4/FRA/FRA",
         "factsheetAsOf": "2026-03-31",
-        "checkedAt": "2026-11-29"
+        "checkedAt": "2026-11-29",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register"
       },
       "dataStatus": {
         "identity": "verified",
         "nav": "not_imported",
         "performance": "not_imported",
         "fees": "not_imported"
-      }
+      },
+      "shareClass": "F",
+      "riskLevel": 4,
+      "solidarity": false
+    },
+    {
+      "isin": "FR0014001CD2",
+      "name": "AMUNDI LABEL DYNAMIQUE ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER",
+      "riskLevel": 4,
+      "solidarity": false
+    },
+    {
+      "isin": "FR0014001BC6",
+      "name": "AMUNDI LABEL EQUILIBRE ESR - ASSUREUR",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "Assureur",
+      "riskLevel": 3,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009109321",
+      "name": "AMUNDI LABEL EQUILIBRE ESR - E2",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E2",
+      "riskLevel": 3,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009080746",
+      "name": "AMUNDI LABEL EQUILIBRE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "F",
+      "riskLevel": 3,
+      "solidarity": false
+    },
+    {
+      "isin": "FR0014001BB8",
+      "name": "AMUNDI LABEL EQUILIBRE ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER",
+      "riskLevel": 3,
+      "solidarity": false
+    },
+    {
+      "isin": "FR0014001A58",
+      "name": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - ASSUREUR",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "Assureur",
+      "riskLevel": 3,
+      "solidarity": true
+    },
+    {
+      "isin": "QS0009106038",
+      "name": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - E",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E",
+      "riskLevel": 3,
+      "solidarity": true
+    },
+    {
+      "isin": "QS0009079318",
+      "name": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "F",
+      "riskLevel": 3,
+      "solidarity": true
+    },
+    {
+      "isin": "FR0014001A66",
+      "name": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER",
+      "riskLevel": 3,
+      "solidarity": true
+    },
+    {
+      "isin": "FR0014001A74",
+      "name": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - PER CA",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER CA",
+      "riskLevel": 3,
+      "solidarity": true
+    },
+    {
+      "isin": "FR0014001AL9",
+      "name": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - ASSUREUR",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "Assureur",
+      "riskLevel": 2,
+      "solidarity": true
+    },
+    {
+      "isin": "QS0009102326",
+      "name": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - E",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E",
+      "riskLevel": 2,
+      "solidarity": true
     },
     {
       "isin": "QS0009102334",
@@ -129,14 +626,512 @@
         "keyInformationDocument": "https://www.amundi-ee.com/epargnant/dl/doc/prospectus/FR0014001AL9/FRA/FRA/20260401",
         "factsheetAsOf": "2026-03-31",
         "checkedAt": "2026-11-29",
-        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf"
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register"
       },
       "dataStatus": {
         "identity": "verified",
         "nav": "not_imported",
         "performance": "not_imported",
         "fees": "not_imported"
-      }
+      },
+      "shareClass": "F",
+      "riskLevel": 2,
+      "solidarity": true
+    },
+    {
+      "isin": "FR0014001AM7",
+      "name": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER",
+      "riskLevel": 2,
+      "solidarity": true
+    },
+    {
+      "isin": "FR0014001AN5",
+      "name": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - PER CA",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER CA",
+      "riskLevel": 2,
+      "solidarity": true
+    },
+    {
+      "isin": "FR0014001D71",
+      "name": "AMUNDI LABEL MODERATO ESR - ASSUREUR",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "Assureur",
+      "riskLevel": 2,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009067370",
+      "name": "AMUNDI LABEL MODERATO ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "F",
+      "riskLevel": 2,
+      "solidarity": false
+    },
+    {
+      "isin": "FR0014001D55",
+      "name": "AMUNDI LABEL MODERATO ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER",
+      "riskLevel": 2,
+      "solidarity": false
+    },
+    {
+      "isin": "FR0014001D63",
+      "name": "AMUNDI LABEL MODERATO ESR - PER CA",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER CA",
+      "riskLevel": 2,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009106012",
+      "name": "AMUNDI LABEL MONETAIRE ESR - E",
+      "legalForm": "FCPE",
+      "assetClass": "Monétaire",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E",
+      "riskLevel": 1,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009109602",
+      "name": "AMUNDI LABEL MONETAIRE ESR - E2",
+      "legalForm": "FCPE",
+      "assetClass": "Monétaire",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E2",
+      "riskLevel": 1,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009080720",
+      "name": "AMUNDI LABEL MONETAIRE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Monétaire",
+      "currency": "EUR",
+      "amfCode": "990000106019",
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009080720",
+        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/weekly-factsheet/QS0009080720/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260427",
+        "keyInformationDocument": null,
+        "factsheetAsOf": "2026-04-27",
+        "checkedAt": "2026-11-29",
+        "identityEvidence": "https://www.amundi-ee.com/epargnant/dl/doc/regulation/QS0009106012/FRA/FRA",
+        "identityEvidenceType": "CIES 2024 share-class register"
+      },
+      "dataStatus": {
+        "identity": "verified",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "F",
+      "riskLevel": 1,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009109339",
+      "name": "AMUNDI LABEL OBLIGATAIRE ESR - E2",
+      "legalForm": "FCPE",
+      "assetClass": "Obligations",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E2",
+      "riskLevel": 2,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009084201",
+      "name": "AMUNDI LABEL OBLIGATAIRE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Obligations",
+      "currency": "EUR",
+      "amfCode": "990000084209",
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009084201",
+        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009084201/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260430",
+        "keyInformationDocument": "https://www.amundi-ee.com/entr/dl/doc/kid-priips/QS0009084201/FRA/FRA/20260401",
+        "factsheetAsOf": "2026-04-30",
+        "checkedAt": "2026-11-29",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register"
+      },
+      "dataStatus": {
+        "identity": "verified",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "F",
+      "riskLevel": 2,
+      "solidarity": false
+    },
+    {
+      "isin": "FR0014001CP6",
+      "name": "AMUNDI LABEL PRUDENCE ESR - ASSUREUR",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "Assureur",
+      "riskLevel": 3,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009106020",
+      "name": "AMUNDI LABEL PRUDENCE ESR - E",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E",
+      "riskLevel": 3,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009109610",
+      "name": "AMUNDI LABEL PRUDENCE ESR - E2",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E2",
+      "riskLevel": 3,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009080738",
+      "name": "AMUNDI LABEL PRUDENCE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "F",
+      "riskLevel": 3,
+      "solidarity": false
+    },
+    {
+      "isin": "FR0014001CQ4",
+      "name": "AMUNDI LABEL PRUDENCE ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "PER",
+      "riskLevel": 3,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009119239",
+      "name": "AMUNDI LABEL TRESORERIE ESR - E",
+      "legalForm": "FCPE",
+      "assetClass": "Obligations",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "E",
+      "riskLevel": 1,
+      "solidarity": false
+    },
+    {
+      "isin": "QS0009083336",
+      "name": "AMUNDI LABEL TRESORERIE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Obligations",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
+        "identityEvidenceType": "CIES 2024 share-class register",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_CIES_register",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      },
+      "shareClass": "F",
+      "riskLevel": 1,
+      "solidarity": false
     }
   ]
 }
