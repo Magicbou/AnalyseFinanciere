@@ -32,7 +32,7 @@ describe("Amundi public catalogue parser", () => {
     ["654&nbsp;produit(s)&nbsp;trouvé(s)", 654],
     ["<div>0 produit(s)trouvé(s)</div><span>654 produit(s)trouvé(s)</span>", 654],
     ["<div>0 produit(s)trouvé(s)</div>", null],
-    ["<div class=\\"count\\">1 234</div><span>produits trouvés</span>", 1234]
+    ['<div class="count">1 234</div><span>produits trouvés</span>', 1234]
   ])("extracts the visible official total from HTML: %s", (html, expected) => {
     expect(extractAmundiTotal(html)).toBe(expected);
   });
