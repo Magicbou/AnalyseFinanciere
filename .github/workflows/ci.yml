@@ -429,10 +429,15 @@ jobs:
             const payload = JSON.parse(raw);
             const docs = payload.response?.docs;
             if (!Array.isArray(docs)) throw new Error("ESMA file index schema is unrecognized.");
-            const selected = docs.filter(doc => /^(DLTINS|FULCAN)_20261129_/.test(String(doc.file_name ?? "")))
-              .sort((a,b) => a.file_name.localeCompare(b.file_name));
+            const selected = docs.filter(doc => {
+              const type = String(doc.file_type ?? "").toUpperCase();
+              const name = String(doc.file_name ?? "");
+              return type === "DLTINS" || type === "FULCAN" || /^(DLTINS|FULCAN)_/.test(name);
+            }).sort((a,b) => a.file_name.localeCompare(b.file_name));
             for (const type of ["DLTINS","FULCAN"]) {
-              const files = selected.filter(doc => doc.file_name.startsWith(type + "_"));
+              const files = selected.filter(doc =>
+                String(doc.file_type ?? "").toUpperCase() === type || doc.file_name.startsWith(type + "_")
+              );
               if (!files.length) {
                 console.warn(`No ${type} file indexed for 2026-11-29.`);
                 continue;
@@ -485,7 +490,7 @@ jobs:
               xml_names = [name for name in archive.namelist() if name.lower().endswith(".xml")]
               tag_counts = collections.Counter()
               record_samples = collections.defaultdict(list)
-              record_tags = {"NewRcrd","ModfdRcrd","TermntdRcrd","CancRcrd","RefData","CxlInstrm"}
+              record_tags = {"NewRcrd","ModfdRcrd","TermntdRcrd","CancRcrd","RefData","CxlInstrm","CxlRcrd","CxlInstrmRcrd","FinInstrm","CancelledRcrd"}
               for xml_name in xml_names:
                   with archive.open(xml_name) as xml_source:
                       for event, element in ET.iterparse(xml_source, events=("start","end")):
