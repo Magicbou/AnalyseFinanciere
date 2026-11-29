@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "provider": "Amundi Épargne Salariale",
+  "retrievedAt": "2026-11-29",
+  "sourceUrl": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
+  "coverage": "partial",
+  "coverageNote": "Référentiel de démarrage : cette ligne est vérifiée dans la documentation publique Amundi. Ce fichier n'est pas un catalogue exhaustif des FCPE Amundi.",
+  "products": [
+    {
+      "isin": "QS0009084227",
+      "name": "AMUNDI LABEL ACTIONS EUROLAND ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Actions zone euro",
+      "currency": "EUR",
+      "amfCode": "990000084229",
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
+        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009084227/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260930",
+        "keyInformationDocument": "https://www.amundi-ee.com/epargnant/dl/doc/prospectus/FR0014001DI9/FRA/FRA",
+        "factsheetAsOf": "2026-09-30",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    }
+  ]
+}
