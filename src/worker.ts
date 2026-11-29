@@ -11,8 +11,14 @@ interface Env {
 }
 
 const AMUNDI_SOURCE = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+};
 const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers } });
+  Response.json(body, { status, headers: { "Cache-Control": "no-store", ...SECURITY_HEADERS, ...headers } });
 
 
 const ECB_CURRENCIES = ["USD", "GBP", "CHF", "JPY"] as const;
@@ -1216,6 +1222,18 @@ export default {
       if (url.pathname === "/api/market/history") return getEtfHistory(request, env);
       return json({ status: "not_found", path: url.pathname }, 404);
     }
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    const headers = new Headers(response.headers);
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      if (!headers.has(name)) headers.set(name, value);
+    }
+    if (url.protocol === "https:" && !headers.has("Strict-Transport-Security")) {
+      headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    });
   }
 };
