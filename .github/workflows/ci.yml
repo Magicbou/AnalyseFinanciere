@@ -404,6 +404,112 @@ jobs:
           if etf_records < 1 or len(etf_isins) < 1:
               raise RuntimeError("The full CFI C file did not contain ETF reference rows.")
           PY
+
+      - name: Inspecter les deltas et annulations ESMA du 29 novembre
+        continue-on-error: true
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+          const url = new URL("https://registers.esma.europa.eu/solr/esma_registers_firds_files/select");
+          url.searchParams.set("q", "*");
+          url.searchParams.set("fq", "publication_date:[2026-11-29T00:00:00Z TO 2026-11-29T23:59:59Z]");
+          url.searchParams.set("wt", "json");
+          url.searchParams.set("rows", "1000");
+          url.searchParams.set("start", "0");
+          url.searchParams.set("sort", "publication_date asc");
+          url.searchParams.set("fl", "file_name,download_link,publication_date,file_type,checksum,checksum_type");
+          (async () => {
+            const response = await fetch(url, {
+              headers: { Accept: "application/json", "User-Agent": "InvestPilot/0.8.0 (public ESMA delta inspection)" },
+              signal: AbortSignal.timeout(60000)
+            });
+            const raw = await response.text();
+            if (!response.ok) throw new Error(`ESMA index HTTP ${response.status}: ${raw.slice(0,1000)}`);
+            const payload = JSON.parse(raw);
+            const docs = payload.response?.docs;
+            if (!Array.isArray(docs)) throw new Error("ESMA file index schema is unrecognized.");
+            const selected = docs.filter(doc => /^(DLTINS|FULCAN)_20261129_/.test(String(doc.file_name ?? "")))
+              .sort((a,b) => a.file_name.localeCompare(b.file_name));
+            for (const type of ["DLTINS","FULCAN"]) {
+              const files = selected.filter(doc => doc.file_name.startsWith(type + "_"));
+              if (!files.length) {
+                console.warn(`No ${type} file indexed for 2026-11-29.`);
+                continue;
+              }
+              const partMatches = files.map(doc => {
+                const match = doc.file_name.match(/_(\d+)of(\d+)\.zip$/);
+                return match ? { part:Number(match[1]), total:Number(match[2]) } : null;
+              });
+              const expected = partMatches[0]?.total;
+              const valid = expected && partMatches.every(part => part && part.total===expected)
+                && new Set(partMatches.map(part => part.part)).size===expected
+                && Array.from({length:expected},(_,i)=>i+1).every(part=>partMatches.some(found=>found.part===part));
+              if (!valid) throw new Error(`${type} file set is incomplete: ${JSON.stringify(files.map(file=>file.file_name))}`);
+            }
+            console.log("ESMA daily delta and cancellation files:", JSON.stringify({
+              fileRecords: docs.length,
+              selected: selected.map(doc=>({
+                fileName:doc.file_name,
+                fileType:doc.file_type,
+                publicationDate:doc.publication_date,
+                checksum:doc.checksum,
+                checksumType:doc.checksum_type,
+                downloadLink:doc.download_link
+              }))
+            },null,2));
+            fs.writeFileSync("/tmp/esma-daily-files.json",JSON.stringify(selected));
+          })().catch(error=>{console.error(error?.stack||error);process.exit(1);});
+          NODE
+          python3 <<'PY'
+          import collections, hashlib, json, urllib.request, zipfile, io, xml.etree.ElementTree as ET
+
+          files = json.load(open("/tmp/esma-daily-files.json", encoding="utf-8"))
+          user_agent = "InvestPilot/0.8.0 (public ESMA delta inspection)"
+          summaries = []
+
+          def local(tag):
+              return tag.rsplit("}", 1)[-1]
+
+          for item in files:
+              request = urllib.request.Request(item["download_link"], headers={"User-Agent": user_agent})
+              with urllib.request.urlopen(request, timeout=90) as response:
+                  data = response.read()
+              expected = (item.get("checksum") or "").lower()
+              digest = hashlib.md5(data).hexdigest()
+              checksum_match = not expected or digest == expected
+              if not checksum_match:
+                  raise RuntimeError(f"Checksum mismatch for {item['file_name']}: {digest} != {expected}")
+
+              archive = zipfile.ZipFile(io.BytesIO(data))
+              xml_names = [name for name in archive.namelist() if name.lower().endswith(".xml")]
+              tag_counts = collections.Counter()
+              record_samples = collections.defaultdict(list)
+              record_tags = {"NewRcrd","ModfdRcrd","TermntdRcrd","CancRcrd","RefData","CxlInstrm"}
+              for xml_name in xml_names:
+                  with archive.open(xml_name) as xml_source:
+                      for event, element in ET.iterparse(xml_source, events=("start","end")):
+                          if event == "end":
+                              tag = local(element.tag)
+                              if tag in record_tags:
+                                  tag_counts[tag] += 1
+                                  if len(record_samples[tag]) < 2:
+                                      record_samples[tag].append(ET.tostring(element, encoding="unicode")[:4500])
+                                  element.clear()
+
+              summaries.append({
+                  "fileName": item["file_name"],
+                  "fileType": item.get("file_type"),
+                  "zipBytes": len(data),
+                  "checksum": digest,
+                  "checksumMatchesIndex": checksum_match,
+                  "xmlEntries": xml_names,
+                  "recordTagCounts": dict(tag_counts),
+                  "sampleRecords": dict(record_samples)
+              })
+
+          print("ESMA daily file XML inspection:", json.dumps(summaries, ensure_ascii=False, indent=2))
+          PY
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
