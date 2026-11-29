@@ -717,7 +717,15 @@ async function getEsmaInstrumentReference(request: Request): Promise<Response> {
       }, 502);
     }
 
-    const listings = normalizeEsmaFirdsListings(documents, isin, retrievedAt);
+    let listings: ReturnType<typeof normalizeEsmaFirdsListings>;
+    try {
+      listings = normalizeEsmaFirdsListings(documents, isin, retrievedAt);
+    } catch (error) {
+      return json({
+        status: "invalid_reference_data", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+        message: error instanceof Error ? error.message : "Les enregistrements ESMA n'ont pas passé les contrôles d'intégrité. Aucune cotation n'est certifiée."
+      }, 502);
+    }
     const activeCount = listings.filter(listing => listing.state === "active").length;
     const inactiveCount = listings.filter(listing => listing.state === "inactive").length;
     const unknownCount = listings.filter(listing => listing.state === "unknown").length;
