@@ -118,6 +118,18 @@ Source documentation :
 - https://www.euronext.com/en/data/real-time-data/pricing-specs-agreements/market-data-pricing-policies
 - https://www.euronext.com/en/data/pricing-specs-agreements/data-agreements-types
 
+### Fichier de transactions Euronext réellement utilisé par le code
+- Le Worker interroge le fichier public `ETFS_FUNDS/LAST_HOUR/PAR` (transactions ETF/Funds, dernière heure, marché Paris), puis retient la transaction valide la plus récente par ISIN demandé.
+- Ce fichier n'est pas un flux temps réel, ni un historique complet, ni un cours de clôture. L'absence de transaction dans la fenêtre reste « aucune transaction » ; elle n'est jamais remplacée par une VL.
+- L'interface ne doit afficher ce prix que pour une ligne de cotation Euronext Paris. Un ISIN ayant aussi une cotation Xetra, Londres ou autre ne doit pas recevoir par erreur le prix Paris sur ses autres lignes.
+- Euronext indique que les fichiers différés sont publiés au plus tard 15 minutes après la publication initiale et restent disponibles au moins 24 heures. Les horodatages sont UTC. Euronext précise également que ces données sont fournies à titre informatif, sans garantie d'exhaustivité, d'exactitude ou d'actualité.
+- Les conditions Euronext demandent l'attribution de la source et un avertissement visible lorsque les données sont redistribuées. Elles limitent aussi la redistribution et l'exploitation commerciale sans autorisation/licence appropriée. La gratuité de l'accès différé ne doit donc pas être assimilée à une licence générale de redistribution.
+
+Sources officielles :
+- https://marketdata.euronext.com/data-reporting-service/trades-file
+- https://www.euronext.com/en/data/real-time-data/pricing-specs-agreements/market-data-pricing-policies
+- https://www.euronext.com/en/data/pricing-specs-agreements/data-agreements-types
+
 Pour les autres places (Xetra, Londres, SIX, Milan, etc.), un fournisseur couvrant chaque marché sera nécessaire. Un fournisseur unique ne sera retenu qu'après vérification de la couverture, des horodatages, des droits d'affichage, de l'historique, du coût et des conditions de redistribution.
 
 ## Statut de mise en service
