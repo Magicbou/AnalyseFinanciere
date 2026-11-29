@@ -19,7 +19,7 @@ function exchangeFromTicker(ticker: string): string {
 function unique(values: (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((v): v is string => Boolean(v && v.trim())))].sort((a,b)=>a.localeCompare(b,"fr"));
 }
-function groupProducts(products: AmundiCatalogProduct[]) {
+function parsePerformance(value: string | null | undefined): number | null {\n  if (!value) return null;\n  const normalized = value.replace(/\\s/g, "").replace(/%/g, "").replace(/,/g, ".");\n  const parsed = Number(normalized);\n  return Number.isFinite(parsed) ? parsed : null;\n}\nfunction groupProducts(products: AmundiCatalogProduct[]) {
   const map = new Map<string, AmundiCatalogProduct[]>();
   for (const product of products) map.set(product.isin, [...(map.get(product.isin) ?? []), product]);
   return [...map.entries()].map(([isin, listings]) => ({ isin, product: listings[0], listings }));
@@ -29,7 +29,7 @@ function App() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(true);
-  const [grouped, setGrouped] = useState(false);
+  const [grouped, setGrouped] = useState(false);\n  const [performanceSort, setPerformanceSort] = useState<"performance1y" | "performanceYtd">("performance1y");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [catalog, setCatalog] = useState<AmundiCatalogResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -109,7 +109,7 @@ function App() {
       && (filters.sfdr === "Toutes" || p.sfdr === filters.sfdr)
       && (filters.exposure === "Toutes" || p.exposure === filters.exposure);
   }), [products, search, filters]);
-  const groups = useMemo(() => groupProducts(filtered), [filtered]);
+  const sortedFiltered = useMemo(() => [...filtered].sort((a,b) => {\n    const av = parsePerformance(a[performanceSort]);\n    const bv = parsePerformance(b[performanceSort]);\n    if (av === null && bv === null) return a.name.localeCompare(b.name, "fr");\n    if (av === null) return 1;\n    if (bv === null) return -1;\n    return bv - av;\n  }), [filtered, performanceSort]);\n  const groups = useMemo(() => groupProducts(sortedFiltered), [sortedFiltered]);
   const currencies = unique(products.map(p=>p.currency));
   const venues = unique(products.map(p=>exchangeFromTicker(p.ticker)));
   const sfdrs = unique(products.map(p=>p.sfdr));
@@ -151,7 +151,7 @@ function App() {
 
       {page==="etfs"&&<section className="catalog-page">
         <div className="catalog-intro"><div><span className="eyebrow">AMUNDI · SOURCE OFFICIELLE</span><h2>Le catalogue, lisible à votre rythme.</h2><p>Recherche et filtres sur les données publiées par Amundi. Les lignes sont regroupées par ISIN ; dépliez un produit pour voir ses cotations disponibles dans la source.</p></div><div className="catalog-count"><Layers3 size={19}/><span><strong>{catalog?.sourceTotal??"—"} produits référencés</strong><small>{catalog?.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"Synchronisation non effectuée"}</small></span></div></div>
-        <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>void loadCatalog()} disabled={loading} title="Actualiser le catalogue"><RefreshCw size={16} className={loading?"spin":""}/></button></div>
+        <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><label className="filter-control"><span>Trier par rendement</span><select aria-label="Trier les ETF par rendement" value={performanceSort} onChange={e=>setPerformanceSort(e.target.value as "performance1y" | "performanceYtd")}><option value="performance1y">Performance 1 an (décroissant)</option><option value="performanceYtd">Performance depuis le début de l’année</option></select></label><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>void loadCatalog()} disabled={loading} title="Actualiser le catalogue"><RefreshCw size={16} className={loading?"spin":""}/></button></div>
         {showFilters&&<div className="filter-panel">
           <label className="filter-control"><span>Devise de la part</span><select value={filters.currency} onChange={e=>setFilters(p=>({...p,currency:e.target.value}))}><option>Toutes</option>{currencies.map(v=><option key={v}>{v}</option>)}</select></label>
           <label className="filter-control"><span>Place (déduite du ticker source)</span><select value={filters.venue} onChange={e=>setFilters(p=>({...p,venue:e.target.value}))}><option>Toutes</option>{venues.map(v=><option key={v}>{v}</option>)}</select></label>
