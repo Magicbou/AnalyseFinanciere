@@ -15,7 +15,16 @@ function exchangeFromTicker(ticker: string): string {
   const map: Record<string, string> = { FP: "Euronext Paris", GY: "Xetra", LN: "London Stock Exchange", IM: "Euronext Milan", SW: "SIX Swiss Exchange", NA: "Euronext Amsterdam", BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm" };
   return suffix ? map[suffix] ?? suffix : "Non identifié";
 }
-function formatAmount(value: string | number | null | undefined): string {\n  if (value === null || value === undefined || value === \"\") return \"—\";\n  const raw = typeof value === \"number\" ? String(value) : value.trim();\n  const normalized = raw.replace(/\\s/g, \"\").replace(\",\", \".\");\n  const numeric = Number(normalized);\n  return Number.isFinite(numeric)\n    ? numeric.toLocaleString(\"fr-FR\", { minimumFractionDigits: 2, maximumFractionDigits: 2 })\n    : raw;\n}\n\nfunction unique(values: (string | null | undefined)[]): string[] {
+function formatAmount(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const raw = typeof value === "number" ? String(value) : value.trim();
+  const normalized = raw.replace(/\s/g, "").replace(",", ".");
+  const numeric = Number(normalized);
+  return Number.isFinite(numeric)
+    ? numeric.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : raw;
+}
+function unique(values: (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((v): v is string => Boolean(v && v.trim())))].sort((a,b)=>a.localeCompare(b,"fr"));
 }
 function groupProducts(products: AmundiCatalogProduct[]) {
