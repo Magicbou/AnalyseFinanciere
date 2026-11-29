@@ -4,7 +4,7 @@
   "retrievedAt": "2026-11-29",
   "sourceUrl": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
   "coverage": "partial",
-  "coverageNote": "Référentiel de démarrage : cette ligne est vérifiée dans la documentation publique Amundi. Ce fichier n'est pas un catalogue exhaustif des FCPE Amundi.",
+  "coverageNote": "Deux parts de FCPE ont été identifiées individuellement dans les pages et documents officiels Amundi. Le fichier reste un échantillon vérifié, pas un catalogue exhaustif.",
   "products": [
     {
       "isin": "QS0009084227",
@@ -23,6 +23,32 @@
         "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009084227/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260930",
         "keyInformationDocument": null,
         "factsheetAsOf": "2026-09-30",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009084201",
+      "name": "AMUNDI LABEL OBLIGATAIRE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Obligataire zone euro",
+      "currency": "EUR",
+      "amfCode": "990000084209",
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009084201",
+        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009084201/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260430",
+        "keyInformationDocument": "https://www.amundi-ee.com/entr/dl/doc/kid-priips/QS0009084201/FRA/FRA/20260401",
+        "factsheetAsOf": "2026-04-30",
         "checkedAt": "2026-11-29"
       },
       "dataStatus": {
