@@ -4,7 +4,7 @@
   "retrievedAt": "2026-11-29",
   "sourceUrl": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
   "coverage": "partial",
-  "coverageNote": "Référentiel étendu à 53 ISIN distincts : 41 parts issues du registre CIES 2024 et 12 références supplémentaires identifiées sur des fiches ou reportings officiels Amundi. Ce recensement ne garantit pas la disponibilité actuelle de chaque part dans tous les dispositifs/teneurs de compte et ne constitue pas encore l'inventaire exhaustif de tous les FCPE Amundi. VL, performances et frais non importés sans valeur récente, datée et rattachée sans ambiguïté à l'ISIN.",
+  "coverageNote": "Référentiel étendu à 59 ISIN distincts : 41 parts issues du registre CIES 2024 et références complémentaires identifiées dans les pages et documents officiels Amundi. Le recensement ne garantit pas la disponibilité actuelle de chaque part dans tous les dispositifs/teneurs de compte et ne constitue pas encore l'inventaire exhaustif de tous les FCPE Amundi. VL, performances et frais non importés sans valeur récente, datée et rattachée sans ambiguïté à l'ISIN.",
   "products": [
     {
       "isin": "QS0009206960",
@@ -137,6 +137,34 @@
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009116219",
         "identityEvidence": "https://www.amundi-ee.com/epargnant/product/view/QS0009116219",
         "identityEvidenceType": "official Amundi product page or factsheet",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "FR0014001AJ3",
+      "name": "AMUNDI EQUILIBRE GLOBAL SOLIDAIRE ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "PER",
+      "riskLevel": null,
+      "solidarity": true,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/entr/product/view/FR0014001AJ3",
+        "identityEvidence": "https://www.amundi-ee.com/entr/product/view/FR0014001AJ3",
+        "identityEvidenceType": "official Amundi product page or regulatory document",
         "checkedAt": "2026-11-29"
       },
       "dataStatus": {
@@ -1414,6 +1442,90 @@
       }
     },
     {
+      "isin": "FR0014001A90",
+      "name": "AMUNDI OBLIGATAIRE DIVERSIFIE ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Obligations",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "PER",
+      "riskLevel": null,
+      "solidarity": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/FR0014001A90",
+        "identityEvidence": "https://www.amundi-ee.com/epargnant/product/view/FR0014001A90",
+        "identityEvidenceType": "official Amundi product page or regulatory document",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009200773",
+      "name": "AMUNDI OBLIGATAIRE DIVERSIFIE ESR - RP",
+      "legalForm": "FCPE",
+      "assetClass": "Obligations",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "RP",
+      "riskLevel": null,
+      "solidarity": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/entr/product/view/QS0009200773",
+        "identityEvidence": "https://www.amundi-ee.com/entr/product/view/QS0009200773",
+        "identityEvidenceType": "official Amundi product page or regulatory document",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "FR0014001AA2",
+      "name": "AMUNDI OBLIGATAIRE DIVERSIFIE ESR - RP ASS",
+      "legalForm": "FCPE",
+      "assetClass": "Obligations",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "RP ASS",
+      "riskLevel": null,
+      "solidarity": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/FR0014001AA2",
+        "identityEvidence": "https://www.amundi-ee.com/epargnant/product/view/FR0014001AA2",
+        "identityEvidenceType": "official Amundi product page or regulatory document",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
       "isin": "QS0009110675",
       "name": "AMUNDI OBLIGATERME 2028 ESR - F",
       "legalForm": "FCPE",
@@ -1460,6 +1572,62 @@
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009099829",
         "identityEvidence": "https://www.amundi-ee.com/epargnant/product/view/QS0009099829",
         "identityEvidenceType": "official Amundi product page or factsheet",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009083344",
+      "name": "PACTEO ACTIONS FRANCE",
+      "legalForm": "FCPE",
+      "assetClass": "Actions",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "C",
+      "riskLevel": null,
+      "solidarity": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009083344",
+        "identityEvidence": "https://www.amundi-ee.com/epargnant/product/view/QS0009083344",
+        "identityEvidenceType": "official Amundi product page or regulatory document",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009080118",
+      "name": "PACTEO OPPORTUNITES",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "C",
+      "riskLevel": null,
+      "solidarity": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/psAmundiEEEntr/dl/doc/prospectus/QS0009080118/FRA/FRA",
+        "identityEvidence": "https://www.amundi-ee.com/psAmundiEEEntr/dl/doc/prospectus/QS0009080118/FRA/FRA",
+        "identityEvidenceType": "official Amundi product page or regulatory document",
         "checkedAt": "2026-11-29"
       },
       "dataStatus": {
