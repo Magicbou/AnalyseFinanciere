@@ -743,7 +743,7 @@ async function getEsmaInstrumentReference(request: Request): Promise<Response> {
       inactiveListingCount: inactiveCount,
       unknownStatusCount: unknownCount,
       listings,
-      methodology: "Interrogation par ISIN et latest_received_flag=1. Les statuts New, Unchanged et Modified ne sont considérés actifs que si aucune date de fin antérieure ne contredit ce statut. Les statuts inconnus ou incohérents restent non certifiés.",
+      methodology: "Interrogation par ISIN et latest_received_flag=1. Les codes de statut ESMA NEWS, UNCH, MODF, TERM et CANC doivent correspondre à leur libellé officiel respectif (New, Unchanged, Modified, Terminated, Cancelled). Seuls NEWS, UNCH et MODF peuvent être actifs, et aucune date de fin antérieure ne doit contredire ce statut. Les codes/libellés inconnus ou incohérents restent non certifiés.",
       limitations: [
         "ESMA fournit un MIC et des données de référence, pas le ticker de négociation utilisé par un fournisseur de cours.",
         "La devise notionnelle de l'instrument n'est pas assimilée à la devise de négociation de chaque place.",
