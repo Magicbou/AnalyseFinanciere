@@ -1649,10 +1649,12 @@
       "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
-        "productPage": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009110675/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260531",
+        "productPage": null,
         "identityEvidence": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009110675/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260531",
         "identityEvidenceType": "official Amundi product page or factsheet",
-        "checkedAt": "2026-11-29"
+        "checkedAt": "2026-11-29",
+        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/QS0009110675/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260531",
+        "factsheetAsOf": "2026-05-31"
       },
       "dataStatus": {
         "identity": "verified_in_Amundi_source",
@@ -1873,7 +1875,7 @@
       "solidarity": null,
       "source": {
         "provider": "Amundi Épargne Salariale",
-        "productPage": "https://www.amundi-ee.com/psAmundiEEEntr/dl/doc/prospectus/QS0009080118/FRA/FRA",
+        "productPage": null,
         "identityEvidence": "https://www.amundi-ee.com/psAmundiEEEntr/dl/doc/prospectus/QS0009080118/FRA/FRA",
         "identityEvidenceType": "official Amundi product page or regulatory document",
         "checkedAt": "2026-11-29"
