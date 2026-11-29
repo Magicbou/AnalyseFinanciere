@@ -1,6 +1,6 @@
 import { normalizeEsmaFirdsListings } from "./lib/esma-firds";
 
-const APP_VERSION = "0.7.0";
+const APP_VERSION = "0.8.0";
 
 interface D1PreparedStatement { bind(...values: unknown[]): D1PreparedStatement; all<T = Record<string, unknown>>(): Promise<{ results: T[] }>; }
 interface D1Database { prepare(query: string): D1PreparedStatement; batch<T = unknown>(statements: D1PreparedStatement[]): Promise<T[]>; }
@@ -669,7 +669,7 @@ async function getEsmaInstrumentReference(request: Request): Promise<Response> {
       const response = await fetch(upstreamUrl, {
         headers: {
           Accept: "application/json",
-          "User-Agent": "InvestPilot/0.7 (public ESMA FIRDS reference lookup)"
+          "User-Agent": "InvestPilot/0.8.0 (public ESMA FIRDS reference lookup)"
         },
         signal: AbortSignal.timeout(15000)
       });
