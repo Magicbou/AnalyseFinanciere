@@ -307,3 +307,12 @@
 @media(max-width:760px){.main-content{padding-bottom:68px}.fixed-horizontal-scrollbar{bottom:max(10px,env(safe-area-inset-bottom,0px));min-height:40px}.fixed-horizontal-scrollbar input[type=range]{height:27px}}
 
 .catalog-pagination{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0 8px;padding:12px 14px;border:1px solid #e2e8e0;border-radius:8px;background:#fff}.catalog-pagination>span{font-size:10px;color:#7e8a80}.sort-control{min-width:215px}.sort-control select{height:42px}@media(max-width:760px){.catalog-pagination{align-items:flex-start;flex-direction:column}.catalog-pagination .secondary-button{width:100%;justify-content:center}.sort-control{flex:1;min-width:0}}
+
+/* Liens de recherche externes par ISIN, affichés sous le libellé de chaque ETF. */
+.etf-external-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px;font-size:9px;line-height:1.35}
+.etf-external-links>span{color:#879389}
+.etf-external-links a{color:#55764e;text-decoration:underline;text-decoration-color:#b7c8ae;text-underline-offset:2px;font-weight:700}
+.etf-external-links a:hover{color:#294d32;text-decoration-color:currentColor}
+.product-group>.etf-external-links{padding:0 15px 7px;margin-top:-3px}
+.product-parent{margin-bottom:0}
+@media(max-width:760px){.product-group>.etf-external-links{padding-left:12px;padding-right:12px}}
