@@ -659,7 +659,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     ? { ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace }
     : null;
   const verifiedListing = matchedListing ?? primaryListing;
-  if (!verifiedListing || !verifiedListing.exchangePlace) {
+  if (!verifiedListing) {
     return json({
       status: "isin_ticker_mismatch", isin, ticker: requestedTicker,
       officialTicker: verifiedProduct.ticker,
