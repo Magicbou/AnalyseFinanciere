@@ -124,4 +124,37 @@ jobs:
           }
           NODE
           esma_http=$(curl --silent --show-error --max-time 60 --output /tmp/esma-reference.json --write-out "%{http_code}" "https://analysefinanciere.boudas-pascal.workers.dev/api/market/reference/esma?isin=IE00B4L5Y983")
-          ESMA_HTTP="$esma_http" node -e 'const fs=require("fs"); const status=Number(process.env.ESMA_HTTP); let d; try { d=JSON.parse(fs.readFileSync("/tmp/esma-reference.json","utf8")); } catch(e) { console.error("Réponse ESMA non JSON:",e.message); process.exit(1); } console.log("Contrôle ESMA en production:",JSON.stringify({httpStatus:status,status:d.status,referenceCount:d.referenceCount,listingCount:d.listingCount,active:d.activeListingCount,inactive:d.inactiveListingCount,unknown:d.unknownStatusCount})); if(status===502 && d.status==="source_unavailable") { console.warn("ESMA indisponible pendant le smoke-test ; le Worker a répondu en mode fail-closed."); process.exit(0); } if(status!==200 || d.status!=="ok" || d.isin!=="IE00B4L5Y983" || !Array.isArray(d.listings) || !d.listings.length || d.listingCount!==d.listings.length || d.activeListingCount+d.inactiveListingCount+d.unknownStatusCount!==d.listingCount || d.activeListingCount<1 || d.listings.some(x=>"ticker" in x || "tradingCurrency" in x)) { console.error("La route ESMA publiée n'a pas passé le contrôle de structure et de statut.",d); process.exit(1); }'
+          export ESMA_HTTP="$esma_http"
+          node <<'NODE'
+          const fs = require("fs");
+          const status = Number(process.env.ESMA_HTTP);
+          let data;
+          try {
+            data = JSON.parse(fs.readFileSync("/tmp/esma-reference.json", "utf8"));
+          } catch (error) {
+            console.error("Réponse ESMA non JSON:", error.message);
+            process.exit(1);
+          }
+          console.log("Contrôle ESMA en production:", JSON.stringify({
+            httpStatus: status,
+            status: data.status,
+            referenceCount: data.referenceCount,
+            listingCount: data.listingCount,
+            active: data.activeListingCount,
+            inactive: data.inactiveListingCount,
+            unknown: data.unknownStatusCount
+          }));
+          if (status === 502 && data.status === "source_unavailable") {
+            console.warn("ESMA indisponible pendant le smoke-test ; le Worker a répondu en mode fail-closed.");
+            process.exit(0);
+          }
+          if (status !== 200 || data.status !== "ok" || data.isin !== "IE00B4L5Y983"
+            || !Array.isArray(data.listings) || !data.listings.length
+            || data.listingCount !== data.listings.length
+            || data.activeListingCount + data.inactiveListingCount + data.unknownStatusCount !== data.listingCount
+            || data.activeListingCount < 1
+            || data.listings.some(item => "ticker" in item || "tradingCurrency" in item)) {
+            console.error("La route ESMA publiée n'a pas passé le contrôle de structure et de statut.", data);
+            process.exit(1);
+          }
+          NODE
