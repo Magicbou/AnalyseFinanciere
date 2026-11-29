@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight, CircleAlert, Database, FileSpreadsheet, FilterX, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
 import type { AmundiCatalogProduct, AmundiCatalogResponse } from "./lib/catalog";
 
@@ -34,46 +35,28 @@ function groupProducts(products: AmundiCatalogProduct[]) {
 }
 
 function FixedHorizontalScrollbar() {
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const innerRef = useRef<HTMLDivElement | null>(null);
+  const [metrics, setMetrics] = useState({ visible: false, left: 0, width: 0, max: 0, value: 0 });
+  const targetRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    const track = trackRef.current;
-    const inner = innerRef.current;
     const root = document.querySelector<HTMLElement>(".main-content");
-    if (!track || !inner || !root) return;
+    if (!root) return;
 
     let targets: HTMLElement[] = [];
-    let active: HTMLElement | null = null;
-
-    const syncFromTarget = (target: HTMLElement) => {
-      active = target;
+    const update = (target: HTMLElement) => {
+      targetRef.current = target;
       const rect = target.getBoundingClientRect();
-      track.style.left = `${rect.left}px`;
-      track.style.width = `${rect.width}px`;
-      inner.style.width = `${target.scrollWidth}px`;
-      track.scrollLeft = target.scrollLeft;
-      track.hidden = target.scrollWidth <= target.clientWidth + 1;
+      const max = Math.max(0, target.scrollWidth - target.clientWidth);
+      setMetrics({ visible: max > 1, left: Math.max(0, rect.left), width: Math.max(0, rect.width), max, value: target.scrollLeft });
     };
-
-    const onTargetScroll = (event: Event) => {
-      const target = event.currentTarget as HTMLElement;
-      syncFromTarget(target);
-    };
-
-    const onTrackScroll = () => {
-      if (active) active.scrollLeft = track.scrollLeft;
-    };
-
-    const resizeObserver = new ResizeObserver(() => {
-      if (active && active.getClientRects().length > 0) syncFromTarget(active);
-      else refresh();
-    });
-
     const refresh = () => {
       const previous = targets;
       targets = Array.from(root.querySelectorAll<HTMLElement>(".catalog-table-wrap, .insurance-table"))
-        .filter(target => target.getClientRects().length > 0 && target.scrollWidth > target.clientWidth + 1);
+        .filter(target => {
+          const rect = target.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && target.scrollWidth > target.clientWidth + 1
+            && rect.bottom > 0 && rect.top < window.innerHeight;
+        });
       previous.filter(target => !targets.includes(target)).forEach(target => {
         target.removeEventListener("scroll", onTargetScroll);
         resizeObserver.unobserve(target);
@@ -84,30 +67,45 @@ function FixedHorizontalScrollbar() {
           resizeObserver.observe(target);
         }
       });
-      active = targets[0] ?? null;
-      if (active) syncFromTarget(active);
-      else track.hidden = true;
+      if (targets.length) update(targets[0]);
+      else {
+        targetRef.current = null;
+        setMetrics(current => current.visible ? { ...current, visible: false } : current);
+      }
     };
-
-    resizeObserver.observe(root);
-    track.addEventListener("scroll", onTrackScroll, { passive: true });
+    const onTargetScroll = (event: Event) => update(event.currentTarget as HTMLElement);
+    const resizeObserver = new ResizeObserver(refresh);
     const mutationObserver = new MutationObserver(refresh);
+    resizeObserver.observe(root);
     mutationObserver.observe(root, { childList: true, subtree: true });
     window.addEventListener("resize", refresh);
+    window.addEventListener("scroll", refresh, { passive: true });
     refresh();
 
     return () => {
-      track.removeEventListener("scroll", onTrackScroll);
       targets.forEach(target => target.removeEventListener("scroll", onTargetScroll));
       mutationObserver.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener("resize", refresh);
+      window.removeEventListener("scroll", refresh);
     };
   }, []);
 
-  return <div ref={trackRef} className="fixed-horizontal-scrollbar" aria-label="Défilement horizontal du tableau" role="region" hidden>
-    <div ref={innerRef} className="fixed-horizontal-scrollbar-inner" />
-  </div>;
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const target = targetRef.current;
+    if (!target) return;
+    const value = Number(event.target.value);
+    target.scrollLeft = value;
+    setMetrics(current => ({ ...current, value }));
+  };
+
+  return createPortal(
+    <div className="fixed-horizontal-scrollbar" style={{ left: metrics.left, width: metrics.width }} hidden={!metrics.visible}>
+      <span aria-hidden="true">↔</span>
+      <input type="range" min="0" max={metrics.max} value={Math.min(metrics.value, metrics.max)} onChange={handleChange} aria-label="Défilement horizontal du tableau" />
+    </div>,
+    document.body
+  );
 }
 
 function App() {
@@ -281,7 +279,7 @@ function App() {
           <div className="catalog-footnote"><p>Les taux fonds euros 2025 sont nets des frais de gestion du contrat et bruts des prélèvements sociaux ; ils excluent les bonus conditionnels. Ils ne constituent pas des cours boursiers. Les unités de compte n'ont pas de valeur unique par contrat : leur valeur doit être consultée support par support et par ISIN.</p><p>{assuranceData.methodology} Licence : {assuranceData.sourceLicense}. Collecte InvestPilot : {new Date(assuranceData.retrievedAt??"").toLocaleString("fr-FR")}.</p><p>Sources : <a href={assuranceData.sourceUrls?.fees} target="_blank" rel="noreferrer">frais des contrats</a> · <a href={assuranceData.sourceUrls?.euroRates} target="_blank" rel="noreferrer">taux fonds euros</a> · <a href="https://www.data.gouv.fr/" target="_blank" rel="noreferrer">data.gouv.fr</a>. Les dates de vérification des lignes et les sources des assureurs sont disponibles dans les jeux de données d'origine.</p></div>
         </>}
       </section>}
-      {page==="epargne-salariale"&&<section className="catalog-page"><div className="catalog-intro"><div><span className="eyebrow">PEE · PER COLLECTIF · FCPE</span><h2>Un univers distinct des ETF et de l’assurance-vie.</h2><p>Fonds proposés dans les dispositifs d’épargne salariale : FCPE, fonds actions, obligataires, diversifiés et actionnariat salarié. Chaque part sera identifiée par son ISIN.</p></div><div className="catalog-count"><BriefcaseBusiness size={19}/><span><strong>Catalogue dédié</strong><small>Sources publiques à connecter</small></span></div></div><div className="salary-intro-grid"><article><span className="eyebrow">DISPOSITIFS</span><strong>PEE / PEI</strong><p>Plans d’épargne entreprise et interentreprises.</p></article><article><span className="eyebrow">RETRAITE COLLECTIVE</span><strong>PERECO / PERCO</strong><p>Supports accessibles dans les plans collectifs.</p></article><article><span className="eyebrow">FORME DES FONDS</span><strong>FCPE et autres fonds</strong><p>Parts et catégories conservées séparément par ISIN.</p></article></div><div className="salary-source-note"><Database size={18}/><div><strong>Import des données non encore activé</strong><p>Cet onglet est séparé du catalogue ETF. Avant d’afficher des fonds, InvestPilot devra connecter et contrôler une source publique (notamment la base GECO de l’AMF), vérifier les ISIN et documenter les dates de mise à jour. Aucun fonds ni aucune performance ne sont inventés ou repris du catalogue ETF.</p><a href="https://www.amf-france.org/fr/espace-epargnants/proteger-son-epargne/listes-blanches-et-noires/les-produits-et-leurs-acteurs" target="_blank" rel="noreferrer">Consulter les informations AMF</a></div></div><div className="catalog-summary"><div><strong>Univers en préparation</strong><span> · FCPE, PEE et PER collectifs</span></div><span className="data-status warning"><i/>Données non connectées</span></div></section>}
+      {page==="epargne-salariale"&&<section className="catalog-page"><div className="catalog-intro"><div><span className="eyebrow">AMF · BASE GECO · SOURCE OFFICIELLE</span><h2>Catalogue des placements collectifs d’épargne salariale.</h2><p>Consultation du registre officiel de l’AMF. Le catalogue GECO recense les organismes de placement collectif ; utilisez le filtre « Nature » et sélectionnez « FIA d’épargne salariale » pour isoler les FCPE et fonds dédiés aux dispositifs d’entreprise.</p></div><div className="catalog-count"><BriefcaseBusiness size={19}/><span><strong>Base officielle GECO</strong><small>Consultation en direct · AMF</small></span></div></div><div className="salary-intro-grid"><article><span className="eyebrow">ÉPARGNE ENTREPRISE</span><strong>PEE / PEI</strong><p>FCPE accessibles dans les plans d’épargne entreprise et interentreprises.</p></article><article><span className="eyebrow">RETRAITE COLLECTIVE</span><strong>PERECO / PERCO</strong><p>Fonds collectifs pouvant être référencés dans les dispositifs de retraite.</p></article><article><span className="eyebrow">IDENTIFICATION</span><strong>ISIN et société de gestion</strong><p>Vérifiez la nature du fonds, son gestionnaire et son identifiant dans GECO.</p></article></div><div className="salary-catalog-toolbar"><div><strong>Catalogue AMF en direct</strong><span>Les informations affichées proviennent du registre GECO et restent consultables sur le site de l’AMF.</span></div><a href="https://geco.amf-france.org/liste-des-produits-d-epargne" target="_blank" rel="noreferrer">Ouvrir GECO dans un nouvel onglet ↗</a></div><iframe className="salary-catalog-frame" src="https://geco.amf-france.org/liste-des-produits-d-epargne" title="Catalogue officiel des placements collectifs de l’AMF — base GECO" loading="lazy" referrerPolicy="no-referrer" /><div className="salary-source-note"><Database size={18}/><div><strong>Source et périmètre</strong><p>Source : Autorité des marchés financiers, base GECO. La liste générale contient plusieurs familles d’OPC ; filtrez la colonne « Nature » sur « FIA d’épargne salariale » pour n’afficher que les fonds concernés. Les données de cette base sont distinctes du catalogue ETF Amundi et ne sont pas assimilées à des performances ou valeurs liquidatives en temps réel.</p><a href="https://geco.amf-france.org/liste-des-produits-d-epargne" target="_blank" rel="noreferrer">Accéder à la liste officielle des placements collectifs</a></div></div></section>}
       {page==="portfolio"&&<section className="placeholder-page"><Wallet size={24}/><h2>Suivi du portefeuille</h2><p>Cette section sera activée avec l'import des positions et le rapprochement des ISIN.</p></section>}
       {page==="sources"&&<section className="placeholder-page"><Database size={24}/><h2>Sources & qualité des données</h2><p>Catalogue : outil de recherche officiel Amundi. Cotations temps réel : fournisseur de marché et droits de diffusion à configurer. Aucune valeur liquidative n'est assimilée à un cours boursier.</p></section>}
       <footer><span>INVESTPILOT · 2026</span><span>Les performances passées ne préjugent pas des performances futures.</span></footer>
