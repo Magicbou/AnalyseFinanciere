@@ -148,8 +148,8 @@ jobs:
           const url = new URL("https://registers.esma.europa.eu/solr/esma_registers_firds/select");
           url.searchParams.set("q", `isin:${isin} AND latest_received_flag:1`);
           url.searchParams.set("wt", "json");
-          url.searchParams.set("rows", "5");
-          url.searchParams.set("fl", "*");
+          url.searchParams.set("rows", "100");
+          url.searchParams.set("fl", "isin,mic,rca_mic,status,status_label,gnr_full_name,gnr_short_name,gnr_cfi_code,gnr_notional_curr_code,valid_from_date,mrkt_trdng_start_date,mrkt_trdng_trmination_date,latest_received_flag,publication_date");
           (async () => {
             const response = await fetch(url, {
               headers: { Accept: "application/json", "User-Agent": "InvestPilot/0.7 (public financial-instrument reference validation)" },
@@ -167,7 +167,8 @@ jobs:
             }
             console.log("ESMA FIRDS live sample:", JSON.stringify({
               numFound: payload.response.numFound,
-              sample: docs.slice(0, 3)
+              statusCounts: Object.fromEntries([...new Set(docs.map(doc => doc.status ?? "missing"))].map(status => [status, docs.filter(doc => (doc.status ?? "missing") === status).length])),
+              micRows: docs.map(doc => ({ mic: doc.mic, status: doc.status, statusLabel: doc.status_label, referenceMic: doc.rca_mic, fullName: doc.gnr_full_name, shortName: doc.gnr_short_name, notionalCurrency: doc.gnr_notional_curr_code, start: doc.mrkt_trdng_start_date, termination: doc.mrkt_trdng_trmination_date, latest: doc.latest_received_flag, published: doc.publication_date }))
             }, null, 2));
           })().catch(error => { console.error(error?.stack || error); process.exit(1); });
           NODE
