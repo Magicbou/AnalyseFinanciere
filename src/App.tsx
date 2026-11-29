@@ -390,6 +390,7 @@ function App() {
   const [portfolioRefreshMessage, setPortfolioRefreshMessage] = useState<string|null>(null);
   const [portfolioGlobalLower, setPortfolioGlobalLower] = useState(() => localStorage.getItem("investpilot.portfolio.globalLower") || "");
   const [portfolioGlobalUpper, setPortfolioGlobalUpper] = useState(() => localStorage.getItem("investpilot.portfolio.globalUpper") || "");
+  const [portfolioGlobalSide, setPortfolioGlobalSide] = useState<ThresholdSide | null>(() => (localStorage.getItem("investpilot.portfolio.globalSide") as ThresholdSide | null) || null);
 
   const [manualDraft, setManualDraft] = useState({ name:"", isin:"", ticker:"", wkn:"", currency:"EUR", exposure:"", sfdr:"", ongoingCharges:"", nav:"", navDate:"", manualSource:"" });
   const [manualError, setManualError] = useState<string|null>(null);
@@ -430,6 +431,7 @@ function App() {
   useEffect(() => { localStorage.setItem("investpilot.portfolio.alerts", JSON.stringify(portfolioAlerts.slice(0,100))); }, [portfolioAlerts]);
   useEffect(() => { localStorage.setItem("investpilot.portfolio.globalLower", portfolioGlobalLower); }, [portfolioGlobalLower]);
   useEffect(() => { localStorage.setItem("investpilot.portfolio.globalUpper", portfolioGlobalUpper); }, [portfolioGlobalUpper]);
+  useEffect(() => { if (portfolioGlobalSide) localStorage.setItem("investpilot.portfolio.globalSide", portfolioGlobalSide); else localStorage.removeItem("investpilot.portfolio.globalSide"); }, [portfolioGlobalSide]);
 
   const addPortfolioPosition = () => {
     const product = catalog?.products.find(item => item.isin === portfolioDraft.isin);
@@ -504,6 +506,32 @@ function App() {
           }
         }
       } catch { failed++; }
+    }
+    if (updated > 0 && nextPositions.length > 0) {
+      const allFreshEur = nextPositions.every(position =>
+        position.currency === "EUR" && position.lastQuote !== null && position.lastQuoteDate !== null
+        && (Date.now() - Date.parse(position.lastQuoteDate + "T00:00:00Z")) / 86400000 <= 7
+      );
+      const lower = portfolioGlobalLower.trim() ? Number(portfolioGlobalLower) : null;
+      const upper = portfolioGlobalUpper.trim() ? Number(portfolioGlobalUpper) : null;
+      if (allFreshEur && (lower === null || (Number.isFinite(lower) && lower > 0))
+        && (upper === null || (Number.isFinite(upper) && upper > 0))
+        && (lower === null || upper === null || lower < upper)) {
+        const total = nextPositions.reduce((sum, position) => sum + (position.lastQuote ?? 0) * position.quantity, 0);
+        const globalEvaluation = evaluateThresholdCrossing(total, { lower, upper }, portfolioGlobalSide);
+        setPortfolioGlobalSide(globalEvaluation.currentSide);
+        if (globalEvaluation.crossed) {
+          const threshold = globalEvaluation.crossed === "lower" ? lower : upper;
+          if (threshold !== null) {
+            nextAlerts.unshift({
+              id: "GLOBAL-" + new Date().toISOString().slice(0,10) + "-" + globalEvaluation.crossed,
+              isin:"GLOBAL", name:"Portefeuille global", side:globalEvaluation.crossed,
+              quote:total, threshold, quoteDate:new Date().toISOString().slice(0,10), detectedAt:new Date().toISOString()
+            });
+            newAlerts++;
+          }
+        }
+      }
     }
     setPortfolioPositions(nextPositions);
     if (nextAlerts.length) setPortfolioAlerts(current => [...nextAlerts, ...current].slice(0,100));
@@ -916,7 +944,7 @@ function App() {
         {portfolioRefreshMessage&&<div className="portfolio-refresh-message">{portfolioRefreshMessage}</div>}
         <div className="portfolio-summary-grid">
           <article><span>Positions</span><strong>{portfolioPositions.length}</strong></article>
-          <article><span>Valeur estimée (cours disponibles)</span><strong>{portfolioPositions.filter(position=>position.lastQuote!==null).reduce((sum,position)=>sum+position.lastQuote!*position.quantity,0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})}</strong></article>
+          <article><span>Valeur estimée (cours disponibles)</span><strong>{portfolioPositions.length && portfolioPositions.every(position=>position.currency==="EUR" && position.lastQuote!==null) ? portfolioPositions.reduce((sum,position)=>sum+(position.lastQuote??0)*position.quantity,0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"}) : "n.c."}</strong><small>{portfolioPositions.length && portfolioPositions.every(position=>position.currency==="EUR" && position.lastQuote!==null) ? "Positions en EUR uniquement" : "Cours manquants ou devises mixtes"}</small></article>
           <article><span>Alertes enregistrées</span><strong>{portfolioAlerts.length}</strong></article>
         </div>
         <div className="portfolio-position-list">
