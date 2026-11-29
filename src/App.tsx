@@ -5,6 +5,33 @@ import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, B
 import { matchesAmundiFilters, matchesAmundiSearch, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
 import type { EsmaFirdsListing } from "./lib/esma-firds";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
+import { evaluateThresholdCrossing, type ThresholdSide } from "./lib/portfolio-alerts";
+
+type PortfolioPosition = {
+  id: string;
+  isin: string;
+  ticker: string;
+  name: string;
+  currency: string;
+  quantity: number;
+  lower: number | null;
+  upper: number | null;
+  lastQuote: number | null;
+  lastQuoteDate: string | null;
+  lastRetrievedAt: string | null;
+  lastSide: ThresholdSide | null;
+};
+type PortfolioAlert = {
+  id: string;
+  isin: string;
+  name: string;
+  side: "lower" | "upper";
+  quote: number;
+  threshold: number;
+  quoteDate: string;
+  detectedAt: string;
+};
+
 
 type Page = "overview" | "etfs" | "epargne-salariale" | "assurance" | "portfolio" | "sources";
 type Filters = { currency: string; venue: string; sfdr: string; exposure: string };
@@ -349,6 +376,21 @@ function App() {
     catch { return []; }
   });
   const [showManualForm, setShowManualForm] = useState(false);
+  const [portfolioPositions, setPortfolioPositions] = useState<PortfolioPosition[]>(() => {
+    try { return JSON.parse(localStorage.getItem("investpilot.portfolio.positions") || "[]") as PortfolioPosition[]; }
+    catch { return []; }
+  });
+  const [portfolioAlerts, setPortfolioAlerts] = useState<PortfolioAlert[]>(() => {
+    try { return JSON.parse(localStorage.getItem("investpilot.portfolio.alerts") || "[]") as PortfolioAlert[]; }
+    catch { return []; }
+  });
+  const [portfolioDraft, setPortfolioDraft] = useState({ isin:"", quantity:"", lower:"", upper:"" });
+  const [portfolioError, setPortfolioError] = useState<string|null>(null);
+  const [portfolioRefreshing, setPortfolioRefreshing] = useState(false);
+  const [portfolioRefreshMessage, setPortfolioRefreshMessage] = useState<string|null>(null);
+  const [portfolioGlobalLower, setPortfolioGlobalLower] = useState(() => localStorage.getItem("investpilot.portfolio.globalLower") || "");
+  const [portfolioGlobalUpper, setPortfolioGlobalUpper] = useState(() => localStorage.getItem("investpilot.portfolio.globalUpper") || "");
+
   const [manualDraft, setManualDraft] = useState({ name:"", isin:"", ticker:"", wkn:"", currency:"EUR", exposure:"", sfdr:"", ongoingCharges:"", nav:"", navDate:"", manualSource:"" });
   const [manualError, setManualError] = useState<string|null>(null);
   const [catalog, setCatalog] = useState<AmundiCatalogResponse | null>(null);
@@ -382,6 +424,96 @@ function App() {
   const loadFx = async () => { setFxLoading(true); setFxError(null); try { const response = await fetch("/api/market/fx", {headers:{Accept:"application/json"}}); const data = await response.json(); if (!response.ok) throw new Error("Source BCE indisponible"); setFxData(data); } catch (error) { setFxError(error instanceof Error ? error.message : "Source BCE indisponible"); } finally { setFxLoading(false); } };
   useEffect(() => { void refreshAll(); }, []);
   useEffect(() => { localStorage.setItem("investpilot.manualEtfs", JSON.stringify(manualProducts)); }, [manualProducts]);
+
+
+  useEffect(() => { localStorage.setItem("investpilot.portfolio.positions", JSON.stringify(portfolioPositions)); }, [portfolioPositions]);
+  useEffect(() => { localStorage.setItem("investpilot.portfolio.alerts", JSON.stringify(portfolioAlerts.slice(0,100))); }, [portfolioAlerts]);
+  useEffect(() => { localStorage.setItem("investpilot.portfolio.globalLower", portfolioGlobalLower); }, [portfolioGlobalLower]);
+  useEffect(() => { localStorage.setItem("investpilot.portfolio.globalUpper", portfolioGlobalUpper); }, [portfolioGlobalUpper]);
+
+  const addPortfolioPosition = () => {
+    const product = catalog?.products.find(item => item.isin === portfolioDraft.isin);
+    const quantity = Number(portfolioDraft.quantity);
+    const lower = portfolioDraft.lower.trim() ? Number(portfolioDraft.lower) : null;
+    const upper = portfolioDraft.upper.trim() ? Number(portfolioDraft.upper) : null;
+    if (!product || !product.ticker) { setPortfolioError("Sélectionne un ETF du catalogue vérifié avec un ticker."); return; }
+    if (!Number.isFinite(quantity) || quantity <= 0) { setPortfolioError("La quantité doit être strictement positive."); return; }
+    if (lower !== null && (!Number.isFinite(lower) || lower <= 0)) { setPortfolioError("Le seuil bas doit être un prix positif."); return; }
+    if (upper !== null && (!Number.isFinite(upper) || upper <= 0)) { setPortfolioError("Le seuil haut doit être un prix positif."); return; }
+    if (lower !== null && upper !== null && lower >= upper) { setPortfolioError("Le seuil bas doit être inférieur au seuil haut."); return; }
+    if (portfolioPositions.some(position => position.isin === product.isin)) { setPortfolioError("Cet ISIN est déjà présent dans le portefeuille."); return; }
+    setPortfolioPositions(current => [...current, {
+      id: product.isin + "-" + Date.now(), isin: product.isin, ticker: product.ticker,
+      name: product.name, currency: product.currency || "Devise inconnue", quantity,
+      lower, upper, lastQuote: null, lastQuoteDate: null, lastRetrievedAt: null, lastSide: null
+    }]);
+    setPortfolioDraft({ isin:"", quantity:"", lower:"", upper:"" });
+    setPortfolioError(null);
+  };
+
+  const updatePortfolioThreshold = (isin: string, key: "lower" | "upper", raw: string) => {
+    const value = raw.trim() ? Number(raw) : null;
+    if (value !== null && (!Number.isFinite(value) || value <= 0)) return;
+    setPortfolioPositions(current => current.map(position => {
+      if (position.isin !== isin) return position;
+      const next = { ...position, [key]: value };
+      if (next.lower !== null && next.upper !== null && next.lower >= next.upper) return position;
+      return next;
+    }));
+  };
+
+  const refreshPortfolioQuotes = async () => {
+    if (!portfolioPositions.length) { setPortfolioRefreshMessage("Ajoute d'abord une ligne au portefeuille."); return; }
+    setPortfolioRefreshing(true);
+    setPortfolioRefreshMessage(null);
+    let checked = 0, updated = 0, failed = 0, newAlerts = 0;
+    const nextPositions = [...portfolioPositions];
+    const nextAlerts: PortfolioAlert[] = [];
+    for (let index = 0; index < nextPositions.length; index++) {
+      const position = nextPositions[index];
+      const verified = catalog?.products.find(product => product.isin === position.isin && product.ticker === position.ticker);
+      if (!verified) { failed++; continue; }
+      try {
+        const params = new URLSearchParams({ isin: position.isin, ticker: position.ticker });
+        const response = await fetch("/api/market/history?" + params.toString(), { headers: { Accept:"application/json" } });
+        const data = await response.json() as EuronextHistory;
+        if (!response.ok || data.status !== "ok" || !data.points?.length) { failed++; continue; }
+        const point = data.points[data.points.length - 1];
+        const quote = point.rawClose ?? point.close;
+        const quoteDay = Date.parse(point.date + "T00:00:00Z");
+        const ageDays = (Date.now() - quoteDay) / 86400000;
+        if (!Number.isFinite(quote) || quote <= 0 || !Number.isFinite(ageDays) || ageDays < -1 || ageDays > 7) { failed++; continue; }
+        checked++;
+        if (position.lastQuoteDate && point.date <= position.lastQuoteDate) continue;
+        const evaluation = evaluateThresholdCrossing(quote, { lower:position.lower, upper:position.upper }, position.lastSide);
+        const updatedPosition: PortfolioPosition = {
+          ...position, lastQuote:quote, lastQuoteDate:point.date,
+          lastRetrievedAt:data.retrievedAt ?? new Date().toISOString(), lastSide:evaluation.currentSide
+        };
+        nextPositions[index] = updatedPosition;
+        updated++;
+        if (evaluation.crossed) {
+          const threshold = evaluation.crossed === "lower" ? position.lower : position.upper;
+          if (threshold !== null) {
+            nextAlerts.unshift({
+              id: position.isin + "-" + point.date + "-" + evaluation.crossed,
+              isin:position.isin, name:position.name, side:evaluation.crossed,
+              quote, threshold, quoteDate:point.date, detectedAt:new Date().toISOString()
+            });
+            newAlerts++;
+          }
+        }
+      } catch { failed++; }
+    }
+    setPortfolioPositions(nextPositions);
+    if (nextAlerts.length) setPortfolioAlerts(current => [...nextAlerts, ...current].slice(0,100));
+    setPortfolioRefreshing(false);
+    setPortfolioRefreshMessage(
+      checked === 0
+        ? "Aucune nouvelle cotation vérifiable. Les seuils n'ont pas été évalués."
+        : updated + " nouvelle(s) cotation(s) traitée(s), " + newAlerts + " franchissement(s) détecté(s)" + (failed ? ", " + failed + " ligne(s) indisponible(s)." : ".")
+    );
+  };
 
   const loadEuronext = async (items: AmundiCatalogProduct[]) => {
     const isins = [...new Set(items.map(item=>item.isin).filter(Boolean))];
@@ -759,7 +891,46 @@ function App() {
         <div className="catalog-summary"><div><strong>{salarySeed.products.length} parts / ISIN référencés</strong><span> · Référentiel partiel, non exhaustif</span></div><span className="data-status warning"><i/>Catalogue partiel</span></div>
         <div className="salary-table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>VL</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{salarySeed.products.map(fund=><tr key={fund.isin}><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? `Part ${fund.shareClass}` : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? `${fund.riskLevel}/7` : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non importée"}</td><td>{fund.performance ?? "Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>)}</tbody></table></div>
       </section>}
-      {page==="portfolio"&&<section className="placeholder-page"><Wallet size={24}/><h2>Suivi du portefeuille</h2><p>Cette section sera activée avec l'import des positions et le rapprochement des ISIN.</p></section>}
+
+      {page==="portfolio"&&<section className="portfolio-page">
+        <div className="portfolio-intro">
+          <div><span className="eyebrow">SUIVI PERSONNEL · ALERTES DE SEUIL</span><h2>Surveille tes positions, sans bruit inutile.</h2><p>Les positions et seuils sont enregistrés dans ce navigateur. Les cotations sont rapprochées du catalogue officiel Amundi avant tout contrôle.</p></div>
+          <button className="primary-button" type="button" onClick={()=>void refreshPortfolioQuotes()} disabled={portfolioRefreshing || !portfolioPositions.length}><RefreshCw size={15} className={portfolioRefreshing?"spin":""}/>{portfolioRefreshing?"Contrôle en cours…":"Contrôler les nouvelles cotations"}</button>
+        </div>
+        <div className="portfolio-disclaimer"><CircleAlert size={16}/><span>Surveillance sur nouvelles clôtures quotidiennes disponibles, pas un flux temps réel. Une cotation ancienne, absente ou non vérifiée ne déclenche jamais d'alerte. Les emails ne sont pas encore activés : l'adresse destinataire sera ajoutée avant la configuration de l'envoi.</span></div>
+        <section className="portfolio-add-panel">
+          <div className="section-heading"><div><span className="eyebrow">CONSTITUER LE PORTEFEUILLE</span><h3>Ajouter une position</h3></div></div>
+          {!catalog?<p className="muted small">Chargement du catalogue officiel nécessaire pour ajouter des ETF vérifiés.</p>:<div className="portfolio-add-grid">
+            <label>ETF / ISIN<select value={portfolioDraft.isin} onChange={event=>setPortfolioDraft(current=>({...current,isin:event.target.value}))}><option value="">Choisir un ETF du catalogue</option>{catalog.products.filter(product=>product.ticker).map(product=><option key={product.isin} value={product.isin}>{product.name} · {product.isin} · {product.ticker}</option>)}</select></label>
+            <label>Quantité détenue<input type="number" min="0" step="any" value={portfolioDraft.quantity} onChange={event=>setPortfolioDraft(current=>({...current,quantity:event.target.value}))} placeholder="Ex. 12"/></label>
+            <label>Seuil bas ({catalog.products.find(product=>product.isin===portfolioDraft.isin)?.currency??"devise"})<input type="number" min="0" step="any" value={portfolioDraft.lower} onChange={event=>setPortfolioDraft(current=>({...current,lower:event.target.value}))} placeholder="Facultatif"/></label>
+            <label>Seuil haut ({catalog.products.find(product=>product.isin===portfolioDraft.isin)?.currency??"devise"})<input type="number" min="0" step="any" value={portfolioDraft.upper} onChange={event=>setPortfolioDraft(current=>({...current,upper:event.target.value}))} placeholder="Facultatif"/></label>
+            <button className="primary-button" type="button" onClick={addPortfolioPosition}>Ajouter la position</button>
+          </div>}
+          {portfolioError&&<p className="portfolio-error">{portfolioError}</p>}
+        </section>
+        <section className="portfolio-global-panel">
+          <div><span className="eyebrow">SEUILS DU PORTEFEUILLE GLOBAL</span><h3>Valeur totale surveillée</h3><p>Calculée à partir des dernières clôtures valides et des quantités enregistrées. Les positions sans cours récent sont exclues du total et signalées.</p></div>
+          <div className="portfolio-global-inputs"><label>Seuil bas global (€)<input type="number" min="0" value={portfolioGlobalLower} onChange={event=>setPortfolioGlobalLower(event.target.value)} placeholder="Facultatif"/></label><label>Seuil haut global (€)<input type="number" min="0" value={portfolioGlobalUpper} onChange={event=>setPortfolioGlobalUpper(event.target.value)} placeholder="Facultatif"/></label></div>
+        </section>
+        {portfolioRefreshMessage&&<div className="portfolio-refresh-message">{portfolioRefreshMessage}</div>}
+        <div className="portfolio-summary-grid">
+          <article><span>Positions</span><strong>{portfolioPositions.length}</strong></article>
+          <article><span>Valeur estimée (cours disponibles)</span><strong>{portfolioPositions.filter(position=>position.lastQuote!==null).reduce((sum,position)=>sum+position.lastQuote!*position.quantity,0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})}</strong></article>
+          <article><span>Alertes enregistrées</span><strong>{portfolioAlerts.length}</strong></article>
+        </div>
+        <div className="portfolio-position-list">
+          {portfolioPositions.map(position=><article className="portfolio-position" key={position.isin}>
+            <div className="portfolio-position-heading"><div><strong>{position.name}</strong><small>{position.isin} · {position.ticker} · {position.quantity} part(s)</small></div><button className="text-button" type="button" onClick={()=>setPortfolioPositions(current=>current.filter(item=>item.isin!==position.isin))}>Retirer</button></div>
+            <div className="portfolio-position-data"><div><span>Dernière clôture brute</span><strong>{position.lastQuote===null?"Non chargée":position.lastQuote.toLocaleString("fr-FR",{maximumFractionDigits:4})+" "+position.currency}</strong><small>{position.lastQuoteDate??"Aucune date"} · Source Yahoo Finance</small></div><div><span>Valeur de la ligne</span><strong>{position.lastQuote===null?"n.c.":(position.lastQuote*position.quantity).toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+position.currency}</strong></div><label>Seuil bas<input aria-label={"Seuil bas "+position.name} type="number" min="0" value={position.lower??""} onChange={event=>updatePortfolioThreshold(position.isin,"lower",event.target.value)}/></label><label>Seuil haut<input aria-label={"Seuil haut "+position.name} type="number" min="0" value={position.upper??""} onChange={event=>updatePortfolioThreshold(position.isin,"upper",event.target.value)}/></label></div>
+            <div className="portfolio-position-foot">{position.lastSide==="below"?<span className="portfolio-state danger">Sous le seuil bas</span>:position.lastSide==="above"?<span className="portfolio-state warning">Au-dessus du seuil haut</span>:<span className="portfolio-state">{position.lastQuote===null?"En attente de cotation":"Dans la fourchette"}</span>}<span>Dernière collecte : {position.lastRetrievedAt?new Date(position.lastRetrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
+          </article>)}
+          {!portfolioPositions.length&&<div className="history-empty">Aucune position enregistrée. Ajoute un ETF pour commencer à définir tes seuils.</div>}
+        </div>
+        <section className="portfolio-alert-history"><div className="section-heading"><div><span className="eyebrow">JOURNAL DES FRANCHISSEMENTS</span><h3>Historique des alertes</h3></div></div>
+          {portfolioAlerts.length?<div className="portfolio-alert-list">{portfolioAlerts.map(alert=><article key={alert.id}><span className={alert.side==="lower"?"portfolio-state danger":"portfolio-state warning"}>{alert.side==="lower"?"Seuil bas franchi":"Seuil haut franchi"}</span><strong>{alert.name}</strong><span>{alert.quote.toLocaleString("fr-FR",{maximumFractionDigits:4})} · seuil {alert.threshold.toLocaleString("fr-FR",{maximumFractionDigits:4})}</span><small>Cotation du {alert.quoteDate} · Détecté le {new Date(alert.detectedAt).toLocaleString("fr-FR")}</small></article>)}</div>:<div className="history-empty">Aucun franchissement détecté.</div>}
+        </section>
+      </section>}
       {page==="sources"&&<section className="placeholder-page"><Database size={24}/><h2>Sources & qualité des données</h2><p>Catalogue : outil de recherche officiel Amundi. Cotations temps réel : fournisseur de marché et droits de diffusion à configurer. Aucune valeur liquidative n'est assimilée à un cours boursier.</p></section>}
       <FixedHorizontalScrollbar />
       <footer><span>INVESTPILOT · 2026</span><span>Les performances passées ne préjugent pas des performances futures.</span></footer>
