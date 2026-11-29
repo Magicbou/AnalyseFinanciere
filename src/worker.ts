@@ -601,11 +601,11 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       const timestamps = result.timestamp ?? [];
       const adjustedValues = result.indicators?.adjclose?.[0]?.adjclose;
       const rawCloses = quote?.close ?? [];
-      const adjusted = Array.isArray(adjustedValues) && adjustedValues.some(value => typeof value === "number" && Number.isFinite(value));
+      const adjusted = Array.isArray(adjustedValues) && adjustedValues.length === timestamps.length && adjustedValues.every(value => typeof value === "number" && Number.isFinite(value) && value > 0);
       for (let index = 0; index < timestamps.length; index++) {
         const rawClose = rawCloses[index];
         const adjustedClose = adjustedValues?.[index];
-        const close = adjusted && typeof adjustedClose === "number" && Number.isFinite(adjustedClose) ? adjustedClose : rawClose;
+        const close = adjusted ? adjustedClose : rawClose;
         if (typeof close !== "number" || !Number.isFinite(close) || close <= 0) continue;
         const date = new Date(timestamps[index] * 1000).toISOString().slice(0, 10);
         statements.push(db.prepare(
@@ -898,13 +898,12 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     const timestamps = result?.timestamp ?? [];
     const adjustedValues = result?.indicators?.adjclose?.[0]?.adjclose;
     const rawCloses = quote?.close ?? [];
-    const adjusted = Array.isArray(adjustedValues) && adjustedValues.some(value => typeof value === "number" && Number.isFinite(value));
+    const adjusted = Array.isArray(adjustedValues) && adjustedValues.length === timestamps.length && adjustedValues.every(value => typeof value === "number" && Number.isFinite(value) && value > 0);
+    const adjustedFallbackReason = Array.isArray(adjustedValues) && !adjusted ? "incomplete_adjusted_series" : null;
     const points = timestamps.flatMap((timestamp, index) => {
       const rawClose = rawCloses[index];
       const adjustedClose = adjustedValues?.[index];
-      const close = adjusted && typeof adjustedClose === "number" && Number.isFinite(adjustedClose)
-        ? adjustedClose
-        : rawClose;
+      const close = adjusted ? adjustedClose : rawClose;
       if (typeof close !== "number" || !Number.isFinite(close) || close <= 0) return [];
       return [{
         date: new Date(timestamp * 1000).toISOString().slice(0,10),
@@ -958,9 +957,12 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       },
       shareClassCurrency: verifiedProduct.currency || null,
       storage: { ...storage, layer: "etf_market_history", methodology: "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
+      adjustedFallbackReason,
       methodology: adjusted
-        ? "Cours de clôture ajustés retournés par Yahoo Finance, avec les événements de dividendes et de fractionnement demandés à la source. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
-        : "Cours de clôture non ajustés retournés par Yahoo Finance : la série n'intègre pas les distributions. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
+        ? "Cours de clôture ajustés retournés par la source, avec les événements de dividendes et de fractionnement demandés. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
+        : adjustedFallbackReason
+          ? "La série ajustée fournie par la source est incomplète. Toute la courbe utilise donc les clôtures brutes ; aucun point ajusté et non ajusté n'est mélangé."
+          : "Cours de clôture bruts retournés par la source : la série n'intègre pas les distributions. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
     }, 200, { "Cache-Control": "public, max-age=21600, s-maxage=21600" });
   } catch (error) {
     return json({ status: "source_unavailable", source: sourceUrl, retrievedAt, points: [],
