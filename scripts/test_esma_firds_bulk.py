@@ -93,7 +93,8 @@ class EsmaFirdsBulkTests(unittest.TestCase):
             self.assertEqual(manifest["listingCount"], 2)
             self.assertEqual(manifest["listingCountsWithMultipleMics"], 1)
             self.assertEqual(saved["status"], "complete")
-            self.assertEqual(len(shard_payload["items"]["IE000XZSV718"]), 2)
+            self.assertEqual(len(shard_payload["items"]["IE000XZSV718"]["listings"]), 2)
+            self.assertEqual(shard_payload["items"]["IE000XZSV718"]["issuerLei"], "549300F1TODGOV4WQV40")
             self.assertLessEqual((Path(tmp) / "shards" / f"{shard}.json").stat().st_size, 25 * 1024 * 1024)
 
     def test_rejects_duplicate_isin_mic_pairs(self):
