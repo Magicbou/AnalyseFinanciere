@@ -515,6 +515,95 @@ jobs:
 
           print("ESMA daily file XML inspection:", json.dumps(summaries, ensure_ascii=False, indent=2))
           PY
+
+      - name: Inspecter le dernier fichier consolidé FULCAN disponible
+        continue-on-error: true
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+          const url = new URL("https://registers.esma.europa.eu/solr/esma_registers_firds_files/select");
+          url.searchParams.set("q", "*");
+          url.searchParams.set("fq", "publication_date:[2026-11-23T00:00:00Z TO 2026-11-29T23:59:59Z]");
+          url.searchParams.set("wt", "json");
+          url.searchParams.set("rows", "1000");
+          url.searchParams.set("start", "0");
+          url.searchParams.set("sort", "publication_date desc");
+          url.searchParams.set("fl", "file_name,download_link,publication_date,file_type,checksum,checksum_type");
+          (async () => {
+            const response = await fetch(url, {
+              headers: { Accept: "application/json", "User-Agent": "InvestPilot/0.8.0 (public ESMA cancellation inspection)" },
+              signal: AbortSignal.timeout(60000)
+            });
+            const raw = await response.text();
+            if (!response.ok) throw new Error(`ESMA index HTTP ${response.status}: ${raw.slice(0,1000)}`);
+            const payload = JSON.parse(raw);
+            const docs = payload.response?.docs;
+            if (!Array.isArray(docs)) throw new Error("ESMA file index schema is unrecognized.");
+            const cancellations = docs.filter(doc =>
+              String(doc.file_type ?? "").toUpperCase() === "FULCAN"
+              || /^FULCAN_/.test(String(doc.file_name ?? ""))
+            );
+            if (!cancellations.length) {
+              console.warn("No FULCAN file found in the last seven publication days.");
+              fs.writeFileSync("/tmp/esma-fulcan-files.json","[]");
+              return;
+            }
+            const latestPublication = cancellations.map(x=>String(x.publication_date ?? "")).sort().at(-1);
+            const latestSet = cancellations.filter(x=>String(x.publication_date ?? "")===latestPublication)
+              .sort((a,b)=>a.file_name.localeCompare(b.file_name));
+            const parts = latestSet.map(item=>{
+              const match=String(item.file_name ?? "").match(/_(\d+)of(\d+)\.zip$/);
+              return match ? {part:Number(match[1]),total:Number(match[2])} : null;
+            });
+            const expected = parts[0]?.total;
+            const complete = expected && parts.length===expected
+              && parts.every(p=>p && p.total===expected)
+              && new Set(parts.map(p=>p.part)).size===expected;
+            if (!complete) throw new Error("Latest FULCAN set is incomplete: "+JSON.stringify(latestSet));
+            console.log("Latest ESMA FULCAN publication:",JSON.stringify({
+              latestPublication,
+              allRecentFiles:cancellations.map(x=>({fileName:x.file_name,publicationDate:x.publication_date,checksum:x.checksum})),
+              selected:latestSet
+            },null,2));
+            fs.writeFileSync("/tmp/esma-fulcan-files.json",JSON.stringify(latestSet));
+          })().catch(error=>{console.error(error?.stack||error);process.exit(1);});
+          NODE
+          python3 <<'PY'
+          import collections, hashlib, json, urllib.request, zipfile, io, xml.etree.ElementTree as ET
+          files=json.load(open("/tmp/esma-fulcan-files.json",encoding="utf-8"))
+          summaries=[]
+          def local(tag): return tag.rsplit("}",1)[-1]
+          for item in files:
+              request=urllib.request.Request(item["download_link"],headers={"User-Agent":"InvestPilot/0.8.0 (public ESMA cancellation inspection)"})
+              with urllib.request.urlopen(request,timeout=90) as response: data=response.read()
+              digest=hashlib.md5(data).hexdigest()
+              expected=(item.get("checksum") or "").lower()
+              if expected and digest!=expected: raise RuntimeError(f"FULCAN checksum mismatch: {item['file_name']}")
+              archive=zipfile.ZipFile(io.BytesIO(data))
+              tag_counts=collections.Counter()
+              samples=[]
+              xml_names=[name for name in archive.namelist() if name.lower().endswith(".xml")]
+              for xml_name in xml_names:
+                  with archive.open(xml_name) as xml_source:
+                      for event,element in ET.iterparse(xml_source,events=("end",)):
+                          tag=local(element.tag)
+                          if "canc" in tag.lower() or "cxl" in tag.lower() or tag in {"RefData","FinInstrm","CxlInstrm","CancelledRcrd"}:
+                              tag_counts[tag]+=1
+                              if len(samples)<8:
+                                  samples.append(ET.tostring(element,encoding="unicode")[:4500])
+                              element.clear()
+              summaries.append({
+                  "fileName":item["file_name"],
+                  "zipBytes":len(data),
+                  "checksum":digest,
+                  "checksumMatchesIndex":not expected or digest==expected,
+                  "xmlEntries":xml_names,
+                  "recordTagCounts":dict(tag_counts),
+                  "recordSamples":samples
+              })
+          print("ESMA FULCAN XML inspection:",json.dumps(summaries,ensure_ascii=False,indent=2))
+          PY
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
