@@ -515,6 +515,13 @@ function App() {
     if (bv === null) return -1;
     return bv - av;
   }), [filtered, performanceSort]);
+  const firstFilteredIndexByIsin = useMemo(() => {
+    const indices = new Map<string, number>();
+    sortedFiltered.forEach((product, index) => {
+      if (!indices.has(product.isin)) indices.set(product.isin, index);
+    });
+    return indices;
+  }, [sortedFiltered]);
   const groups = useMemo(() => groupProducts(sortedFiltered), [sortedFiltered]);
   const visibleGroups = useMemo(() => groups.slice(0, visibleEtfCount), [groups, visibleEtfCount]);
   const visibleEtfs = useMemo(() => sortedFiltered.slice(0, visibleEtfCount), [sortedFiltered, visibleEtfCount]);
