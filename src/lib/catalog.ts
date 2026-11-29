@@ -91,6 +91,7 @@ export function isEuronextParisListing(
   listing: Pick<AmundiCatalogProduct, "ticker" | "exchangePlace">
 ): boolean {
   const declaredPlace = listing.exchangePlace?.trim().toLocaleLowerCase("fr-FR") ?? "";
-  if (declaredPlace) return declaredPlace.includes("euronext paris");
-  return listing.ticker.trim().toUpperCase().split(" ").filter(Boolean).pop() === "FP";
+  const tickerSuffix = listing.ticker.trim().toUpperCase().split(" ").filter(Boolean).pop();
+  if (declaredPlace) return declaredPlace.includes("euronext paris") && tickerSuffix === "FP";
+  return tickerSuffix === "FP";
 }
