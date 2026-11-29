@@ -4,7 +4,7 @@
   "retrievedAt": "2026-11-29",
   "sourceUrl": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
   "coverage": "partial",
-  "coverageNote": "Deux parts de FCPE ont été identifiées individuellement dans les pages et documents officiels Amundi. Le fichier reste un échantillon vérifié, pas un catalogue exhaustif.",
+  "coverageNote": "Trois parts de FCPE ont été identifiées individuellement dans les pages et documents officiels Amundi. Le fichier reste un échantillon vérifié, pas un catalogue exhaustif. Les catégories de parts sont distinctes et identifiées par leur ISIN.",
   "products": [
     {
       "isin": "QS0009084227",
@@ -50,6 +50,33 @@
         "keyInformationDocument": "https://www.amundi-ee.com/entr/dl/doc/kid-priips/QS0009084201/FRA/FRA/20260401",
         "factsheetAsOf": "2026-04-30",
         "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009080720",
+      "name": "AMUNDI LABEL MONETAIRE ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Monétaire",
+      "currency": "EUR",
+      "amfCode": "990000106019",
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009080720",
+        "factsheet": "https://www.amundi-ee.com/entr/dl/doc/weekly-factsheet/QS0009080720/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260427",
+        "keyInformationDocument": null,
+        "factsheetAsOf": "2026-04-27",
+        "checkedAt": "2026-11-29",
+        "identityEvidence": "https://www.amundi-ee.com/epargnant/dl/doc/regulation/QS0009106012/FRA/FRA"
       },
       "dataStatus": {
         "identity": "verified",
