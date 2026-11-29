@@ -36,7 +36,6 @@ function FixedHorizontalScrollbar() {
 
     let targets: HTMLElement[] = [];
     let active: HTMLElement | null = null;
-    let resizeObserver: ResizeObserver | null = null;
 
     const syncFromTarget = (target: HTMLElement) => {
       active = target;
@@ -57,20 +56,31 @@ function FixedHorizontalScrollbar() {
       if (active) active.scrollLeft = track.scrollLeft;
     };
 
+    const resizeObserver = new ResizeObserver(() => {
+      if (active && active.getClientRects().length > 0) syncFromTarget(active);
+      else refresh();
+    });
+
     const refresh = () => {
-      targets.forEach(target => target.removeEventListener("scroll", onTargetScroll));
+      const previous = targets;
       targets = Array.from(root.querySelectorAll<HTMLElement>(".catalog-table-wrap, .insurance-table"))
         .filter(target => target.getClientRects().length > 0 && target.scrollWidth > target.clientWidth + 1);
-      targets.forEach(target => target.addEventListener("scroll", onTargetScroll, { passive: true }));
+      previous.filter(target => !targets.includes(target)).forEach(target => {
+        target.removeEventListener("scroll", onTargetScroll);
+        resizeObserver.unobserve(target);
+      });
+      targets.forEach(target => {
+        if (!previous.includes(target)) {
+          target.addEventListener("scroll", onTargetScroll, { passive: true });
+          resizeObserver.observe(target);
+        }
+      });
       active = targets[0] ?? null;
       if (active) syncFromTarget(active);
       else track.hidden = true;
-      resizeObserver?.disconnect();
-      resizeObserver = new ResizeObserver(refresh);
-      resizeObserver.observe(root);
-      targets.forEach(target => resizeObserver?.observe(target));
     };
 
+    resizeObserver.observe(root);
     track.addEventListener("scroll", onTrackScroll, { passive: true });
     const mutationObserver = new MutationObserver(refresh);
     mutationObserver.observe(root, { childList: true, subtree: true });
@@ -81,7 +91,7 @@ function FixedHorizontalScrollbar() {
       track.removeEventListener("scroll", onTrackScroll);
       targets.forEach(target => target.removeEventListener("scroll", onTargetScroll));
       mutationObserver.disconnect();
-      resizeObserver?.disconnect();
+      resizeObserver.disconnect();
       window.removeEventListener("resize", refresh);
     };
   }, []);
