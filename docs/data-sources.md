@@ -34,7 +34,7 @@ Le statut de complétude exige que tous les produits visibles retournés par l'A
 
 Les champs absents restent vides. Aucun ticker, ISIN, frais, cours ou historique n'est fabriqué.
 
-## Référentiel indépendant des places — ESMA FIRDS
+## Référentiel indépendant des places — ESMA FIRDS (interface depuis InvestPilot 0.8.0)
 
 Source officielle :
 - Registre public ESMA FIRDS : https://registers.esma.europa.eu/publication/searchRegister?core=esma_registers_firds
@@ -42,6 +42,8 @@ Source officielle :
 - Spécification fonctionnelle ESMA FIRDS : https://www.esma.europa.eu/sites/default/files/library/esma65-8-9568_-_firds_reference_data_functional_specifications_v2.10.pdf
 
 L'API consulte les enregistrements les plus récents par ISIN (`latest_received_flag=1`) et restitue le MIC, le libellé de l'instrument, le CFI, les dates de cotation et le statut ESMA. L'interface de l'API InvestPilot est `/api/market/reference/esma?isin={ISIN}`.
+
+Dans l'interface du catalogue ETF, le bouton « Places déclarées (ESMA) » ouvre ce contrôle à la demande pour un ISIN. La requête n'est pas lancée pour les 654 produits au chargement ; les résultats sont conservés en mémoire pendant la session. Le panneau affiche les MIC, les statuts, les dates de début/fin et les enregistrements terminés, avec un avertissement visible : ce résultat ne donne ni ticker de négociation ni devise de transaction et ne valide donc pas un symbole Yahoo.
 
 ### Vérification réelle du 29 novembre 2026
 

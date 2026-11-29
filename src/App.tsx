@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, ChartNoAxesCombined, ChevronDown, ChevronRight, CircleAlert, Database, FileSpreadsheet, FilterX, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
 import { matchesAmundiFilters, matchesAmundiSearch, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
+import type { EsmaFirdsListing } from "./lib/esma-firds";
 
 type Page = "overview" | "etfs" | "assurance" | "portfolio" | "sources";
 type Filters = { currency: string; venue: string; sfdr: string; exposure: string };
@@ -13,6 +14,7 @@ type AssuranceHistoryObservation = { slug:string; fundName:string|null; year:num
 type AssuranceHistoryResponse = { status:string; slug?:string; count?:number; observations?:AssuranceHistoryObservation[]; methodology?:string; message?:string };
 type EuronextHistoryPoint = { date:string; close:number; rawClose:number|null; open:number|null; high:number|null; low:number|null; volume:number|null };
 type EuronextHistory = { status:string; source?:string; sourceName?:string; retrievedAt?:string; from?:string; to?:string; currency?:string|null; exchangeName?:string|null; adjusted?:boolean; points?:EuronextHistoryPoint[]; annualReturns?:{year:number;returnPct:number;fromDate:string;toDate:string;period:string}[]; methodology?:string; message?:string };
+type EsmaReferenceResponse = { status:string; isin:string; source:string; sourceName?:string; retrievedAt?:string; coverage?:string; referenceCount?:number; listingCount?:number; activeListingCount?:number; inactiveListingCount?:number; unknownStatusCount?:number; listings?:EsmaFirdsListing[]; methodology?:string; limitations?:string[]; message?:string };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; annualRates?:AnnualRate[]; euroPerformance:Record<AssuranceSortPeriod,AssurancePerformance>; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; performanceEndYear?:number; contractCount?:number; sourceCoverage?:{feeRows:number;feeAssuranceVieRows:number;euroRows:number;euroAssuranceVieRows:number;coverageNotice:string}; contracts?:AssuranceContract[]; message?:string };
 const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Toutes", exposure: "Toutes" };
@@ -48,6 +50,81 @@ function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
     <CertificationBadge name="Cotations" status={!manual && listings.length && !product.listingPlaceMismatch && unknownListings === 0 ? "partial" : "unverified"} detail={listings.length ? `${listings.length} ticker(s) distinct(s) dans MAIN_LISTINGS ; ${unknownListings} suffixe(s) non reconnu(s). ${product.listingPlaceMismatch ? "Écart avec les places déclarées par Amundi." : "Rapprochement indépendant du MIC encore requis."}` : "Aucune cotation exploitable ou ajout manuel non contrôlé."}/>
     <CertificationBadge name="Cours / historique" status="unverified" detail={"Aucun rapprochement exhaustif ISIN + ticker + MIC n'autorise encore à certifier les cours ou les historiques tiers."}/>
   </span>;
+}
+
+function formatEsmaDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed)
+    ? new Date(parsed).toLocaleDateString("fr-FR", { timeZone: "UTC" })
+    : value;
+}
+
+function EsmaReferencePanel({ reference }: { reference: EsmaReferenceResponse }) {
+  const listings = reference.listings ?? [];
+  const active = listings.filter(listing => listing.state === "active")
+    .sort((left, right) => left.mic.localeCompare(right.mic));
+  const allListings = [...listings].sort((left, right) => {
+    const rank = { active: 0, unknown: 1, inactive: 2 } as const;
+    return rank[left.state] - rank[right.state] || left.mic.localeCompare(right.mic);
+  });
+  const stateLabel = (state: EsmaFirdsListing["state"]) =>
+    state === "active" ? "Actif selon statut ESMA" : state === "inactive" ? "Terminé / annulé" : "Statut non concluant";
+  const renderListing = (listing: EsmaFirdsListing, index: number) => (
+    <article className="esma-reference-item" key={listing.isin + "-" + listing.mic + "-" + listing.statusCode + "-" + (listing.validFromDate ?? "") + "-" + (listing.publicationDate ?? "") + "-" + index}>
+      <div className="esma-reference-item-heading">
+        <strong className="esma-reference-mic">{listing.mic}</strong>
+        <span className={`esma-status-chip esma-status-${listing.state}`}>{stateLabel(listing.state)}</span>
+      </div>
+      <p>{listing.fullName || listing.shortName || "Nom non publié par ESMA"}</p>
+      <small>
+        {listing.statusLabel || "Libellé absent"} ({listing.statusCode || "code absent"})
+        {" · Début : "}{formatEsmaDate(listing.tradingStartDate) ?? "n.c."}
+        {listing.tradingTerminationDate ? " · Fin : " + (formatEsmaDate(listing.tradingTerminationDate) ?? "n.c.") : ""}
+        {listing.referenceMic ? " · MIC de référence : " + listing.referenceMic : ""}
+        {listing.publicationDate ? " · Publication ESMA : " + (formatEsmaDate(listing.publicationDate) ?? "n.c.") : ""}
+      </small>
+    </article>
+  );
+
+  return (
+    <section className="esma-reference-panel">
+      <div className="esma-reference-heading">
+        <div>
+          <span className="eyebrow">RÉFÉRENTIEL RÉGLEMENTAIRE · ESMA FIRDS</span>
+          <strong>{reference.listingCount ?? listings.length} enregistrements pour {reference.isin}</strong>
+          <small>{reference.retrievedAt ? "Consulté le " + new Date(reference.retrievedAt).toLocaleString("fr-FR") : "Date de consultation indisponible"}</small>
+        </div>
+        <a href="https://registers.esma.europa.eu/publication/searchRegister?core=esma_registers_firds" target="_blank" rel="noreferrer">Ouvrir le registre ESMA</a>
+      </div>
+      <div className="esma-reference-counts">
+        <div><strong>{reference.activeListingCount ?? active.length}</strong><small>Statut actif</small></div>
+        <div><strong>{reference.inactiveListingCount ?? 0}</strong><small>Terminé / annulé</small></div>
+        <div><strong>{reference.unknownStatusCount ?? 0}</strong><small>Non concluant</small></div>
+      </div>
+      {active.length > 0 ? (
+        <div className="esma-reference-active">
+          {active.slice(0, 6).map(renderListing)}
+        </div>
+      ) : (
+        <div className="esma-reference-empty">Aucune cotation au statut actif n'est certifiée par cette réponse ESMA.</div>
+      )}
+      <details className="esma-reference-details">
+        <summary>Consulter les {listings.length} enregistrements, y compris les cotations terminées</summary>
+        <div className="esma-reference-history-list">{allListings.map((listing, index) => renderListing(listing, index))}</div>
+      </details>
+      <p className="esma-reference-caveat">
+        Le MIC identifie une place ou plateforme déclarée dans FIRDS. ESMA ne fournit ici ni ticker de négociation ni devise de transaction : cette référence ne suffit pas à valider un symbole de marché ou un historique de cours.
+      </p>
+      {reference.methodology && <details className="esma-reference-methodology"><summary>Méthode de contrôle</summary><p>{reference.methodology}</p></details>}
+    </section>
+  );
+}
+
+function EsmaReferenceContent({ loading, error, reference }: { loading:boolean; error:string|null; reference:EsmaReferenceResponse|undefined }) {
+  if (loading) return <div className="esma-reference-loading"><RefreshCw className="spin" size={15}/> Interrogation du registre ESMA pour cet ISIN…</div>;
+  if (error) return <div className="esma-reference-error"><CircleAlert size={15}/><span>{error}</span></div>;
+  return reference ? <EsmaReferencePanel reference={reference}/> : null;
 }
 
 function groupProducts(products: AmundiCatalogProduct[]) {
@@ -190,6 +267,10 @@ function App() {
   const [historyByIsin, setHistoryByIsin] = useState<Record<string,EuronextHistory>>({});
   const [historyLoadingIsin, setHistoryLoadingIsin] = useState<string|null>(null);
   const [historyOpenIsin, setHistoryOpenIsin] = useState<string|null>(null);
+  const [esmaReferenceByIsin, setEsmaReferenceByIsin] = useState<Record<string,EsmaReferenceResponse>>({});
+  const [esmaReferenceLoadingByIsin, setEsmaReferenceLoadingByIsin] = useState<Record<string,boolean>>({});
+  const [esmaReferenceErrorByIsin, setEsmaReferenceErrorByIsin] = useState<Record<string,string>>({});
+  const [esmaReferenceOpenIsin, setEsmaReferenceOpenIsin] = useState<string|null>(null);
   const [dashboardHistoryPeriods, setDashboardHistoryPeriods] = useState<Record<string,MarketPeriod>>({});
   const [assuranceHistorySlug, setAssuranceHistorySlug] = useState<string|null>(null);
   const [assuranceHistoryBySlug,setAssuranceHistoryBySlug]=useState<Record<string,AssuranceHistoryResponse>>({});
@@ -231,6 +312,38 @@ function App() {
     if (historyOpenIsin===product.isin) { setHistoryOpenIsin(null); return; }
     setHistoryOpenIsin(product.isin);
     if (!historyByIsin[product.isin]) void loadEtfHistory(product);
+  };
+  const loadEsmaReference = async (isin: string) => {
+    if (esmaReferenceByIsin[isin] || esmaReferenceLoadingByIsin[isin]) return;
+    setEsmaReferenceLoadingByIsin(current => ({ ...current, [isin]: true }));
+    setEsmaReferenceErrorByIsin(current => {
+      const next = { ...current };
+      delete next[isin];
+      return next;
+    });
+    try {
+      const response = await fetch("/api/market/reference/esma?isin=" + encodeURIComponent(isin), { headers: { Accept: "application/json" } });
+      const data = await response.json() as EsmaReferenceResponse;
+      if (!response.ok || data.status !== "ok" || !Array.isArray(data.listings)) {
+        throw new Error(data.message || "Référentiel ESMA indisponible ou incomplet pour cet ISIN.");
+      }
+      setEsmaReferenceByIsin(current => ({ ...current, [isin]: data }));
+    } catch (error) {
+      setEsmaReferenceErrorByIsin(current => ({
+        ...current,
+        [isin]: error instanceof Error ? error.message : "Erreur de lecture du registre ESMA."
+      }));
+    } finally {
+      setEsmaReferenceLoadingByIsin(current => ({ ...current, [isin]: false }));
+    }
+  };
+  const toggleEsmaReference = (isin: string) => {
+    if (esmaReferenceOpenIsin === isin) {
+      setEsmaReferenceOpenIsin(null);
+      return;
+    }
+    setEsmaReferenceOpenIsin(isin);
+    if (!esmaReferenceByIsin[isin] && !esmaReferenceLoadingByIsin[isin]) void loadEsmaReference(isin);
   };
   const loadCatalog = async () => {
     setLoading(true); setCatalogError(null);
@@ -304,6 +417,13 @@ function App() {
       && matchesVenue;
   }), [products, search, filters]);
   const groups = useMemo(() => groupProducts(filtered), [filtered]);
+  const firstFilteredIndexByIsin = useMemo(() => {
+    const indices = new Map<string, number>();
+    filtered.forEach((product, index) => {
+      if (!indices.has(product.isin)) indices.set(product.isin, index);
+    });
+    return indices;
+  }, [filtered]);
   const currencies = unique(products.map(p=>p.currency));
   const venues = unique(products.flatMap(p => p.listings?.length
     ? p.listings.map(listing => listing.exchangePlace || exchangeFromTicker(listing.ticker))
@@ -466,8 +586,11 @@ function App() {
           {grouped?groups.map(group=><div className="product-group" key={group.isin}>
             <button className="product-parent" onClick={()=>setExpanded(old=>{const next=new Set(old);next.has(group.isin)?next.delete(group.isin):next.add(group.isin);return next;})}><span className="product-name"><span className="expand-icon">{expanded.has(group.isin)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span><span><strong>{group.product.name||"Produit sans nom"}</strong><small>{group.listings.length} cotation(s) référencée(s) · {group.product.exposure||"Exposition non renseignée"}</small></span></span><span className="mono">{group.isin}</span><span>{group.product.currency||"—"}</span><span>{group.product.ongoingCharges||"—"}</span><span className="nav-value">{group.product.nav ? `${group.product.nav} ${group.product.currency}` : "Indisponible"}</span><span className="nav-date">{group.product.navDate ? `VL du ${group.product.navDate}` : "Date non publiée"}</span><span className={`market-value ${euronextTrades[group.isin]?.status==="trade_found"?"market-value-current":""}`}>{euronextTrades[group.isin]?.status==="trade_found" ? `${euronextTrades[group.isin].price} ${euronextTrades[group.isin].currency||group.product.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[group.isin]?.tradeTime?new Date(euronextTrades[group.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="performance-value">{[["1 an",group.product.performance1y],["3 ans",group.product.performance3y],["5 ans",group.product.performance5y],["10 ans",group.product.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{group.product.srri&&/^[1-7]$/.test(group.product.srri)?<><strong>{group.product.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={group.product}/><span className={`source-tag ${group.product.sourceType==="manual"?"manual-source-tag":""}`}>{group.product.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}</span></span></button>
             <button className="history-toggle text-button" onClick={()=>toggleEtfHistory(group.product)}>{historyOpenIsin===group.isin?"Masquer le graphique":"Graphique historique"}</button>
+            <button className="history-toggle text-button" onClick={()=>toggleEsmaReference(group.isin)}>{esmaReferenceLoadingByIsin[group.isin] ? "Consultation ESMA…" : esmaReferenceOpenIsin===group.isin ? "Masquer les références ESMA" : "Places déclarées (ESMA)"}</button>
+            {esmaReferenceOpenIsin===group.isin&&<EsmaReferenceContent loading={Boolean(esmaReferenceLoadingByIsin[group.isin])} error={esmaReferenceErrorByIsin[group.isin]??null} reference={esmaReferenceByIsin[group.isin]}/>}
             {group.product.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(group.isin)}>Retirer cet ajout manuel</button>}
-            {expanded.has(group.isin)&&<div className="listing-detail">{group.listings.map((item,i)=><Fragment key={item.ticker+"-"+i}><div className="listing-row"><span><strong>{item.ticker}</strong><small>{item.exchangePlace || exchangeFromTicker(item.ticker)}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${item.nav} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{euronextTrades[item.isin]?.status==="trade_found" ? `${euronextTrades[item.isin].price} ${euronextTrades[item.isin].currency||item.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={item}/><span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}<button className="history-toggle text-button" onClick={()=>toggleEtfHistory(item)}>{historyOpenIsin===item.isin?"Masquer":"Graphique"}</button></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</span></div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}</Fragment>)}</div>}
+            {expanded.has(group.isin)&&<div className="listing-detail">{group.listings.map((item,i)=><Fragment key={item.ticker+"-"+i}><div className="listing-row"><span><strong>{item.ticker}</strong><small>{item.exchangePlace || exchangeFromTicker(item.ticker)}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${item.nav} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{euronextTrades[item.isin]?.status==="trade_found" ? `${euronextTrades[item.isin].price} ${euronextTrades[item.isin].currency||item.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={item}/><span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}<button className="history-toggle text-button" onClick={()=>toggleEtfHistory(item)}>{historyOpenIsin===item.isin?"Masquer":"Graphique"}</button></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</span></div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}
+            {firstFilteredIndexByIsin.get(item.isin)===i&&<><button className="history-toggle text-button" onClick={()=>toggleEsmaReference(item.isin)}>{esmaReferenceLoadingByIsin[item.isin] ? "Consultation ESMA…" : esmaReferenceOpenIsin===item.isin ? "Masquer les références ESMA" : "Places déclarées (ESMA)"}</button>{esmaReferenceOpenIsin===item.isin&&<EsmaReferenceContent loading={Boolean(esmaReferenceLoadingByIsin[item.isin])} error={esmaReferenceErrorByIsin[item.isin]??null} reference={esmaReferenceByIsin[item.isin]}/>}</>}</Fragment>)}</div>}
             {historyOpenIsin===group.isin&&<div className="history-chart-wrap">{historyLoadingIsin===group.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[group.isin]?<MarketHistoryChart title={group.product.name} history={historyByIsin[group.isin]}/>:null}</div>}
           </div>):filtered.map((item,i)=><Fragment key={item.isin+"-"+item.ticker+"-"+i}><div className="listing-row standalone"><span><strong>{item.name}</strong><small>{item.ticker} · {exchangeFromTicker(item.ticker)}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${item.nav} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{euronextTrades[item.isin]?.status==="trade_found" ? `${euronextTrades[item.isin].price} ${euronextTrades[item.isin].currency||item.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={item}/><span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}</span></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}</Fragment>)}
           {filtered.length===0&&<div className="catalog-message">Aucun produit ne correspond à ces critères.</div>}
