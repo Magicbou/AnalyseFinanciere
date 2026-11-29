@@ -251,6 +251,42 @@ jobs:
             }, null, 2));
           })().catch(error => { console.error(error?.stack || error); process.exit(1); });
           NODE
+
+      - name: Sonde ESMA — découverte des ETF par LEI émetteur
+        shell: bash
+        run: |
+          node <<'NODE'
+          const url = new URL("https://registers.esma.europa.eu/solr/esma_registers_firds/select");
+          url.searchParams.set("q", "lei:549300F1TODGOV4WQV40 AND gnr_cfi_code:CEOGES AND latest_received_flag:1");
+          url.searchParams.set("wt", "json");
+          url.searchParams.set("rows", "0");
+          url.searchParams.set("group", "true");
+          url.searchParams.set("group.field", "isin");
+          url.searchParams.set("group.ngroups", "true");
+          url.searchParams.set("group.limit", "0");
+          (async () => {
+            const response = await fetch(url, {
+              headers: { Accept: "application/json", "User-Agent": "InvestPilot/0.8.0 (public ESMA issuer discovery probe)" },
+              signal: AbortSignal.timeout(60000)
+            });
+            const raw = await response.text();
+            console.log("ESMA issuer LEI query HTTP:", response.status);
+            if (!response.ok) { console.error(raw.slice(0, 1000)); process.exit(1); }
+            const payload = JSON.parse(raw);
+            const group = payload.grouped?.isin;
+            const uniqueIsins = group?.ngroups;
+            if (!Number.isInteger(uniqueIsins) || uniqueIsins <= 0) {
+              console.error("ESMA LEI grouping returned an unexpected response:", JSON.stringify(payload).slice(0, 3000));
+              process.exit(1);
+            }
+            console.log("ESMA issuer LEI discovery:", JSON.stringify({
+              lei: "549300F1TODGOV4WQV40",
+              issuerSample: "State Street / SPDR",
+              rawListingRecords: payload.response?.numFound,
+              distinctIsinCount: uniqueIsins
+            }, null, 2));
+          })().catch(error => { console.error(error?.stack || error); process.exit(1); });
+          NODE
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
