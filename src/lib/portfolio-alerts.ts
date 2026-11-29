@@ -86,7 +86,7 @@ export function isFreshRawPortfolioQuote(
   const quoteDay = Date.parse(quoteDate + "T00:00:00Z");
   if (!Number.isFinite(quoteDay) || new Date(quoteDay).toISOString().slice(0, 10) !== quoteDate) return false;
   const ageDays = (now - quoteDay) / 86400000;
-  return Number.isFinite(ageDays) && ageDays >= -1 && ageDays <= 7;
+  return Number.isFinite(ageDays) && ageDays >= 0 && ageDays <= 7;
 }
 
 
