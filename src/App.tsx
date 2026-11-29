@@ -25,13 +25,13 @@ const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Tout
 function formatAmount(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   const raw = typeof value === "number" ? String(value) : value.trim();
-  const normalized = raw.replace(/\s/g, "").replace(/\.(?=\d{3}(?:[.,]|$))/g, "").replace(",", ".");
+  const compact = raw.replaceAll(" ", "").replaceAll("\u00a0", "").replaceAll("\u202f", "");
+  const normalized = compact.includes(",") ? compact.replaceAll(".", "").replace(",", ".") : compact;
   const numeric = Number(normalized);
   return Number.isFinite(numeric)
     ? numeric.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : raw;
 }
-
 function exchangeFromTicker(ticker: string): string {
   const suffix = ticker.trim().split(/\s+/).pop()?.toUpperCase();
   const map: Record<string, string> = { FP: "Euronext Paris", GY: "Xetra", LN: "London Stock Exchange", IM: "Borsa Italiana", SW: "SIX Swiss Exchange", NA: "Euronext Amsterdam", BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm", BW: "BX Swiss", PW: "WSE" };
@@ -142,7 +142,7 @@ function EsmaReferenceContent({ loading, error, reference }: { loading:boolean; 
 
 function parsePerformance(value: string | null | undefined): number | null {
   if (!value) return null;
-  const normalized = value.replace(/\s/g, "").replace(/%/g, "").replace(/,/g, ".");
+  const normalized = value.replaceAll(" ", "").replaceAll("\u00a0", "").replaceAll("\u202f", "").replaceAll("%", "").replace(",", ".");
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : null;
 }
