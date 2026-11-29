@@ -4,7 +4,7 @@
   "retrievedAt": "2026-11-29",
   "sourceUrl": "https://www.amundi-ee.com/epargnant/product/view/QS0009084227",
   "coverage": "partial",
-  "coverageNote": "Référentiel étendu à 60 ISIN distincts : 41 parts issues du registre CIES 2024 et références complémentaires identifiées dans les pages et documents officiels Amundi. Le recensement ne garantit pas la disponibilité actuelle de chaque part dans tous les dispositifs/teneurs de compte et ne constitue pas encore l'inventaire exhaustif de tous les FCPE Amundi. VL, performances et frais non importés sans valeur récente, datée et rattachée sans ambiguïté à l'ISIN.",
+  "coverageNote": "Référentiel étendu à 65 ISIN distincts : 41 parts issues du registre CIES 2024 et références complémentaires identifiées dans les pages, fiches et documents réglementaires officiels Amundi. Le recensement ne garantit pas la disponibilité actuelle de chaque part dans tous les dispositifs/teneurs de compte et ne constitue pas encore l'inventaire exhaustif de tous les FCPE Amundi. VL, performances et frais non importés sans valeur récente, datée et rattachée sans ambiguïté à l'ISIN.",
   "products": [
     {
       "isin": "QS0009206960",
@@ -1581,6 +1581,90 @@
       }
     },
     {
+      "isin": "QS0009108166",
+      "name": "AMUNDI OPPORTUNITES ESR - E",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "E",
+      "riskLevel": 4,
+      "solidarity": false,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009108166",
+        "identityEvidence": "https://www.amundi-ee.com/epargnant/dl/doc/monthly-factsheet/QS0009108166/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260531",
+        "identityEvidenceType": "official Amundi product page, factsheet or regulatory document",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009084177",
+      "name": "AMUNDI OPPORTUNITES ESR - F",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "F",
+      "riskLevel": null,
+      "solidarity": false,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009084177",
+        "identityEvidence": "https://www.amundi-ee.com/epargnant/dl/doc/monthly-factsheet/QS0009084177/FRA/FRA/INSTITUTIONNEL/AMUNDI/20260430",
+        "identityEvidenceType": "official Amundi product page, factsheet or regulatory document",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "FR00140019Y1",
+      "name": "AMUNDI OPPORTUNITES ESR - PER",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "PER",
+      "riskLevel": null,
+      "solidarity": false,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/FR00140019Y1",
+        "identityEvidence": "https://www.amundi-ee.com/entr/dl/doc/monthly-factsheet/FR00140019Y1/FRA/FRA/INSTITUTIONNEL/AMUNDI/20250731",
+        "identityEvidenceType": "official Amundi product page, factsheet or regulatory document",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
       "isin": "QS0009099829",
       "name": "AMUNDI PROTECT 90 ESR - F",
       "legalForm": "FCPE",
@@ -1627,6 +1711,62 @@
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009083344",
         "identityEvidence": "https://www.amundi-ee.com/epargnant/product/view/QS0009083344",
         "identityEvidenceType": "official Amundi product page or regulatory document",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009080167",
+      "name": "PACTEO HARMONIE (C)",
+      "legalForm": "FCPE",
+      "assetClass": "Diversifié",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "C",
+      "riskLevel": 2,
+      "solidarity": false,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009080167",
+        "identityEvidence": "https://www.amundi-ee.com/psAmundiEEEntr/dl/doc/prospectus/QS0009080167/FRA/FRA",
+        "identityEvidenceType": "official Amundi product page, factsheet or regulatory document",
+        "checkedAt": "2026-11-29"
+      },
+      "dataStatus": {
+        "identity": "verified_in_Amundi_source",
+        "nav": "not_imported",
+        "performance": "not_imported",
+        "fees": "not_imported"
+      }
+    },
+    {
+      "isin": "QS0009041896",
+      "name": "PACTEO OBLIGATAIRE DIVERSIFIE (C)",
+      "legalForm": "FCPE",
+      "assetClass": "Obligations",
+      "currency": "EUR",
+      "amfCode": null,
+      "nav": null,
+      "navDate": null,
+      "performance": null,
+      "fees": null,
+      "shareClass": "C",
+      "riskLevel": null,
+      "solidarity": false,
+      "source": {
+        "provider": "Amundi Épargne Salariale",
+        "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009041896",
+        "identityEvidence": "https://www.amundi-ee.com/psAmundiEEEntr/dl/doc/kid-priips/QS0009041896/FRA/FRA",
+        "identityEvidenceType": "official Amundi product page, factsheet or regulatory document",
         "checkedAt": "2026-11-29"
       },
       "dataStatus": {
