@@ -63,6 +63,7 @@ describe("portfolio quote freshness", () => {
   it("accepts recent raw closes and rejects old, future, malformed or adjusted observations", () => {
     expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-11-28", now)).toBe(true);
     expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-11-20", now)).toBe(false);
+    expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-11-30", now)).toBe(false);
     expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-12-01", now)).toBe(false);
     expect(isFreshRawPortfolioQuote("adjusted_close", 100, "2026-11-28", now)).toBe(false);
     expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-02-31", now)).toBe(false);
