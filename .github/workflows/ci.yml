@@ -266,44 +266,124 @@ jobs:
                       return item.text.strip()
               return None
 
-          namespace = "urn:iso:std:iso:20022:tech:xsd:auth.017.001.02"
+          def direct_child(node, name):
+              if node is None:
+                  return None
+              return next((child for child in list(node) if local(child.tag) == name), None)
+
+          def text_of(node):
+              return node.text.strip() if node is not None and node.text and node.text.strip() else None
+
+          def first_text(node, name):
+              if node is None:
+                  return None
+              for item in node.iter():
+                  if local(item.tag) == name and item.text and item.text.strip():
+                      return item.text.strip()
+              return None
+
           counts = collections.Counter()
+          etf_isins = set()
+          etf_records = 0
+          etf_with_lei = 0
+          etf_with_mic = 0
+          unique_isin_lei = collections.defaultdict(set)
+          unique_isin_mic = collections.defaultdict(set)
           samples = []
-          ref_records = 0
+          target_isins = {
+              "IE00B4L5Y983": "549300QS4Q1IT6XCA514",
+              "IE000XZSV718": "549300F1TODGOV4WQV40",
+              "IE0032077012": "549300G3HDTLNIY9YW25",
+              "IE00BFMXXD54": "B8GS85IADJB33D8WL305",
+              "IE00BJ0KDQ92": "549300ZPCMJ0UKSMRS71"
+          }
+          target_matches = {}
 
           with archive.open(xml_names[0]) as source:
               for event, element in ET.iterparse(source, events=("end",)):
                   if local(element.tag) != "RefData":
                       continue
-                  ref_records += 1
-                  cfi = first_text(element, "ClssfctnTp")
+                  general = direct_child(element, "FinInstrmGnlAttrbts")
+                  venue = direct_child(element, "TradgVnRltdAttrbts")
+                  tech = direct_child(venue, "TechAttrbts")
+                  isin = first_text(general, "Id")
+                  full_name = first_text(general, "FullNm")
+                  cfi = first_text(general, "ClssfctnTp")
+                  lei = first_text(general, "LEI")
+                  notional_currency = first_text(general, "NtnlCcy")
+                  mic = first_text(tech, "RlvntTradgVn")
+                  admission_date = first_text(venue, "ReqForAdmssnDt")
+                  first_trade_date = first_text(venue, "FrstTradDt")
+
                   counts[cfi or "MISSING"] += 1
-                  if cfi == "CEOGES" and len(samples) < 10:
-                      general = next((x for x in element.iter() if local(x.tag) == "FinInstrmGnlAttrbts"), None)
-                      venue = next((x for x in element.iter() if local(x.tag) == "TradgVnRltAttrbts"), None)
-                      samples.append({
-                          "isin": first_text(general, "Id") if general is not None else None,
-                          "fullName": first_text(general, "FullNm") if general is not None else None,
-                          "cfi": cfi,
-                          "issuerLei": first_text(general, "Issr") if general is not None else None,
-                          "fisn": first_text(general, "FISN") if general is not None else None,
-                          "notionalCurrency": first_text(general, "NtnlCcy") if general is not None else None,
-                          "venueMic": first_text(venue, "Id") if venue is not None else None,
-                          "admissionDate": first_text(venue, "TradgStartDt") if venue is not None else None,
-                          "terminationDate": first_text(venue, "TermntdDt") if venue is not None else None,
-                          "recordTags": list(dict.fromkeys(local(x.tag) for x in element.iter()))
-                      })
+                  if cfi and cfi.startswith("CE"):
+                      etf_records += 1
+                      if isin:
+                          etf_isins.add(isin)
+                          if lei:
+                              etf_with_lei += 1
+                              unique_isin_lei[isin].add(lei)
+                          if mic:
+                              etf_with_mic += 1
+                              unique_isin_mic[isin].add(mic)
+                      if isin in target_isins:
+                          target_matches.setdefault(isin, []).append({
+                              "lei": lei,
+                              "mic": mic,
+                              "cfi": cfi,
+                              "name": full_name,
+                              "notionalCurrency": notional_currency,
+                              "leiMatchesKnown": lei == target_isins[isin]
+                          })
+                      if len(samples) < 10:
+                          samples.append({
+                              "isin": isin,
+                              "fullName": full_name,
+                              "cfi": cfi,
+                              "issuerLei": lei,
+                              "notionalCurrency": notional_currency,
+                              "referenceMic": mic,
+                              "admissionRequestDate": admission_date,
+                              "firstTradeDate": first_trade_date
+                          })
                   element.clear()
+
+          conflicting_leis = {
+              isin: sorted(values) for isin, values in unique_isin_lei.items() if len(values) > 1
+          }
+          conflicting_mics = {
+              isin: sorted(values) for isin, values in unique_isin_mic.items() if len(values) > 1
+          }
+          target_summary = {}
+          for isin, expected_lei in target_isins.items():
+              rows = target_matches.get(isin, [])
+              target_summary[isin] = {
+                  "found": bool(rows),
+                  "rows": len(rows),
+                  "cfiCodes": sorted({row["cfi"] for row in rows}),
+                  "observedLeis": sorted({row["lei"] for row in rows if row["lei"]}),
+                  "observedMics": sorted({row["mic"] for row in rows if row["mic"]}),
+                  "expectedLei": expected_lei,
+                  "leiMatch": any(row["lei"] == expected_lei for row in rows)
+              }
 
           print("ESMA FULINS_C XML audit:", json.dumps({
               "xmlFile": xml_names[0],
-              "referenceRecordCount": ref_records,
+              "referenceRecordCount": sum(counts.values()),
               "recordsByCfi": counts.most_common(30),
-              "ceogesSampleCount": len(samples),
-              "ceogesSamples": samples
+              "etfReferenceRecordCount": etf_records,
+              "distinctEtfIsinCount": len(etf_isins),
+              "etfRowsWithIssuerLei": etf_with_lei,
+              "etfRowsWithReferenceMic": etf_with_mic,
+              "distinctIsinsWithLei": sum(1 for isin in etf_isins if unique_isin_lei.get(isin)),
+              "distinctIsinsWithMic": sum(1 for isin in etf_isins if unique_isin_mic.get(isin)),
+              "distinctIsinsWithConflictingLei": len(conflicting_leis),
+              "distinctIsinsWithMultipleMic": len(conflicting_mics),
+              "targetIssuerCrossChecks": target_summary,
+              "ceoSample": samples
           }, ensure_ascii=False, indent=2))
-          if ref_records < 1 or counts.get("CEOGES", 0) < 1:
-              raise RuntimeError("The full CFI C file did not contain reference rows or ETF CFI CEOGES rows.")
+          if etf_records < 1 or len(etf_isins) < 1:
+              raise RuntimeError("The full CFI C file did not contain ETF reference rows.")
           PY
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
