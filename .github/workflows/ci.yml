@@ -140,6 +140,37 @@ jobs:
             process.exit(1);
           });
           NODE
+      - name: Sonde réelle du référentiel public ESMA FIRDS
+        shell: bash
+        run: |
+          node <<'NODE'
+          const isin = "IE00B4L5Y983";
+          const url = new URL("https://registers.esma.europa.eu/solr/esma_registers_firds/select");
+          url.searchParams.set("q", `isin:${isin} AND latest_received_flag:1`);
+          url.searchParams.set("wt", "json");
+          url.searchParams.set("rows", "5");
+          url.searchParams.set("fl", "*");
+          (async () => {
+            const response = await fetch(url, {
+              headers: { Accept: "application/json", "User-Agent": "InvestPilot/0.7 (public financial-instrument reference validation)" },
+              signal: AbortSignal.timeout(60000)
+            });
+            const raw = await response.text();
+            console.log("ESMA FIRDS HTTP:", response.status);
+            if (!response.ok) { console.error(raw.slice(0, 1000)); process.exit(1); }
+            let payload;
+            try { payload = JSON.parse(raw); } catch { console.error(raw.slice(0,1000)); process.exit(1); }
+            const docs = payload.response?.docs;
+            if (!Array.isArray(docs) || !docs.some(doc => String(doc.isin ?? "").toUpperCase() === isin)) {
+              console.error("Structure ESMA inattendue :", JSON.stringify(payload).slice(0, 3000));
+              process.exit(1);
+            }
+            console.log("ESMA FIRDS live sample:", JSON.stringify({
+              numFound: payload.response.numFound,
+              sample: docs.slice(0, 3)
+            }, null, 2));
+          })().catch(error => { console.error(error?.stack || error); process.exit(1); });
+          NODE
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
