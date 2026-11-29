@@ -186,11 +186,15 @@ Chaque série affichée doit exposer au minimum : ISIN, ticker et place/MIC rapp
 ### Audit exhaustif avant certification du catalogue
 L'audit doit couvrir 100 % des ISIN du catalogue et 100 % des lignes de cotation utilisées dans les graphiques, et non un simple échantillon. Pour chaque ligne, conserver le résultat de résolution, la source consultée, les champs comparés, l'horodatage, les écarts et la décision. Les échecs et absences doivent être comptés et consultables. La complétude du catalogue ne signifie pas que les historiques ou les cotations sont validés.
 
-### État réel au 28 novembre 2026
-- Le catalogue et les caractéristiques sont récupérés depuis l'API du site officiel Amundi.
-- Le graphique ETF du code actuel interroge Yahoo Finance en construisant le symbole à partir du ticker Amundi et d'une table de suffixes. Le code valide le format de l'ISIN, mais ne démontre pas actuellement que le symbole Yahoo retourné correspond à cet ISIN et à la ligne/place exacte.
-- En conséquence, les historiques Yahoo ne sont pas encore certifiés instrument par instrument. Ils ne doivent pas être décrits comme « validés » tant que le rapprochement exhaustif ci-dessus n'est pas implémenté et exécuté.
-- La fiche officielle Amundi et l'historique de VL doivent être privilégiés pour contrôler la part. Les cours boursiers restent une série séparée.
+### État réel au 29 novembre 2026
+- Le catalogue et les caractéristiques Amundi sont récupérés depuis le site officiel de l'émetteur. Pour l'historique, le Worker recherche l'ISIN dans ce catalogue et exige que le ticker demandé figure dans les lignes de cotation publiées pour cet ISIN.
+- Le Worker convertit ensuite le suffixe du ticker Amundi en symbole Yahoo au moyen d'une table de correspondance explicite. Les suffixes non pris en charge sont refusés ; aucun symbole de remplacement n'est inventé.
+- La réponse Yahoo est rejetée si le champ `meta.symbol` ne correspond pas exactement au symbole attendu. Ce contrôle confirme le symbole technique attendu, mais ne constitue pas une confirmation indépendante du MIC : le code ne rapproche pas encore `meta.exchangeName` d'un MIC officiel ni de manière exhaustive du lieu de cotation Amundi.
+- La devise utilisée par le portefeuille est celle renvoyée par Yahoo. Elle n'est pas encore rapprochée d'une devise de transaction publiée indépendamment pour chaque ligne de cotation. La devise de part Amundi est conservée séparément et ne lui est jamais substituée.
+- Le portefeuille utilise exclusivement `rawClose` (clôture brute), refuse les clôtures futures, anciennes, nulles ou sans devise exploitable et n'utilise jamais une clôture ajustée pour ses seuils. Les graphiques historiques peuvent utiliser une série ajustée complète ; si elle est incomplète, ils basculent sur une série brute homogène et l'indiquent.
+- **Statut : historique Yahoo partiellement vérifié, jamais certifié à ce stade.** L'identité ISIN/ticker est contrôlée par l'émetteur et le symbole Yahoo est contrôlé à la réponse, mais la validation indépendante MIC/devise de transaction et les droits de réutilisation restent à établir.
+- L'endpoint de graphique Yahoo utilisé par le Worker n'est pas documenté comme une API publique contractuelle. La disponibilité, les conditions d'accès et les droits de stockage/affichage/redistribution doivent être confirmés avant de considérer cette source comme durable pour InvestPilot.
+- La fiche officielle Amundi et l'historique de VL doivent être privilégiés pour contrôler la part. Les cours boursiers restent une série distincte et ne sont jamais présentés comme une VL.
 
 Cette règle est bloquante : aucune couverture de 654 produits, aucun taux de réussite global et aucune courbe ne peut être qualifié de fiable si les lignes concernées n'ont pas passé leurs propres contrôles.
 
