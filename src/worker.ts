@@ -568,7 +568,6 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
 
   const collectedAt = new Date().toISOString();
   const statements: D1PreparedStatement[] = [];
-  let allSucceeded = true;
   for (const listing of candidates) {
     try {
       const product = productsByIsin.get(listing.isin.toUpperCase());
@@ -577,8 +576,7 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       );
       const expectedSymbol = officialListing ? yahooSymbolFromTicker(officialListing.ticker) : null;
       if (!officialListing || !expectedSymbol || expectedSymbol !== listing.yahooSymbol) {
-        allSucceeded = false;
-        break;
+        continue;
       }
 
       const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(expectedSymbol) + "/history/";
@@ -587,7 +585,7 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       apiUrl.searchParams.set("interval", "1d");
       apiUrl.searchParams.set("events", "div,splits");
       const response = await fetch(apiUrl.toString(), { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.6)" } });
-      if (!response.ok) { allSucceeded = false; break; }
+      if (!response.ok) continue;
       const payload = await response.json() as {
         chart?: { result?: Array<{
           meta?: { currency?: string; exchangeName?: string; symbol?: string };
@@ -597,8 +595,7 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       };
       const result = payload.chart?.result?.[0];
       if (!result || String(result.meta?.symbol ?? "").trim().toUpperCase() !== expectedSymbol.toUpperCase()) {
-        allSucceeded = false;
-        break;
+        continue;
       }
       const quote = result.indicators?.quote?.[0];
       const timestamps = result.timestamp ?? [];
@@ -620,15 +617,16 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
           adjusted ? "adjusted_close" : "close", sourceUrl, collectedAt, collectedAt));
       }
     } catch {
-      allSucceeded = false;
-      break;
+      // Skip this listing for the current pass; the cursor still advances so
+      // one broken upstream symbol cannot starve every later instrument.
+      continue;
     }
   }
   for (let offset = 0; offset < statements.length; offset += 80) await db.batch(statements.slice(offset, offset + 80));
-  if (allSucceeded) {
-    const nextKey = candidates[candidates.length - 1].refreshKey;
-    await db.prepare("UPDATE etf_market_history_refresh_state SET last_key = ?, updated_at = ? WHERE id = 1").bind(nextKey, collectedAt).all();
-  }
+  // Always advance past this batch. Failed or unsupported symbols are retried
+  // after the cursor wraps, but cannot permanently block the rest of the catalogue.
+  const nextKey = candidates[candidates.length - 1].refreshKey;
+  await db.prepare("UPDATE etf_market_history_refresh_state SET last_key = ?, updated_at = ? WHERE id = 1").bind(nextKey, collectedAt).all();
 }
 
 const ESMA_FIRDS_SOURCE = "https://registers.esma.europa.eu/solr/esma_registers_firds/select";
