@@ -593,7 +593,7 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
 async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const isin = (url.searchParams.get("isin") ?? "").trim().toUpperCase();
-  const requestedTicker = (url.searchParams.get("ticker") ?? "").trim().toUpperCase().replace(/\\s+/g, " ");
+  const requestedTicker = (url.searchParams.get("ticker") ?? "").trim().toUpperCase().replace(/\s+/g, " ");
   if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin)) {
     return json({ status: "invalid_request", message: "ISIN invalide." }, 400);
   }
@@ -651,7 +651,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     }, 404);
   }
 
-  const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\\s+/g, " ");
+  const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
   const matchedListing = (verifiedProduct.listings ?? []).find(
     listing => normalizeTicker(listing.ticker) === requestedTicker
   );
