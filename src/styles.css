@@ -41,27 +41,62 @@
 /* Onglet autonome épargne salariale */
 .salary-intro-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.salary-intro-grid article{display:grid;gap:8px;padding:17px;background:#fff;border:1px solid #e6ebe3;border-radius:9px}.salary-intro-grid article .eyebrow{font-size:8px;color:#829080;letter-spacing:.8px}.salary-intro-grid article strong{font:700 15px Manrope,sans-serif;color:#314235}.salary-intro-grid article p{margin:0;color:#7c897e;font-size:11px;line-height:1.55}.salary-source-note{display:flex;align-items:flex-start;gap:13px;padding:18px;border:1px solid #e5e9e2;border-radius:10px;background:#f8faf7;color:#667568}.salary-source-note>svg{flex:none;margin-top:2px}.salary-source-note strong{display:block;color:#354438;font-size:12px}.salary-source-note p{margin:7px 0;font-size:11px;line-height:1.65}.salary-source-note a{font-size:11px;color:#607b51;text-decoration:underline;text-underline-offset:2px}@media(max-width:760px){.salary-intro-grid{grid-template-columns:1fr}}
 
-/* Barre horizontale toujours accessible en bas de l'écran */
+/* Barre de défilement horizontale fixe dans la fenêtre, indépendante du bas du document */
 .fixed-horizontal-scrollbar {
   position: fixed;
-  bottom: 0;
-  z-index: 100;
-  height: 17px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  background: rgba(248, 250, 247, .97);
-  border: 1px solid #dfe6dc;
-  border-bottom: 0;
-  border-radius: 6px 6px 0 0;
-  box-shadow: 0 -2px 10px rgba(28, 41, 36, .08);
-  overscroll-behavior-x: contain;
-  scrollbar-width: auto;
-  scrollbar-color: #83977b #e8eee5;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 5px 12px;
+  background: rgba(248, 250, 247, .98);
+  border: 1px solid #cfd9ca;
+  border-radius: 9px;
+  box-shadow: 0 2px 16px rgba(28, 41, 36, .18);
 }
 .fixed-horizontal-scrollbar[hidden] { display: none; }
-.fixed-horizontal-scrollbar-inner { height: 1px; min-width: 100%; }
-.main-content { padding-bottom: 34px; }
+.fixed-horizontal-scrollbar>span { color: #536b4d; font-size: 15px; font-weight: 700; line-height: 1; }
+.fixed-horizontal-scrollbar input[type="range"] {
+  display: block;
+  width: 100%;
+  min-width: 90px;
+  height: 22px;
+  margin: 0;
+  accent-color: #607b51;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.main-content { padding-bottom: 56px; }
+.salary-catalog-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 18px 0 10px;
+  padding: 14px 16px;
+  border: 1px solid #e2e9df;
+  border-radius: 9px;
+  background: #fff;
+}
+.salary-catalog-toolbar>div { display: grid; gap: 4px; }
+.salary-catalog-toolbar strong { color: #354438; font: 700 12px Manrope,sans-serif; }
+.salary-catalog-toolbar span { color: #7c897e; font-size: 10px; line-height: 1.5; }
+.salary-catalog-toolbar a { flex: none; color: #607b51; font-size: 11px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.salary-catalog-frame {
+  display: block;
+  width: 100%;
+  height: min(76vh, 850px);
+  min-height: 560px;
+  border: 1px solid #e2e9df;
+  border-radius: 9px;
+  background: #fff;
+}
 @media(max-width:760px) {
-  .main-content { padding-bottom: 38px; }
-  .fixed-horizontal-scrollbar { bottom: env(safe-area-inset-bottom, 0px); height: 19px; }
+  .main-content { padding-bottom: 62px; }
+  .fixed-horizontal-scrollbar { bottom: max(10px, env(safe-area-inset-bottom, 0px)); min-height: 38px; }
+  .fixed-horizontal-scrollbar input[type="range"] { height: 25px; }
+  .salary-catalog-toolbar { align-items: flex-start; flex-direction: column; }
+  .salary-catalog-frame { height: 72vh; min-height: 500px; }
 }
