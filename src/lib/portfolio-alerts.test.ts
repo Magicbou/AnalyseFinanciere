@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyThresholdSide, evaluateThresholdCrossing, resolvePortfolioRawQuote } from "./portfolio-alerts";
+import { classifyThresholdSide, evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote } from "./portfolio-alerts";
 
 const thresholds = { lower: 90, upper: 110 };
 
@@ -53,5 +53,19 @@ describe("portfolio market quote validation", () => {
     expect(resolvePortfolioRawQuote(Number.NaN, "EUR")).toBeNull();
     expect(resolvePortfolioRawQuote(100, null)).toBeNull();
     expect(resolvePortfolioRawQuote(100, "EURO")).toBeNull();
+  });
+});
+
+
+describe("portfolio quote freshness", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+
+  it("accepts recent raw closes and rejects old, future, malformed or adjusted observations", () => {
+    expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-11-28", now)).toBe(true);
+    expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-11-20", now)).toBe(false);
+    expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-12-01", now)).toBe(false);
+    expect(isFreshRawPortfolioQuote("adjusted_close", 100, "2026-11-28", now)).toBe(false);
+    expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-02-31", now)).toBe(false);
+    expect(isFreshRawPortfolioQuote("raw_close", null, "2026-11-28", now)).toBe(false);
   });
 });
