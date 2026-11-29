@@ -233,6 +233,78 @@ jobs:
             process.exit(1);
           });
           NODE
+
+      - name: Inspecter le fichier complet ESMA CFI C (XML ZIP, sans stockage)
+        continue-on-error: true
+        shell: bash
+        run: |
+          curl --silent --show-error --fail --location --max-time 120 \
+            https://firds.esma.europa.eu/firds/FULINS_C_20261128_01of01.zip \
+            --output /tmp/esma-fulins-c.zip
+          python3 <<'PY'
+          import collections
+          import json
+          import zipfile
+          import xml.etree.ElementTree as ET
+
+          archive = zipfile.ZipFile("/tmp/esma-fulins-c.zip")
+          names = archive.namelist()
+          print("ESMA FULINS_C archive:", json.dumps({
+              "zipBytes": __import__("os").path.getsize("/tmp/esma-fulins-c.zip"),
+              "entries": names
+          }, ensure_ascii=False))
+          xml_names = [name for name in names if name.lower().endswith(".xml")]
+          if len(xml_names) != 1:
+              raise RuntimeError(f"Expected one XML document in full file, got {xml_names}")
+
+          def local(tag):
+              return tag.rsplit("}", 1)[-1]
+
+          def first_text(node, name):
+              for item in node.iter():
+                  if local(item.tag) == name and item.text:
+                      return item.text.strip()
+              return None
+
+          namespace = "urn:iso:std:iso:20022:tech:xsd:auth.017.001.02"
+          counts = collections.Counter()
+          samples = []
+          ref_records = 0
+
+          with archive.open(xml_names[0]) as source:
+              for event, element in ET.iterparse(source, events=("end",)):
+                  if local(element.tag) != "RefData":
+                      continue
+                  ref_records += 1
+                  cfi = first_text(element, "ClssfctnTp")
+                  counts[cfi or "MISSING"] += 1
+                  if cfi == "CEOGES" and len(samples) < 10:
+                      general = next((x for x in element.iter() if local(x.tag) == "FinInstrmGnlAttrbts"), None)
+                      venue = next((x for x in element.iter() if local(x.tag) == "TradgVnRltAttrbts"), None)
+                      samples.append({
+                          "isin": first_text(general, "Id") if general is not None else None,
+                          "fullName": first_text(general, "FullNm") if general is not None else None,
+                          "cfi": cfi,
+                          "issuerLei": first_text(general, "Issr") if general is not None else None,
+                          "fisn": first_text(general, "FISN") if general is not None else None,
+                          "notionalCurrency": first_text(general, "NtnlCcy") if general is not None else None,
+                          "venueMic": first_text(venue, "Id") if venue is not None else None,
+                          "admissionDate": first_text(venue, "TradgStartDt") if venue is not None else None,
+                          "terminationDate": first_text(venue, "TermntdDt") if venue is not None else None,
+                          "recordTags": list(dict.fromkeys(local(x.tag) for x in element.iter()))
+                      })
+                  element.clear()
+
+          print("ESMA FULINS_C XML audit:", json.dumps({
+              "xmlFile": xml_names[0],
+              "referenceRecordCount": ref_records,
+              "recordsByCfi": counts.most_common(30),
+              "ceogesSampleCount": len(samples),
+              "ceogesSamples": samples
+          }, ensure_ascii=False, indent=2))
+          if ref_records < 1 or counts.get("CEOGES", 0) < 1:
+              raise RuntimeError("The full CFI C file did not contain reference rows or ETF CFI CEOGES rows.")
+          PY
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
