@@ -82,7 +82,7 @@ export function isFreshRawPortfolioQuote(
   now = Date.now()
 ): boolean {
   if (quoteBasis !== "raw_close" || typeof rawClose !== "number" || !Number.isFinite(rawClose) || rawClose <= 0) return false;
-  if (typeof quoteDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(quoteDate)) return false;
+  if (typeof quoteDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(quoteDate)) return false;
   const quoteDay = Date.parse(quoteDate + "T00:00:00Z");
   if (!Number.isFinite(quoteDay) || new Date(quoteDay).toISOString().slice(0, 10) !== quoteDate) return false;
   const ageDays = (now - quoteDay) / 86400000;
