@@ -316,6 +316,8 @@ jobs:
                   first_trade_date = first_text(venue, "FrstTradDt")
 
                   counts[cfi or "MISSING"] += 1
+                  if isin == "IE00B4L5Y983" and len(target_matches.get(isin, [])) == 0:
+                      print("ESMA iShares sample XML:", ET.tostring(element, encoding="unicode")[:8000])
                   if cfi and cfi.startswith("CE"):
                       etf_records += 1
                       if isin:
