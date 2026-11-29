@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyThresholdSide, evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote } from "./portfolio-alerts";
+import { classifyThresholdSide, evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue } from "./portfolio-alerts";
 
 const thresholds = { lower: 90, upper: 110 };
 
@@ -67,5 +67,35 @@ describe("portfolio quote freshness", () => {
     expect(isFreshRawPortfolioQuote("adjusted_close", 100, "2026-11-28", now)).toBe(false);
     expect(isFreshRawPortfolioQuote("raw_close", 100, "2026-02-31", now)).toBe(false);
     expect(isFreshRawPortfolioQuote("raw_close", null, "2026-11-28", now)).toBe(false);
+  });
+});
+
+
+describe("global portfolio valuation", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+  const positions = [
+    { marketCurrency: "EUR", quoteBasis: "raw_close", lastQuote: 100, lastQuoteDate: "2026-11-28", quantity: 2 },
+    { marketCurrency: "EUR", quoteBasis: "raw_close", lastQuote: 50, lastQuoteDate: "2026-11-28", quantity: 3 }
+  ];
+
+  it("calculates a total only from fresh EUR closes on the same observation date", () => {
+    expect(resolveGlobalPortfolioValue(positions, now)).toEqual({
+      value: 350, currency: "EUR", quoteDate: "2026-11-28"
+    });
+  });
+
+  it("rejects mixed observation dates instead of combining stale market snapshots", () => {
+    expect(resolveGlobalPortfolioValue([
+      positions[0],
+      { ...positions[1], lastQuoteDate: "2026-11-27" }
+    ], now)).toBeNull();
+  });
+
+  it("rejects missing, stale, adjusted, non-EUR or invalid-quantity positions", () => {
+    expect(resolveGlobalPortfolioValue([{ ...positions[0], lastQuote: null }], now)).toBeNull();
+    expect(resolveGlobalPortfolioValue([{ ...positions[0], lastQuoteDate: "2026-11-20" }], now)).toBeNull();
+    expect(resolveGlobalPortfolioValue([{ ...positions[0], quoteBasis: "adjusted_close" }], now)).toBeNull();
+    expect(resolveGlobalPortfolioValue([{ ...positions[0], marketCurrency: "USD" }], now)).toBeNull();
+    expect(resolveGlobalPortfolioValue([{ ...positions[0], quantity: 0 }], now)).toBeNull();
   });
 });
