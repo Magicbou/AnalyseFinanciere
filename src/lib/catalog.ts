@@ -92,5 +92,5 @@ export function isEuronextParisListing(
 ): boolean {
   const declaredPlace = listing.exchangePlace?.trim().toLocaleLowerCase("fr-FR") ?? "";
   if (declaredPlace) return declaredPlace.includes("euronext paris");
-  return listing.ticker.trim().toUpperCase().split(/\\s+/).pop() === "FP";
+  return listing.ticker.trim().toUpperCase().split(" ").filter(Boolean).pop() === "FP";
 }
