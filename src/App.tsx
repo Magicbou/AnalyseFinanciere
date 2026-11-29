@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { ChangeEvent } from "react";
 import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight, CircleAlert, Database, FileSpreadsheet, FilterX, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
 import type { AmundiCatalogProduct, AmundiCatalogResponse } from "./lib/catalog";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
@@ -10,6 +12,16 @@ type EuronextResponse = { status:string; source?:string; sourceName?:string; ret
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; contractCount?:number; contracts?:AssuranceContract[]; message?:string };
 const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Toutes", exposure: "Toutes" };
+
+function formatAmount(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const raw = typeof value === "number" ? String(value) : value.trim();
+  const normalized = raw.replace(/\\s/g, "").replace(",", ".");
+  const numeric = Number(normalized);
+  return Number.isFinite(numeric)
+    ? numeric.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : raw;
+}
 
 function exchangeFromTicker(ticker: string): string {
   const suffix = ticker.trim().split(/\s+/).pop()?.toUpperCase();
@@ -30,6 +42,82 @@ function groupProducts(products: AmundiCatalogProduct[]) {
   for (const product of products) map.set(product.isin, [...(map.get(product.isin) ?? []), product]);
   return [...map.entries()].map(([isin, listings]) => ({ isin, product: listings[0], listings }));
 }
+function FixedHorizontalScrollbar() {
+  const [metrics, setMetrics] = useState({ visible: false, left: 0, width: 0, max: 0, value: 0 });
+  const targetRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>(".main-content");
+    if (!root) return;
+    const mainRoot = root;
+
+    let targets: HTMLElement[] = [];
+    const onTargetScroll = (event: Event) => update(event.currentTarget as HTMLElement);
+    const update = (target: HTMLElement) => {
+      targetRef.current = target;
+      const rect = target.getBoundingClientRect();
+      const max = Math.max(0, target.scrollWidth - target.clientWidth);
+      setMetrics({ visible: max > 1, left: Math.max(0, rect.left), width: Math.max(0, rect.width), max, value: target.scrollLeft });
+    };
+    const resizeObserver = new ResizeObserver(refresh);
+    const mutationObserver = new MutationObserver(refresh);
+    function refresh() {
+      const previous = targets;
+      targets = Array.from(mainRoot.querySelectorAll<HTMLElement>(".catalog-table-wrap, .insurance-table, .table-wrap"))
+        .filter(target => {
+          const rect = target.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && target.scrollWidth > target.clientWidth + 1
+            && rect.bottom > 0 && rect.top < window.innerHeight;
+        });
+      previous.filter(target => !targets.includes(target)).forEach(target => {
+        target.removeEventListener("scroll", onTargetScroll);
+        resizeObserver.unobserve(target);
+      });
+      targets.forEach(target => {
+        if (!previous.includes(target)) {
+          target.addEventListener("scroll", onTargetScroll, { passive: true });
+          resizeObserver.observe(target);
+        }
+      });
+      if (targets.length) update(targets[0]);
+      else {
+        targetRef.current = null;
+        setMetrics(current => current.visible ? { ...current, visible: false } : current);
+      }
+    }
+
+    resizeObserver.observe(root);
+    mutationObserver.observe(root, { childList: true, subtree: true });
+    window.addEventListener("resize", refresh);
+    window.addEventListener("scroll", refresh, { passive: true });
+    refresh();
+
+    return () => {
+      targets.forEach(target => target.removeEventListener("scroll", onTargetScroll));
+      mutationObserver.disconnect();
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", refresh);
+      window.removeEventListener("scroll", refresh);
+    };
+  }, []);
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const target = targetRef.current;
+    if (!target) return;
+    const value = Number(event.target.value);
+    target.scrollLeft = value;
+    setMetrics(current => ({ ...current, value }));
+  };
+
+  return createPortal(
+    <div className="fixed-horizontal-scrollbar" style={{ left: metrics.left, width: metrics.width }} hidden={!metrics.visible}>
+      <span aria-hidden="true">↔</span>
+      <input type="range" min="0" max={metrics.max} value={Math.min(metrics.value, metrics.max)} onChange={handleChange} aria-label="Défilement horizontal du tableau" />
+    </div>,
+    document.body
+  );
+}
+
 function App() {
   const [page, setPage] = useState<Page>(() => { const candidate = window.location.hash.slice(1) as Page; return ["overview","etfs","epargne-salariale","assurance","portfolio","sources"].includes(candidate) ? candidate : "overview"; });
   const [search, setSearch] = useState("");
@@ -195,8 +283,8 @@ function App() {
         {!loading&&!catalogError&&catalog&&<div className="catalog-table-wrap">
           <div className="catalog-table-head"><span>PRODUIT / COTATION</span><span>ISIN</span><span>DEVISE</span><span>FRAIS</span><span>VL AMUNDI / PART</span><span>DATE DE PUBLICATION</span><span>DERNIER ÉCHANGE Euronext</span><span>ÉTAT</span></div>
           {grouped?visibleGroups.map(group=><div className="product-group" key={group.isin}>
-            <button className="product-parent" onClick={()=>setExpanded(old=>{const next=new Set(old);next.has(group.isin)?next.delete(group.isin):next.add(group.isin);return next;})}><span className="product-name"><span className="expand-icon">{expanded.has(group.isin)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span><span><strong>{group.product.name||"Produit sans nom"}</strong><small>{group.listings.length} cotation(s) référencée(s) · {group.product.exposure||"Exposition non renseignée"} · Performance 1 an : {group.product.performance1y ?? "non publiée"}</small></span></span><span className="mono">{group.isin}</span><span>{group.product.currency||"—"}</span><span>{group.product.ongoingCharges||"—"}</span><span className="nav-value">{group.product.nav ? `${group.product.nav} ${group.product.currency}` : "Indisponible"}</span><span className="nav-date">{group.product.navDate ? `VL du ${group.product.navDate}` : "Date non publiée"}</span><span className="market-value">{euronextTrades[group.isin]?.status==="trade_found" ? `${euronextTrades[group.isin].price} ${euronextTrades[group.isin].currency||group.product.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[group.isin]?.tradeTime?new Date(euronextTrades[group.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="source-tag">SOURCE AMUNDI</span></button>
-            {expanded.has(group.isin)&&<div className="listing-detail">{group.listings.map((item,i)=><div className="listing-row" key={item.ticker+"-"+i}><span><strong>{item.ticker}</strong><small>{exchangeFromTicker(item.ticker)}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${item.nav} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className="market-value">{euronextTrades[item.isin]?.status==="trade_found" ? `${euronextTrades[item.isin].price} ${euronextTrades[item.isin].currency||item.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="source-tag">VL, pas un cours live</span></div>)}</div>}
+            <button className="product-parent" onClick={()=>setExpanded(old=>{const next=new Set(old);next.has(group.isin)?next.delete(group.isin):next.add(group.isin);return next;})}><span className="product-name"><span className="expand-icon">{expanded.has(group.isin)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span><span><strong>{group.product.name||"Produit sans nom"}</strong><small>{group.listings.length} cotation(s) référencée(s) · {group.product.exposure||"Exposition non renseignée"} · Performance 1 an : {group.product.performance1y ?? "non publiée"}</small></span></span><span className="mono">{group.isin}</span><span>{group.product.currency||"—"}</span><span>{group.product.ongoingCharges||"—"}</span><span className="nav-value">{group.product.nav ? `${formatAmount(group.product.nav)} ${group.product.currency}` : "Indisponible"}</span><span className="nav-date">{group.product.navDate ? `VL du ${group.product.navDate}` : "Date non publiée"}</span><span className="market-value">{euronextTrades[group.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[group.isin].price)} ${euronextTrades[group.isin].currency||group.product.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[group.isin]?.tradeTime?new Date(euronextTrades[group.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="source-tag">SOURCE AMUNDI</span></button>
+            {expanded.has(group.isin)&&<div className="listing-detail">{group.listings.map((item,i)=><div className="listing-row" key={item.ticker+"-"+i}><span><strong>{item.ticker}</strong><small>{exchangeFromTicker(item.ticker)}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${formatAmount(item.nav)} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className="market-value">{euronextTrades[item.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[item.isin].price)} ${euronextTrades[item.isin].currency||item.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="source-tag">VL, pas un cours live</span></div>)}</div>}
           </div>):visibleEtfs.map((item,i)=><div className="listing-row standalone" key={item.isin+"-"+item.ticker+"-"+i}><span><strong>{item.name}</strong><small>{item.ticker} · {exchangeFromTicker(item.ticker)} · Performance 1 an : {item.performance1y ?? "non publiée"}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${item.nav} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className="market-value">{euronextTrades[item.isin]?.status==="trade_found" ? `${euronextTrades[item.isin].price} ${euronextTrades[item.isin].currency||item.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="source-tag">SOURCE AMUNDI</span></div>)}
           {filtered.length===0&&<div className="catalog-message">Aucun produit ne correspond à ces critères.</div>}
         </div>}
@@ -212,14 +300,15 @@ function App() {
         {assuranceError&&<div className="catalog-error"><CircleAlert size={18}/><span>{assuranceError}</span><button onClick={()=>void loadAssuranceVie()}>Réessayer</button></div>}
         {assuranceData?.contracts&&<><div className="catalog-summary"><div><strong>{assuranceData.contracts.filter(c=>[c.name,c.insurer,c.distributor].some(v=>v?.toLowerCase().includes(assuranceSearch.toLowerCase()))).length} contrats affichés</strong><span> · Assurance-vie uniquement, PER exclus</span></div><span className="data-status verified"><i/>Sources ouvertes</span></div>
           <div className="catalog-table-wrap insurance-table"><div className="insurance-table-head"><span>CONTRAT / ASSUREUR</span><span>FRAIS VERSEMENT</span><span>GESTION UC</span><span>GESTION €</span><span>ARBITRAGE</span><span>FONDS € 2025</span><span>ETF / SUPPORTS</span><span>MINIMUM</span></div>
-          {assuranceData.contracts.filter(c=>[c.name,c.insurer,c.distributor].some(v=>v?.toLowerCase().includes(assuranceSearch.toLowerCase()))).map(c=><div className="insurance-row" key={c.slug}><span><strong>{c.name}</strong><small>{c.insurer??"Assureur non renseigné"}{c.distributor?" · "+c.distributor:""}</small><small>Frais vérifiés : {c.feeCheckedAt??"n.c."} · Taux vérifié : {c.rateCheckedAt??"n.c."}</small><small>{c.contractSourceUrl&&<a href={c.contractSourceUrl} target="_blank" rel="noreferrer">Source tarif</a>} {c.rateSourceUrl&&<a href={c.rateSourceUrl} target="_blank" rel="noreferrer">Source taux</a>}</small></span><span>{c.entryFeePct===null?"n.c.":c.entryFeePct.toLocaleString("fr-FR")+" %"}</span><span>{c.ucManagementFeePct===null?"n.c.":c.ucManagementFeePct.toLocaleString("fr-FR")+" %"}</span><span>{c.euroManagementFeePct===null?"n.c.":c.euroManagementFeePct.toLocaleString("fr-FR")+" %"}</span><span>{c.arbitrationFeePct===null?"n.c.":c.arbitrationFeePct.toLocaleString("fr-FR")+" %"}</span><span className="nav-value">{c.euroRate2025Pct===null?"2025 : n.c.":"2025 : "+c.euroRate2025Pct.toLocaleString("fr-FR")+" %"}<small>{c.euroRate2024Pct===null?"2024 : n.c.":"2024 : "+c.euroRate2024Pct.toLocaleString("fr-FR")+" %"} · {c.euroFund??"Fonds non précisé"}</small></span><span>{c.etfCount===null?"n.c.":c.etfCount} ETF / {c.supportCount===null?"n.c.":c.supportCount}</span><span>{c.minimumInitialEur===null?"n.c.":c.minimumInitialEur.toLocaleString("fr-FR")+" €"}</span></div>)}
+          {assuranceData.contracts.filter(c=>[c.name,c.insurer,c.distributor].some(v=>v?.toLowerCase().includes(assuranceSearch.toLowerCase()))).map(c=><div className="insurance-row" key={c.slug}><span><strong>{c.name}</strong><small>{c.insurer??"Assureur non renseigné"}{c.distributor?" · "+c.distributor:""}</small><small>Frais vérifiés : {c.feeCheckedAt??"n.c."} · Taux vérifié : {c.rateCheckedAt??"n.c."}</small><small>{c.contractSourceUrl&&<a href={c.contractSourceUrl} target="_blank" rel="noreferrer">Source tarif</a>} {c.rateSourceUrl&&<a href={c.rateSourceUrl} target="_blank" rel="noreferrer">Source taux</a>}</small></span><span>{c.entryFeePct===null?"n.c.":c.entryFeePct.toLocaleString("fr-FR")+" %"}</span><span>{c.ucManagementFeePct===null?"n.c.":c.ucManagementFeePct.toLocaleString("fr-FR")+" %"}</span><span>{c.euroManagementFeePct===null?"n.c.":c.euroManagementFeePct.toLocaleString("fr-FR")+" %"}</span><span>{c.arbitrationFeePct===null?"n.c.":c.arbitrationFeePct.toLocaleString("fr-FR")+" %"}</span><span className="nav-value">{c.euroRate2025Pct===null?"2025 : n.c.":"2025 : "+c.euroRate2025Pct.toLocaleString("fr-FR")+" %"}<small>{c.euroRate2024Pct===null?"2024 : n.c.":"2024 : "+c.euroRate2024Pct.toLocaleString("fr-FR")+" %"} · {c.euroFund??"Fonds non précisé"}</small></span><span>{c.etfCount===null?"n.c.":c.etfCount} ETF / {c.supportCount===null?"n.c.":c.supportCount}</span><span>{c.minimumInitialEur===null?"n.c.":c.minimumInitialEur.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"}</span></div>)}
           </div>
           <div className="catalog-footnote"><p>Les taux fonds euros 2025 sont nets des frais de gestion du contrat et bruts des prélèvements sociaux ; ils excluent les bonus conditionnels. Ils ne constituent pas des cours boursiers. Les unités de compte n'ont pas de valeur unique par contrat : leur valeur doit être consultée support par support et par ISIN.</p><p>{assuranceData.methodology} Licence : {assuranceData.sourceLicense}. Collecte InvestPilot : {new Date(assuranceData.retrievedAt??"").toLocaleString("fr-FR")}.</p><p>Sources : <a href={assuranceData.sourceUrls?.fees} target="_blank" rel="noreferrer">frais des contrats</a> · <a href={assuranceData.sourceUrls?.euroRates} target="_blank" rel="noreferrer">taux fonds euros</a> · <a href="https://www.data.gouv.fr/" target="_blank" rel="noreferrer">data.gouv.fr</a>. Les dates de vérification des lignes et les sources des assureurs sont disponibles dans les jeux de données d'origine.</p></div>
         </>}
       </section>}
-      {page==="epargne-salariale"&&<section className="catalog-page"><div className="catalog-intro"><div><span className="eyebrow">PEE · PER COLLECTIF · FCPE</span><h2>Un univers distinct des ETF et de l’assurance-vie.</h2><p>Fonds proposés dans les dispositifs d’épargne salariale : FCPE, fonds actions, obligataires, diversifiés et actionnariat salarié. Chaque part sera identifiée par son ISIN.</p></div><div className="catalog-count"><BriefcaseBusiness size={19}/><span><strong>Catalogue dédié</strong><small>Sources publiques à connecter</small></span></div></div><div className="salary-intro-grid"><article><span className="eyebrow">DISPOSITIFS</span><strong>PEE / PEI</strong><p>Plans d’épargne entreprise et interentreprises.</p></article><article><span className="eyebrow">RETRAITE COLLECTIVE</span><strong>PERECO / PERCO</strong><p>Supports accessibles dans les plans collectifs.</p></article><article><span className="eyebrow">FORME DES FONDS</span><strong>FCPE et autres fonds</strong><p>Parts et catégories conservées séparément par ISIN.</p></article></div><div className="salary-source-note"><Database size={18}/><div><strong>Référentiel Amundi / CIES : couverture partielle</strong><p>Les identités et catégories de parts sont rapprochées du registre CIES 2024 et, pour certaines lignes, de la documentation produit Amundi. Le référentiel ne prétend pas couvrir tous les supports distribués par tous les teneurs de compte. VL, performances et frais ne sont pas importés sans valeur datée et vérifiable.</p><a href="https://www.amundi-ee.com/epargnant" target="_blank" rel="noreferrer">Amundi Épargne Salariale</a> · <a href="https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf" target="_blank" rel="noreferrer">Registre des fonds labellisés CIES 2024</a></div></div><div className="catalog-summary"><div><strong>{salarySeed.products.length} parts / ISIN référencés</strong><span> · {salarySeed.coverageNote}</span></div><span className="data-status warning"><i/>Catalogue partiel</span></div><div className="table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>VL</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{salarySeed.products.map(fund=><tr key={fund.isin}><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? `Part ${fund.shareClass}` : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? `${fund.riskLevel}/7` : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{fund.nav !== null && fund.nav !== undefined ? fund.nav : "Non importée"}</td><td>{fund.performance ?? "Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>)}</tbody></table></div></section>}
+      {page==="epargne-salariale"&&<section className="catalog-page"><div className="catalog-intro"><div><span className="eyebrow">PEE · PER COLLECTIF · FCPE</span><h2>Un univers distinct des ETF et de l’assurance-vie.</h2><p>Fonds proposés dans les dispositifs d’épargne salariale : FCPE, fonds actions, obligataires, diversifiés et actionnariat salarié. Chaque part sera identifiée par son ISIN.</p></div><div className="catalog-count"><BriefcaseBusiness size={19}/><span><strong>Catalogue dédié</strong><small>Sources publiques à connecter</small></span></div></div><div className="salary-intro-grid"><article><span className="eyebrow">DISPOSITIFS</span><strong>PEE / PEI</strong><p>Plans d’épargne entreprise et interentreprises.</p></article><article><span className="eyebrow">RETRAITE COLLECTIVE</span><strong>PERECO / PERCO</strong><p>Supports accessibles dans les plans collectifs.</p></article><article><span className="eyebrow">FORME DES FONDS</span><strong>FCPE et autres fonds</strong><p>Parts et catégories conservées séparément par ISIN.</p></article></div><div className="salary-source-note"><Database size={18}/><div><strong>Référentiel Amundi / CIES : couverture partielle</strong><p>Les identités et catégories de parts sont rapprochées du registre CIES 2024 et, pour certaines lignes, de la documentation produit Amundi. Le référentiel ne prétend pas couvrir tous les supports distribués par tous les teneurs de compte. VL, performances et frais ne sont pas importés sans valeur datée et vérifiable.</p><a href="https://www.amundi-ee.com/epargnant" target="_blank" rel="noreferrer">Amundi Épargne Salariale</a> · <a href="https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf" target="_blank" rel="noreferrer">Registre des fonds labellisés CIES 2024</a></div></div><div className="catalog-summary"><div><strong>{salarySeed.products.length} parts / ISIN référencés</strong><span> · {salarySeed.coverageNote}</span></div><span className="data-status warning"><i/>Catalogue partiel</span></div><div className="table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>VL</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{salarySeed.products.map(fund=><tr key={fund.isin}><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? `Part ${fund.shareClass}` : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? `${fund.riskLevel}/7` : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non importée"}</td><td>{fund.performance ?? "Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>)}</tbody></table></div></section>}
       {page==="portfolio"&&<section className="placeholder-page"><Wallet size={24}/><h2>Suivi du portefeuille</h2><p>Cette section sera activée avec l'import des positions et le rapprochement des ISIN.</p></section>}
       {page==="sources"&&<section className="placeholder-page"><Database size={24}/><h2>Sources & qualité des données</h2><p>Catalogue : outil de recherche officiel Amundi. Cotations temps réel : fournisseur de marché et droits de diffusion à configurer. Aucune valeur liquidative n'est assimilée à un cours boursier.</p></section>}
+      <FixedHorizontalScrollbar />
       <footer><span>INVESTPILOT · 2026</span><span>Les performances passées ne préjugent pas des performances futures.</span></footer>
     </section>
   </main>;
