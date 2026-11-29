@@ -328,13 +328,19 @@ jobs:
                           if lei:
                               etf_with_lei += 1
                               unique_isin_lei[isin].add(lei)
+                              distinct_isins_by_lei[lei].add(isin)
+                              if full_name:
+                                  names_by_lei[lei].add(full_name)
                           if mic:
                               etf_with_mic += 1
                               unique_isin_mic[isin].add(mic)
+                          if reference_mic:
+                              unique_isin_reference_mic[isin].add(reference_mic)
                       if isin in target_isins:
                           target_matches.setdefault(isin, []).append({
                               "lei": lei,
                               "mic": mic,
+                              "referenceMic": reference_mic,
                               "cfi": cfi,
                               "name": full_name,
                               "notionalCurrency": notional_currency,
@@ -347,9 +353,11 @@ jobs:
                               "cfi": cfi,
                               "issuerLei": lei,
                               "notionalCurrency": notional_currency,
-                              "referenceMic": mic,
+                              "tradingVenueMic": mic,
+                              "referenceMic": reference_mic,
                               "admissionRequestDate": admission_date,
-                              "firstTradeDate": first_trade_date
+                              "firstTradeDate": first_trade_date,
+                              "terminationDate": termination_date
                           })
                   element.clear()
 
