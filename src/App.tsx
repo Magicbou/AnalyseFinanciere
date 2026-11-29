@@ -49,6 +49,7 @@ function FixedHorizontalScrollbar() {
   useEffect(() => {
     const root = document.querySelector<HTMLElement>(".main-content");
     if (!root) return;
+    const mainRoot = root;
 
     let targets: HTMLElement[] = [];
     const onTargetScroll = (event: Event) => update(event.currentTarget as HTMLElement);
@@ -62,7 +63,7 @@ function FixedHorizontalScrollbar() {
     const mutationObserver = new MutationObserver(refresh);
     function refresh() {
       const previous = targets;
-      targets = Array.from(root.querySelectorAll<HTMLElement>(".catalog-table-wrap, .insurance-table, .table-wrap"))
+      targets = Array.from(mainRoot.querySelectorAll<HTMLElement>(".catalog-table-wrap, .insurance-table, .table-wrap"))
         .filter(target => {
           const rect = target.getBoundingClientRect();
           return rect.width > 0 && rect.height > 0 && target.scrollWidth > target.clientWidth + 1
