@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main, develop]
 permissions:
-  contents: write
+  contents: read
 jobs:
   quality:
     runs-on: ubuntu-latest
@@ -422,13 +422,27 @@ jobs:
             /tmp/amundi-fcpe-history.json
             /tmp/amundi-fcpe-history-summary.json
           retention-days: 7
+
+  refresh-fcpe-summary:
+    if: "${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/amundi-fcpe-values' && !contains(github.event.head_commit.message, 'data(fcpe): refresh summary') }}"
+    needs: quality
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/amundi-fcpe-values
+      - uses: actions/download-artifact@v4
+        with:
+          name: amundi-fcpe-history-report
+          path: /tmp/amundi-fcpe-history-report
       - name: Commit compact verified FCPE summary to the feature branch
-        if: "${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/amundi-fcpe-values' && !contains(github.event.head_commit.message, 'data(fcpe): refresh summary') }}"
         shell: bash
         run: |
-          cp /tmp/amundi-fcpe-history-summary.json data/amundi-epargne-salariale-history-summary.json
+          cp /tmp/amundi-fcpe-history-report/amundi-fcpe-history-summary.json data/amundi-epargne-salariale-history-summary.json
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+users.noreply.github.com"
           git add data/amundi-epargne-salariale-history-summary.json
           if git diff --cached --quiet; then
             echo "Résumé FCPE déjà à jour."
