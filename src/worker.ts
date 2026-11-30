@@ -524,6 +524,37 @@ function findAmundiFcpeMatches(value: unknown, isin: string, matches: Record<str
   return matches;
 }
 
+function calculateFcpePerformance(observations: Array<{ date: string; value: number; currency: string }>, years: number) {
+  if (observations.length < 2) return null;
+  const end = observations[observations.length - 1];
+  const target = new Date(end.date + "T00:00:00.000Z");
+  target.setUTCFullYear(target.getUTCFullYear() - years);
+  const targetDate = target.toISOString().slice(0, 10);
+  let start: typeof end | null = null;
+  for (const point of observations) {
+    if (point.date <= targetDate) start = point;
+    else break;
+  }
+  if (!start) return null;
+  const dayMs = 86400000;
+  const targetGapDays = Math.round((Date.parse(targetDate + "T00:00:00.000Z") - Date.parse(start.date + "T00:00:00.000Z")) / dayMs);
+  if (targetGapDays < 0 || targetGapDays > 10) return null;
+  const elapsedDays = Math.round((Date.parse(end.date + "T00:00:00.000Z") - Date.parse(start.date + "T00:00:00.000Z")) / dayMs);
+  if (elapsedDays <= 0 || start.value <= 0 || end.value <= 0) return null;
+  const ratio = end.value / start.value;
+  return {
+    years,
+    startDate: start.date,
+    endDate: end.date,
+    elapsedDays,
+    targetDate,
+    targetGapDays,
+    cumulativePct: Number(((ratio - 1) * 100).toFixed(8)),
+    annualizedPct: Number(((Math.pow(ratio, 365.2425 / elapsedDays) - 1) * 100).toFixed(8)),
+    method: "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+  };
+}
+
 async function getAmundiFcpeHistory(request: Request): Promise<Response> {
   const isin = (new URL(request.url).searchParams.get("isin") || "").trim().toUpperCase();
   if (!/^[A-Z0-9]{12}$/.test(isin)) return json({ status: "invalid_isin", isin: isin || null }, 400);
@@ -609,13 +640,18 @@ async function getAmundiFcpeHistory(request: Request): Promise<Response> {
       else if (previous.value !== value || previous.currency !== currency) conflicts.push({ date, first: previous, duplicate: observation });
     }
 
-    if (currencies.size !== 1 || conflicts.length) {
+    const expectedCurrency = String(expected.currency ?? "").toUpperCase();
+    if (currencies.size !== 1 || conflicts.length || (expectedCurrency && !currencies.has(expectedCurrency))) {
       return json({
         status: "ambiguous_history",
         isin,
         label,
+        expectedCurrency: expectedCurrency || null,
         currencies: [...currencies],
         conflictingDates: conflicts.slice(0, 10).map(item => item.date),
+        reason: expectedCurrency && currencies.size === 1 && !currencies.has(expectedCurrency)
+          ? "La devise renvoyée par Amundi ne correspond pas à la devise du référentiel."
+          : "Devise absente/incohérente ou VL contradictoires pour une même date.",
         source: sourceUrl,
         retrievedAt
       }, 502);
@@ -648,6 +684,11 @@ async function getAmundiFcpeHistory(request: Request): Promise<Response> {
       firstNavDate: first.date,
       observationCount: observations.length,
       duplicateRowsRemoved: share.navHistory.length - observations.length,
+      performances: {
+        oneYear: calculateFcpePerformance(observations, 1),
+        threeYears: calculateFcpePerformance(observations, 3),
+        fiveYears: calculateFcpePerformance(observations, 5)
+      },
       observations,
       source: { provider: "Amundi Épargne Salariale", portal: sourcePortal, url: sourceUrl, retrievedAt, method: "POST public par ISIN ; historique VL natif Amundi ; dédoublonnage des lignes strictement identiques uniquement." }
     });
