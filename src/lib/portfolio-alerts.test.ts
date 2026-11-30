@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyThresholdSide, evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, validatePortfolioPositionDraft } from "./portfolio-alerts";
+import { classifyThresholdSide, evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, validatePortfolioPositionDraft, calculateSharesFromInvestment, validateDcaPlan } from "./portfolio-alerts";
 
 const thresholds = { lower: 90, upper: 110 };
 
@@ -142,5 +142,23 @@ describe("portfolio position creation", () => {
       isin: product.isin, quantity: "1", lower: "", upper: ""
     }, [product.isin.toLowerCase()]);
     expect(result).toEqual({ ok: false, error: "Cet ISIN est déjà présent dans le portefeuille." });
+  });
+});
+
+describe("amount-based portfolio entry and DCA", () => {
+  it("calculates fractional ETF shares from the actual execution amount and price", () => {
+    expect(calculateSharesFromInvestment(1000, 125)).toBe(8);
+    expect(calculateSharesFromInvestment(1000, 300)).toBeCloseTo(3.3333333333);
+  });
+  it("rejects non-positive or non-finite investment amounts and prices", () => {
+    expect(calculateSharesFromInvestment(0, 100)).toBeNull();
+    expect(calculateSharesFromInvestment(100, 0)).toBeNull();
+    expect(calculateSharesFromInvestment(Number.NaN, 100)).toBeNull();
+  });
+  it("validates DCA amount and real calendar start date", () => {
+    expect(validateDcaPlan(100, "2026-12-01")).toBe(true);
+    expect(validateDcaPlan(0, "2026-12-01")).toBe(false);
+    expect(validateDcaPlan(100, "2026-02-31")).toBe(false);
+    expect(validateDcaPlan(100, "01/12/2026")).toBe(false);
   });
 });
