@@ -479,7 +479,7 @@ function App() {
       setPortfolioError("Le montant du DCA doit être positif.");
       return;
     }
-    if (dcaAmount !== null && !/^\d{4}-\d{2}-\d{2}$/.test(portfolioDraft.dcaStartDate)) {
+    if (dcaAmount !== null && !validateDcaPlan(dcaAmount, portfolioDraft.dcaStartDate)) {
       setPortfolioError("Renseigne une date de début valide pour le DCA.");
       return;
     }
