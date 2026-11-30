@@ -4,7 +4,7 @@ const headers = {
   Accept: "application/json, text/plain, */*",
   "Content-Type": "application/json",
   Origin: "https://www.amundi-ee.com",
-  Referer: \`https://www.amundi-ee.com/epargnant/product/view/\${sampleIsin}\`,
+  Referer: "https://www.amundi-ee.com/epargnant/product/view/" + sampleIsin,
   "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.8; public FCPE source verification)"
 };
 const body = JSON.stringify({ fields: ["label", "isin", "shareCode", "navHistory"] });
@@ -31,7 +31,7 @@ async function postJson(url) {
 }
 
 // First ask Amundi to resolve the ISIN. Never infer a shareCode from another part.
-const isinUrl = \`\${baseUrl}/isin/\${sampleIsin}\`;
+const isinUrl = baseUrl + "/isin/" + sampleIsin;
 const byIsin = await postJson(isinUrl);
 const isinMatch = byIsin.payload ? findMatchingObject(byIsin.payload, sampleIsin) : null;
 console.log(JSON.stringify({
@@ -52,7 +52,7 @@ let resolvedShareCode = typeof isinMatch?.shareCode === "string" ? isinMatch.sha
 let history = Array.isArray(isinMatch?.navHistory) ? isinMatch.navHistory : null;
 let fullPayload = null;
 if (resolvedShareCode && (!history || history.length === 0)) {
-  const fullUrl = \`\${baseUrl}/full/\${encodeURIComponent(resolvedShareCode)}\`;
+  const fullUrl = baseUrl + "/full/" + encodeURIComponent(resolvedShareCode);
   const full = await postJson(fullUrl);
   fullPayload = full.payload;
   const fullMatch = full.payload ? findMatchingObject(full.payload, sampleIsin) : null;
@@ -73,7 +73,7 @@ if (resolvedShareCode && (!history || history.length === 0)) {
 }
 
 // Inspect the official page even if the ISIN resolver did not return a usable mapping.
-const pageUrl = \`https://www.amundi-ee.com/epargnant/product/view/\${sampleIsin}\`;
+const pageUrl = "https://www.amundi-ee.com/epargnant/product/view/" + sampleIsin;
 const pageResponse = await fetch(pageUrl, {
   headers: { Accept: "text/html,application/xhtml+xml,*/*", "User-Agent": headers["User-Agent"] },
   redirect: "follow", signal: AbortSignal.timeout(20000)
