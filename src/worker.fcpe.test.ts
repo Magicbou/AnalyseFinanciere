@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "./worker";
 
 const isin = "QS0009046184";
-const apiUrl = \`https://funds.amundi-ee.com/product-services/fdr/share/v3/isin/\${isin}\`;
+const apiUrl = "https://funds.amundi-ee.com/product-services/fdr/share/v3/isin/" + isin;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -26,7 +26,7 @@ describe("Amundi FCPE history Worker endpoint", () => {
     }));
 
     const response = await worker.fetch(
-      new Request(\`https://investpilot.test/api/fcpe/history?isin=\${isin}\`),
+      new Request("https://investpilot.test/api/fcpe/history?isin=" + isin),
       { ASSETS: { fetch: async request => new Response(request.url) } }
     );
     const body = await response.json() as any;
@@ -56,7 +56,7 @@ describe("Amundi FCPE history Worker endpoint", () => {
     }]), { status: 200, headers: { "Content-Type": "application/json" } })));
 
     const response = await worker.fetch(
-      new Request(\`https://investpilot.test/api/fcpe/history?isin=\${isin}\`),
+      new Request("https://investpilot.test/api/fcpe/history?isin=" + isin),
       { ASSETS: { fetch: async request => new Response(request.url) } }
     );
     const body = await response.json() as any;
