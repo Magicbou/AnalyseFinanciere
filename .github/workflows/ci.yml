@@ -440,6 +440,13 @@ jobs:
       - name: Commit compact verified FCPE summary to the feature branch
         shell: bash
         run: |
+          git fetch origin feat/amundi-fcpe-values
+          tested_sha="$(git rev-parse HEAD)"
+          remote_sha="$(git rev-parse origin/feat/amundi-fcpe-values)"
+          if [ "$remote_sha" != "$tested_sha" ]; then
+            echo "La branche a avancé depuis ce test ; le résumé sera produit par la CI du commit le plus récent."
+            exit 0
+          fi
           cp /tmp/amundi-fcpe-history-report/amundi-fcpe-history-summary.json data/amundi-epargne-salariale-history-summary.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -449,4 +456,7 @@ jobs:
             exit 0
           fi
           git commit -m "data(fcpe): refresh summary"
-          git push origin "HEAD:feat/amundi-fcpe-values"
+          git push origin "HEAD:feat/amundi-fcpe-values" || {
+            echo "La branche a avancé pendant la publication ; la CI suivante régénérera le résumé."
+            exit 0
+          }
