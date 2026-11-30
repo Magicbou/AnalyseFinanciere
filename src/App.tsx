@@ -5,7 +5,7 @@ import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, B
 import { matchesAmundiFilters, matchesAmundiSearch, isEuronextParisListing, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
 import type { EsmaFirdsListing } from "./lib/esma-firds";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
-import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, type ThresholdSide } from "./lib/portfolio-alerts";
+import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, validatePortfolioPositionDraft, type ThresholdSide } from "./lib/portfolio-alerts";
 
 type PortfolioPosition = {
   id: string;
@@ -455,22 +455,24 @@ function App() {
   useEffect(() => { if (portfolioGlobalSide) localStorage.setItem("investpilot.portfolio.globalSide", portfolioGlobalSide); else localStorage.removeItem("investpilot.portfolio.globalSide"); }, [portfolioGlobalSide]);
 
   const addPortfolioPosition = () => {
-    const product = catalog?.products.find(item => item.isin === portfolioDraft.isin);
-    const quantity = Number(portfolioDraft.quantity);
-    const lower = portfolioDraft.lower.trim() ? Number(portfolioDraft.lower) : null;
-    const upper = portfolioDraft.upper.trim() ? Number(portfolioDraft.upper) : null;
-    if (!product || !product.ticker) { setPortfolioError("Sélectionne un ETF du catalogue vérifié avec un ticker."); return; }
-    if (!Number.isFinite(quantity) || quantity <= 0) { setPortfolioError("La quantité doit être strictement positive."); return; }
-    if (lower !== null && (!Number.isFinite(lower) || lower <= 0)) { setPortfolioError("Le seuil bas doit être un prix positif."); return; }
-    if (upper !== null && (!Number.isFinite(upper) || upper <= 0)) { setPortfolioError("Le seuil haut doit être un prix positif."); return; }
-    if (lower !== null && upper !== null && lower >= upper) { setPortfolioError("Le seuil bas doit être inférieur au seuil haut."); return; }
-    if (portfolioPositions.some(position => position.isin === product.isin)) { setPortfolioError("Cet ISIN est déjà présent dans le portefeuille."); return; }
-    setPortfolioPositions(current => [...current, {
+    const product = catalog?.products.find(item => item.isin.toUpperCase() === portfolioDraft.isin.trim().toUpperCase());
+    const validation = validatePortfolioPositionDraft(
+      product,
+      portfolioDraft,
+      portfolioPositions.map(position => position.isin)
+    );
+    if (!validation.ok) { setPortfolioError(validation.error); return; }
+    if (!product) { setPortfolioError("Sélectionne un ETF du catalogue vérifié."); return; }
+    const position: PortfolioPosition = {
       id: product.isin + "-" + Date.now(), isin: product.isin, ticker: product.ticker,
       name: product.name, currency: product.currency || "Devise de part inconnue",
-      marketCurrency: null, quoteBasis: null, quantity,
-      lower, upper, lastQuote: null, lastQuoteDate: null, lastRetrievedAt: null, lastSide: null
-    }]);
+      marketCurrency: null, quoteBasis: null, quantity: validation.quantity,
+      lower: validation.lower, upper: validation.upper,
+      lastQuote: null, lastQuoteDate: null, lastRetrievedAt: null, lastSide: null
+    };
+    setPortfolioPositions(current => current.some(item => item.isin.toUpperCase() === position.isin.toUpperCase())
+      ? current
+      : [...current, position]);
     // A changed portfolio composition starts a new global monitoring baseline.
     setPortfolioGlobalSide(null);
     setPortfolioDraft({ isin:"", quantity:"", lower:"", upper:"" });
@@ -687,7 +689,7 @@ function App() {
       setLastRefreshAt(new Date().toISOString());
     } finally { setRefreshing(false); }
   };
-  useEffect(() => { if (page === "etfs" && catalog === null && !loading && !catalogError) void loadCatalog(); if (page === "assurance" && assuranceData === null && !assuranceLoading && !assuranceError) void loadAssuranceVie(); }, [page]);
+  useEffect(() => { if ((page === "etfs" || page === "portfolio") && catalog === null && !loading && !catalogError) void loadCatalog(); if (page === "assurance" && assuranceData === null && !assuranceLoading && !assuranceError) void loadAssuranceVie(); }, [page]);
 
   const filteredAssuranceContracts = useMemo(() => (assuranceData?.contracts ?? [])
     .filter(contract => [contract.name, contract.insurer, contract.distributor, contract.slug].some(value => value?.toLocaleLowerCase("fr-FR").includes(assuranceSearch.trim().toLocaleLowerCase("fr-FR"))))
@@ -961,7 +963,10 @@ function App() {
         <div className="portfolio-disclaimer"><CircleAlert size={16}/><span>Surveillance sur nouvelles clôtures quotidiennes disponibles, pas un flux temps réel. Le contrôle actuel rapproche l'ISIN/ticker du catalogue Amundi et le symbole Yahoo, mais la validation indépendante du MIC et de la devise de transaction reste incomplète : ces alertes locales sont expérimentales, pas des signaux certifiés. Les cours anciens, futurs, absents ou sans clôture brute/devise exploitable sont rejetés. Les emails ne sont pas activés.</span></div>
         <section className="portfolio-add-panel">
           <div className="section-heading"><div><span className="eyebrow">CONSTITUER LE PORTEFEUILLE</span><h3>Ajouter une position</h3></div></div>
-          {!catalog?<p className="muted small">Chargement du catalogue officiel nécessaire pour ajouter des ETF vérifiés.</p>:<div className="portfolio-add-grid">
+          {!catalog ? (catalogError
+            ? <div className="portfolio-catalog-error" role="alert"><p className="muted small">{catalogError}</p><button className="secondary-button" type="button" onClick={()=>void loadCatalog()} disabled={loading}>{loading?"Chargement…":"Réessayer le chargement du catalogue"}</button></div>
+            : <p className="muted small" role="status">{loading?"Chargement du catalogue officiel…":"Le catalogue officiel est nécessaire pour ajouter des ETF vérifiés."}</p>
+          ) : catalog.products.every(product => !product.ticker) ? <p className="muted small" role="status">Aucun ETF avec ticker vérifié n'est actuellement disponible. Réessaie plus tard.</p> : <div className="portfolio-add-grid">
             <label>ETF / ISIN<select value={portfolioDraft.isin} onChange={event=>setPortfolioDraft(current=>({...current,isin:event.target.value}))}><option value="">Choisir un ETF du catalogue</option>{catalog.products.filter(product=>product.ticker).map(product=><option key={product.isin} value={product.isin}>{product.name} · {product.isin} · {product.ticker}</option>)}</select></label>
             <label>Quantité détenue<input type="number" min="0" step="any" value={portfolioDraft.quantity} onChange={event=>setPortfolioDraft(current=>({...current,quantity:event.target.value}))} placeholder="Ex. 12"/></label>
             <label>Seuil bas (devise de cotation à confirmer)<input type="number" min="0" step="any" value={portfolioDraft.lower} onChange={event=>setPortfolioDraft(current=>({...current,lower:event.target.value}))} placeholder="Facultatif"/></label>
