@@ -20,6 +20,7 @@ type PortfolioPosition = {
   initialInvestment?: number | null;
   entryPrice?: number | null;
   dcaPlan?: { amount: number; frequency: "weekly" | "monthly"; startDate: string } | null;
+  purchases?: { id: string; date: string; amount: number; executionPrice: number; fees: number }[];
   lower: number | null;
   upper: number | null;
   lastQuote: number | null;
@@ -409,6 +410,8 @@ function App() {
   });
   const [portfolioDraft, setPortfolioDraft] = useState({ isin:"", mode:"shares" as "shares" | "amount", quantity:"", initialAmount:"", entryPrice:"", dcaAmount:"", dcaFrequency:"monthly" as "weekly" | "monthly", dcaStartDate:new Date().toISOString().slice(0,10), lower:"", upper:"" });
   const [portfolioError, setPortfolioError] = useState<string|null>(null);
+  const [purchaseDrafts, setPurchaseDrafts] = useState<Record<string,{date:string;amount:string;price:string;fees:string}>>({}); 
+  const [purchaseErrors, setPurchaseErrors] = useState<Record<string,string>>({});
   const [portfolioRefreshing, setPortfolioRefreshing] = useState(false);
   const [portfolioRefreshMessage, setPortfolioRefreshMessage] = useState<string|null>(null);
   const [portfolioGlobalLower, setPortfolioGlobalLower] = useState(() => localStorage.getItem("investpilot.portfolio.globalLower") || "");
@@ -491,6 +494,7 @@ function App() {
       valuationMode: portfolioDraft.mode,
       initialInvestment: amount,
       entryPrice,
+      purchases: amount !== null && entryPrice !== null ? [{ id: product.isin + "-initial", date: new Date().toISOString().slice(0,10), amount, executionPrice: entryPrice, fees: 0 }] : [],
       dcaPlan: dcaAmount !== null ? { amount: dcaAmount, frequency: portfolioDraft.dcaFrequency, startDate: portfolioDraft.dcaStartDate } : null,
       lower: validation.lower, upper: validation.upper,
       lastQuote: null, lastQuoteDate: null, lastRetrievedAt: null, lastSide: null
@@ -502,6 +506,25 @@ function App() {
     setPortfolioGlobalSide(null);
     setPortfolioDraft({ isin:"", mode:"shares", quantity:"", initialAmount:"", entryPrice:"", dcaAmount:"", dcaFrequency:"monthly", dcaStartDate:new Date().toISOString().slice(0,10), lower:"", upper:"" });
     setPortfolioError(null);
+  };
+
+  const addExecutedPurchase = (isin: string) => {
+    const draft = purchaseDrafts[isin] ?? { date: new Date().toISOString().slice(0,10), amount:"", price:"", fees:"0" };
+    const parse = (value:string) => Number(value.replace(/[\\s\\u00a0\\u202f]/g,"").replace(",", "."));
+    const amount=parse(draft.amount), price=parse(draft.price), fees=draft.fees.trim()?parse(draft.fees):0;
+    const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(draft.date) && Number.isFinite(Date.parse(draft.date+"T00:00:00Z")) && new Date(draft.date+"T00:00:00Z").toISOString().slice(0,10)===draft.date;
+    if (!validDate || !Number.isFinite(amount) || amount<=0 || !Number.isFinite(price) || price<=0 || !Number.isFinite(fees) || fees<0) {
+      setPurchaseErrors(current=>({...current,[isin]:"Date, montant, prix d'exécution ou frais invalides."}));
+      return;
+    }
+    const shares=calculateSharesFromInvestment(amount,price);
+    if (!shares) { setPurchaseErrors(current=>({...current,[isin]:"Impossible de calculer les parts acquises."})); return; }
+    setPortfolioPositions(current=>current.map(position=>position.isin!==isin?position:{
+      ...position, quantity:position.quantity+shares,
+      purchases:[...(position.purchases??[]),{id:isin+"-"+Date.now(),date:draft.date,amount,executionPrice:price,fees}]
+    }));
+    setPurchaseDrafts(current=>({...current,[isin]:{date:new Date().toISOString().slice(0,10),amount:"",price:"",fees:"0"}}));
+    setPurchaseErrors(current=>({...current,[isin]:""}));
   };
 
   const updatePortfolioThreshold = (isin: string, key: "lower" | "upper", raw: string) => {
@@ -1022,7 +1045,20 @@ function App() {
         <div className="portfolio-position-list">
           {portfolioPositions.map(position=><article className="portfolio-position" key={position.isin}>
             <div className="portfolio-position-heading"><div><strong>{position.name}</strong><small>{position.isin} · {position.ticker} · {position.quantity.toLocaleString("fr-FR",{maximumFractionDigits:8})} part(s){position.initialInvestment!==null&&position.initialInvestment!==undefined?" · investissement initial : "+position.initialInvestment.toLocaleString("fr-FR",{style:"currency",currency:"EUR"}):""} · devise de part : {position.currency}</small></div><button className="text-button" type="button" onClick={()=>{setPortfolioPositions(current=>current.filter(item=>item.isin!==position.isin));setPortfolioGlobalSide(null);}}>Retirer</button></div>
-            <div className="portfolio-position-data">{position.dcaPlan&&<div><span>DCA programmé</span><strong>{position.dcaPlan.amount.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})} · {position.dcaPlan.frequency==="monthly"?"mensuel":"hebdomadaire"}</strong><small>À partir du {position.dcaPlan.startDate} · versements futurs non comptabilisés dans la valorisation</small></div>}<div><span>Dernière clôture brute</span><strong>{position.lastQuote===null?"Non chargée":position.lastQuote.toLocaleString("fr-FR",{maximumFractionDigits:4})+" "+(position.marketCurrency??"devise inconnue")}</strong><small>{position.lastQuoteDate??"Aucune date"} · Source Yahoo Finance</small></div><div><span>Valeur de la ligne</span><strong>{position.lastQuote===null?"n.c.":(position.lastQuote*position.quantity).toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+(position.marketCurrency??"devise inconnue")}</strong></div><label>Seuil bas ({position.marketCurrency??"devise inconnue"})<input aria-label={"Seuil bas "+position.name} type="number" min="0" value={position.lower??""} onChange={event=>updatePortfolioThreshold(position.isin,"lower",event.target.value)}/></label><label>Seuil haut ({position.marketCurrency??"devise inconnue"})<input aria-label={"Seuil haut "+position.name} type="number" min="0" value={position.upper??""} onChange={event=>updatePortfolioThreshold(position.isin,"upper",event.target.value)}/></label></div>
+            <div className="portfolio-position-data"><div><span>Capital investi enregistré</span><strong>{(position.purchases??[]).reduce((sum,purchase)=>sum+purchase.amount+purchase.fees, position.purchases?.length?0:(position.initialInvestment??0)).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})}</strong><small>{(position.purchases??[]).length} achat(s) enregistré(s), frais inclus lorsqu'ils sont renseignés</small></div>{position.dcaPlan&&<div><span>DCA programmé</span><strong>{position.dcaPlan.amount.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})} · {position.dcaPlan.frequency==="monthly"?"mensuel":"hebdomadaire"}</strong><small>À partir du {position.dcaPlan.startDate} · versements futurs non comptabilisés dans la valorisation</small></div>}<div><span>Dernière clôture brute</span><strong>{position.lastQuote===null?"Non chargée":position.lastQuote.toLocaleString("fr-FR",{maximumFractionDigits:4})+" "+(position.marketCurrency??"devise inconnue")}</strong><small>{position.lastQuoteDate??"Aucune date"} · Source Yahoo Finance</small></div><div><span>Valeur de la ligne</span><strong>{position.lastQuote===null?"n.c.":(position.lastQuote*position.quantity).toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+(position.marketCurrency??"devise inconnue")}</strong></div><label>Seuil bas ({position.marketCurrency??"devise inconnue"})<input aria-label={"Seuil bas "+position.name} type="number" min="0" value={position.lower??""} onChange={event=>updatePortfolioThreshold(position.isin,"lower",event.target.value)}/></label><label>Seuil haut ({position.marketCurrency??"devise inconnue"})<input aria-label={"Seuil haut "+position.name} type="number" min="0" value={position.upper??""} onChange={event=>updatePortfolioThreshold(position.isin,"upper",event.target.value)}/></label></div>
+            <details className="portfolio-purchase-history">
+              <summary>Enregistrer un achat exécuté / consulter l'historique ({(position.purchases??[]).length})</summary>
+              <div className="portfolio-add-grid">
+                <label>Date d'exécution<input type="date" value={purchaseDrafts[position.isin]?.date ?? new Date().toISOString().slice(0,10)} onChange={event=>setPurchaseDrafts(current=>({...current,[position.isin]:{date:event.target.value,amount:current[position.isin]?.amount??"",price:current[position.isin]?.price??"",fees:current[position.isin]?.fees??"0"}}))}/></label>
+                <label>Montant investi (€)<input inputMode="decimal" value={purchaseDrafts[position.isin]?.amount??""} onChange={event=>setPurchaseDrafts(current=>({...current,[position.isin]:{date:current[position.isin]?.date??new Date().toISOString().slice(0,10),amount:event.target.value,price:current[position.isin]?.price??"",fees:current[position.isin]?.fees??"0"}}))}/></label>
+                <label>Prix d'exécution par part (€)<input inputMode="decimal" value={purchaseDrafts[position.isin]?.price??""} onChange={event=>setPurchaseDrafts(current=>({...current,[position.isin]:{date:current[position.isin]?.date??new Date().toISOString().slice(0,10),amount:current[position.isin]?.amount??"",price:event.target.value,fees:current[position.isin]?.fees??"0"}}))}/></label>
+                <label>Frais (€)<input inputMode="decimal" value={purchaseDrafts[position.isin]?.fees??"0"} onChange={event=>setPurchaseDrafts(current=>({...current,[position.isin]:{date:current[position.isin]?.date??new Date().toISOString().slice(0,10),amount:current[position.isin]?.amount??"",price:current[position.isin]?.price??"",fees:event.target.value}}))}/></label>
+                <button className="secondary-button" type="button" onClick={()=>addExecutedPurchase(position.isin)}>Enregistrer l'achat</button>
+              </div>
+              {purchaseErrors[position.isin]&&<p className="portfolio-error" role="alert">{purchaseErrors[position.isin]}</p>}
+              {(position.purchases??[]).length>0&&<ol>{[...(position.purchases??[])].sort((a,b)=>a.date.localeCompare(b.date)).map(purchase=><li key={purchase.id}>{purchase.date} · {purchase.amount.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})} · {purchase.executionPrice.toLocaleString("fr-FR",{maximumFractionDigits:6})} €/part · {calculateSharesFromInvestment(purchase.amount,purchase.executionPrice)?.toLocaleString("fr-FR",{maximumFractionDigits:8})} parts · frais {purchase.fees.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})}</li>)}</ol>}
+              <small>Chaque achat est ajouté aux parts détenues au prix d'exécution saisi. Le plan DCA reste prévisionnel et n'est jamais exécuté automatiquement.</small>
+            </details>
             <div className="portfolio-position-foot">{position.lastQuote===null?<span className="portfolio-state">En attente de cotation</span>:!isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate)?<span className="portfolio-state warning">Cours ancien — seuil non évalué</span>:(position.lastQuote!==null && isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate) ? classifyThresholdSide(position.lastQuote,{lower:position.lower,upper:position.upper}) : position.lastSide)==="below"?<span className="portfolio-state danger">Sous le seuil bas</span>:(position.lastQuote!==null && isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate) ? classifyThresholdSide(position.lastQuote,{lower:position.lower,upper:position.upper}) : position.lastSide)==="above"?<span className="portfolio-state warning">Au-dessus du seuil haut</span>:<span className="portfolio-state">Dans la fourchette</span>}<span>Dernière collecte : {position.lastRetrievedAt?new Date(position.lastRetrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
           </article>)}
           {!portfolioPositions.length&&<div className="history-empty">Aucune position enregistrée. Ajoute un ETF pour commencer à définir tes seuils.</div>}
