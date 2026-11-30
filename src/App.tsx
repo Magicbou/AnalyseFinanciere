@@ -467,14 +467,14 @@ function App() {
     );
     if (!validation.ok) { setPortfolioError(validation.error); return; }
     if (!product) { setPortfolioError("Sélectionne un ETF du catalogue vérifié."); return; }
-    const amount = portfolioDraft.mode === "amount" ? Number(portfolioDraft.initialAmount.replace(/[\\s\\u00a0]/g, "").replace(",", ".")) : null;
-    const entryPrice = portfolioDraft.mode === "amount" ? Number(portfolioDraft.entryPrice.replace(/[\\s\\u00a0]/g, "").replace(",", ".")) : null;
+    const amount = portfolioDraft.mode === "amount" ? Number(portfolioDraft.initialAmount.replace(/[\s\u00a0]/g, "").replace(",", ".")) : null;
+    const entryPrice = portfolioDraft.mode === "amount" ? Number(portfolioDraft.entryPrice.replace(/[\s\u00a0]/g, "").replace(",", ".")) : null;
     const calculatedShares = portfolioDraft.mode === "amount" && amount !== null && entryPrice !== null ? calculateSharesFromInvestment(amount, entryPrice) : null;
     if (portfolioDraft.mode === "amount" && calculatedShares === null) {
       setPortfolioError("Renseigne un montant initial et un prix d'achat unitaire strictement positifs.");
       return;
     }
-    const dcaAmount = portfolioDraft.dcaAmount.trim() ? Number(portfolioDraft.dcaAmount.replace(/[\\s\\u00a0]/g, "").replace(",", ".")) : null;
+    const dcaAmount = portfolioDraft.dcaAmount.trim() ? Number(portfolioDraft.dcaAmount.replace(/[\s\u00a0]/g, "").replace(",", ".")) : null;
     if (dcaAmount !== null && (!Number.isFinite(dcaAmount) || dcaAmount <= 0)) {
       setPortfolioError("Le montant du DCA doit être positif.");
       return;
