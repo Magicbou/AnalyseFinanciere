@@ -219,3 +219,68 @@ Une PR ne peut être proposée à la fusion que si :
 - les smoke tests post-déploiement sont prévus si un déploiement est ultérieurement autorisé.
 
 **Ce document ne constitue ni une validation des PR en cours, ni une autorisation de fusion ou de déploiement.**
+
+
+## 7. Revue approfondie des PR au 30 novembre 2026
+
+### PR #40 — Portefeuille / DCA (base `develop`)
+
+État GitHub observé : ouverte, non fusionnable à la consultation ; aucun workflow GitHub Actions associé au SHA de tête n'a été retourné par l'API consultée.
+
+Le diff couvre 38 fichiers et dépasse largement le seul portefeuille : Worker, historique ETF, référentiel ESMA FIRDS, catalogue Amundi, assurance-vie, sécurité, CI, configuration Cloudflare, scripts et migrations.
+
+**Blocages à traiter avant intégration :**
+- Deux fichiers portent le même préfixe de migration `0002` : `0002_assurance_vie_history.sql` et `0002_market_history_and_assurance_rates.sql`.
+- Des tables sont déclarées plusieurs fois avec des définitions différentes : `assurance_euro_rates` apparaît dans les migrations `0002_market_history_and_assurance_rates.sql` et `0003_assurance_history.sql` ; `etf_market_history` apparaît dans `0002_market_history_and_assurance_rates.sql` et `0004_etf_market_history.sql`. Les schémas ne sont pas identiques. Il faut consolider une seule définition canonique par table et renuméroter les migrations dans un ordre unique avant application sur D1.
+- La PR ajoute une configuration Worker séparée avec identifiant de compte Cloudflare, base D1 et cron. Vérifier la cohérence avec les environnements réels et le workflow de déploiement ; ne pas supposer que cette configuration est portable.
+- Les historiques ETF passent par Yahoo Finance. L'audit documentaire de la PR indique lui-même que les droits d'accès, de stockage, d'affichage et de redistribution restent à confirmer. Ce point reste bloquant pour certifier ou exploiter ces historiques en production.
+- Le portefeuille et les alertes sont enregistrés dans `localStorage` : pas de synchronisation, sauvegarde serveur ou récupération automatique sur un autre appareil. Cette limite doit être explicitement affichée à l'utilisateur.
+- Le moteur de valeur globale accepte uniquement des cours bruts EUR frais et de même date pour toutes les positions. C'est prudent, mais les positions en devises autres que l'EUR ne sont pas consolidées ; il faut une conversion FX datée et traçable avant de promettre une valeur totale multidevise.
+- Les achats saisis et les plans DCA doivent rester séparés : le plan futur ne doit jamais augmenter les quantités ni la valeur du portefeuille avant un achat réellement exécuté.
+
+**Décision :** ne pas fusionner #40 en l'état. Scinder si possible les changements transverses (catalogue, historique, assurance-vie, ESMA, configuration) du module portefeuille/DCA. Faire passer les tests, migrations D1 sur une base vierge et une base de test déjà migrée, et vérifier les droits des données avant réexamen.
+
+### PR #41 — Statuts qualité ETF (base `main`)
+
+État GitHub observé : ouverte, non fusionnée, CI terminée avec succès. Les étapes vérifiées dans le workflow incluent `npm ci`, `npm audit --audit-level=high`, typecheck, tests, contrôle du bulk ESMA réel, sonde POST Amundi, sonde ESMA FIRDS, build et smoke test Cloudflare.
+
+**Points positifs :**
+- Les statuts sont séparés par famille de données et par horizon de performance.
+- Une valeur publiée n'est pas assimilée à une série de marché certifiée.
+- Les performances absentes ne sont ni estimées ni interpolées.
+- Les tests couvrent notamment dates calendaires impossibles, ajouts manuels et rapprochement des cotations.
+
+**Limites restantes :**
+- La validation d'identité utilise le format ISIN à 12 caractères, pas le contrôle de clé ISIN (checksum).
+- Le statut de fiche « Vérifiée » est fondé sur la provenance Amundi, le format et la présence du nom ; il ne signifie pas que tous les attributs ou le ticker/MIC sont vérifiés.
+- La VL est déclarée publiée sur la base d'une valeur positive et d'une date valide, sans contrôle explicite de fraîcheur dans le module de qualité.
+- La PR cible `main`, alors que la branche de travail de référence est `develop`. Ne pas la retargeter sans comparer les deux bases et résoudre les dépendances.
+
+**Décision :** bonne amélioration de transparence ; à intégrer seulement après alignement de base et ajout de contrôles checksum/fraîcheur ou libellés explicitant exactement le niveau de validation.
+
+### PR #42 — Historique FCPE Amundi (base `main`, brouillon)
+
+État GitHub observé : ouverte en brouillon, CI terminée avec succès. Le workflow a exécuté le typecheck, les tests, l'audit npm, les sondes Amundi/ESMA, le build, le smoke test et le script d'import FCPE. L'import produit un artefact CI séparé ; il ne modifie pas le référentiel de production.
+
+**Résultat réel de l'artefact du 30 novembre 2026 :**
+- 68 parts/ISIN examinés.
+- 62 correspondances vérifiées (91,2 %), 6 non vérifiées, 0 indisponible.
+- 120 721 observations de VL conservées pour les 62 correspondances vérifiées.
+- Les 62 historiques vérifiés sont en EUR ; la période la plus ancienne commence le 1er décembre 2016.
+- Les six non vérifiées : cinq ISIN absents de la réponse Amundi ; un libellé Amundi différent du fonds attendu (`QS0009130087`). Aucune correspondance ne doit être devinée.
+- Trois historiques vérifiés ont toutefois une dernière VL ancienne au regard de la date de collecte : deux au 24 février 2026 et un au 4 juillet 2024.
+
+**Point bloquant de qualité :** la fonction `verifyProduct` contrôle les dates, les valeurs, la devise et les doublons, mais ne rejette pas explicitement un historique dont la dernière VL est trop ancienne. Ainsi, « verified » signifie que la correspondance et les observations sont structurellement cohérentes ; cela ne signifie pas que la dernière VL est fraîche. Il faut ajouter un statut de fraîcheur indépendant (par exemple `fresh`, `stale`, `unknown`) et conserver l'historique ancien sans le présenter comme une VL actuelle.
+
+Le calcul de performance n'interpole pas les données et exige un point de départ à moins de 10 jours de l'anniversaire visé : c'est une bonne règle de prudence. Il faut néanmoins afficher explicitement les dates de début et de fin de chaque calcul et distinguer performance cumulée et annualisée.
+
+**Décision :** résultat très prometteur pour le chantier FCPE, mais ne pas importer automatiquement les 62 lignes dans le catalogue actif. Produire un rapport durable, intégrer le statut de fraîcheur, conserver les six non-résolues en anomalie, puis soumettre les données à une revue instrument par instrument. La PR cible `main` : alignement de base nécessaire avant intégration dans `develop`.
+
+### 7.4 Ordre de traitement immédiat
+
+1. Clarifier les bases de branche et les dépendances entre #40, #41 et #42.
+2. Traiter les migrations D1 conflictuelles et la configuration Worker de #40.
+3. Valider les droits d'utilisation des historiques Yahoo ou choisir une source autorisée.
+4. Ajouter fraîcheur indépendante aux historiques FCPE ; isoler les six ISIN non résolus.
+5. Intégrer le statut qualité ETF de #41 sur la bonne base, avec checksum ISIN et fraîcheur.
+6. Rejouer l'ensemble de la CI et les smoke tests sur une branche d'intégration dédiée ; aucun déploiement sans accord explicite.
