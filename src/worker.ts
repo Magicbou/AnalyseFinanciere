@@ -1,4 +1,5 @@
 import { normalizeEsmaFirdsListings } from "./lib/esma-firds";
+import salarySeed from "../data/amundi-epargne-salariale-verified.json";
 import { fetchWithRetry } from "./lib/retry-fetch";
 
 const APP_VERSION = "0.8.1";
@@ -502,6 +503,130 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
   }
 }
 
+
+
+
+function normalizeFcpeLabel(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+}
+
+function findAmundiFcpeMatches(value: unknown, isin: string, matches: Record<string, unknown>[] = [], seen = new Set<object>()): Record<string, unknown>[] {
+  if (!value || typeof value !== "object" || seen.has(value as object)) return matches;
+  seen.add(value as object);
+  if (!Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    const isinEntry = Object.entries(record).find(([key]) => key.toLowerCase() === "isin");
+    if (String(isinEntry?.[1] ?? "").toUpperCase() === isin) matches.push(record);
+  }
+  for (const child of Object.values(value as Record<string, unknown>)) {
+    findAmundiFcpeMatches(child, isin, matches, seen);
+  }
+  return matches;
+}
+
+async function getAmundiFcpeHistory(request: Request): Promise<Response> {
+  const isin = (new URL(request.url).searchParams.get("isin") || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{12}$/.test(isin)) return json({ status: "invalid_isin", isin: isin || null }, 400);
+
+  const expected = salarySeed.products.find(product => product.isin === isin);
+  if (!expected) return json({ status: "not_in_fcpe_catalog", isin }, 404);
+
+  const sourceUrl = "https://funds.amundi-ee.com/product-services/fdr/share/v3/isin/" + encodeURIComponent(isin);
+  const retrievedAt = new Date().toISOString();
+  try {
+    const response = await fetch(sourceUrl, {
+      method: "POST",
+      headers: {
+        Accept: "application/json, text/plain, */*",
+        "Content-Type": "application/json",
+        Origin: "https://www.amundi-ee.com",
+        Referer: "https://www.amundi-ee.com/epargnant/product/view/" + isin,
+        "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.8; public FCPE history)"
+      },
+      body: JSON.stringify({ fields: ["label", "isin", "shareCode", "navHistory"] }),
+      signal: AbortSignal.timeout(25000)
+    });
+    if (!response.ok) {
+      return json({ status: "source_unavailable", isin, source: sourceUrl, httpStatus: response.status, retrievedAt }, 502);
+    }
+
+    const payload: unknown = await response.json();
+    const matches = findAmundiFcpeMatches(payload, isin);
+    if (matches.length !== 1) {
+      return json({
+        status: "history_unavailable",
+        isin,
+        expectedName: expected.name,
+        reason: matches.length === 0 ? "ISIN absent de la réponse publique Amundi." : "Plusieurs objets Amundi portent le même ISIN.",
+        source: sourceUrl,
+        retrievedAt
+      }, 404);
+    }
+
+    const share = matches[0];
+    const label = String(share.label ?? "").trim();
+    if (!label || !normalizeFcpeLabel(label).startsWith(normalizeFcpeLabel(expected.name))) {
+      return json({ status: "identity_mismatch", isin, expectedName: expected.name, returnedLabel: label || null, source: sourceUrl, retrievedAt }, 409);
+    }
+    if (!share.shareCode || !Array.isArray(share.navHistory) || share.navHistory.length === 0) {
+      return json({ status: "history_unavailable", isin, label, reason: "Code technique ou historique VL absent.", source: sourceUrl, retrievedAt }, 404);
+    }
+
+    const observationsByDate = new Map<string, { date: string; value: number; currency: string }>();
+    const currencies = new Set<string>();
+    const conflicts: Array<{ date: string; first: unknown; duplicate: unknown }> = [];
+    for (const raw of share.navHistory) {
+      const item = raw as Record<string, unknown>;
+      const date = String(item.date ?? "");
+      const value = Number(item.value);
+      const currencyRecord = item.currency && typeof item.currency === "object" ? item.currency as Record<string, unknown> : {};
+      const currency = String(currencyRecord.iso3Code ?? "").toUpperCase();
+      const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + "T00:00:00.000Z") : null;
+      if (!parsedDate || !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date || !Number.isFinite(value) || value <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+        return json({ status: "invalid_history", isin, label, reason: "Date, VL ou devise invalide dans l'historique Amundi.", source: sourceUrl, retrievedAt }, 502);
+      }
+      currencies.add(currency);
+      const observation = { date, value, currency };
+      const previous = observationsByDate.get(date);
+      if (!previous) observationsByDate.set(date, observation);
+      else if (previous.value !== value || previous.currency !== currency) conflicts.push({ date, first: previous, duplicate: observation });
+    }
+
+    if (currencies.size !== 1 || conflicts.length) {
+      return json({
+        status: "ambiguous_history",
+        isin,
+        label,
+        currencies: [...currencies],
+        conflictingDates: conflicts.slice(0, 10).map(item => item.date),
+        source: sourceUrl,
+        retrievedAt
+      }, 502);
+    }
+
+    const observations = [...observationsByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+    const latest = observations.at(-1)!;
+    const first = observations[0];
+    return json({
+      status: "ok",
+      isin,
+      expectedName: expected.name,
+      label,
+      shareClass: expected.shareClass,
+      shareCode: String(share.shareCode),
+      currency: [...currencies][0],
+      latestNav: latest.value,
+      latestNavDate: latest.date,
+      firstNavDate: first.date,
+      observationCount: observations.length,
+      duplicateRowsRemoved: share.navHistory.length - observations.length,
+      observations,
+      source: { provider: "Amundi Épargne Salariale", url: sourceUrl, retrievedAt, method: "POST public par ISIN ; historique VL natif Amundi ; dédoublonnage des lignes strictement identiques uniquement." }
+    });
+  } catch (error) {
+    return json({ status: "source_unavailable", isin, source: sourceUrl, retrievedAt, message: error instanceof Error ? error.message : "Erreur de lecture Amundi." }, 502);
+  }
+}
 
 
 const YAHOO_EXCHANGE_SUFFIXES: Record<string, string> = {
@@ -1214,6 +1339,7 @@ export default {
         return json({ status: "ok", service: "investpilot-api", version: APP_VERSION, timestamp: new Date().toISOString() });
       }
       if (url.pathname === "/api/catalog/amundi") return getAmundiCatalog(request);
+      if (url.pathname === "/api/fcpe/history") return getAmundiFcpeHistory(request);
       if (url.pathname === "/api/market/fx") return getEcbFx();
       if (url.pathname === "/api/assurance-vie/contracts") return getAssuranceVieContracts(env);
       if (url.pathname === "/api/assurance-vie/history") return getAssuranceVieHistory(request, env);
