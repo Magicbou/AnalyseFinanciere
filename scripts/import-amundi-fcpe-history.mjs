@@ -104,20 +104,22 @@ async function fetchWithRetry(url, attempts = 3) {
 function verifyProduct(product, payload) {
   const matches = findMatchingObjects(payload, product.isin);
   if (matches.length !== 1) {
-    return { status: "unverified", reason: matches.length === 0 ? "ISIN absent de la réponse Amundi." : "Plusieurs objets Amundi portent le même ISIN.", observations: [] };
+    return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: matches.length === 0 ? "ISIN absent de la réponse Amundi." : "Plusieurs objets Amundi portent le même ISIN.", observations: [] };
   }
   const share = matches[0];
   const label = String(share.label ?? "").trim();
   if (!label || !normalize(label).startsWith(normalize(product.name))) {
-    return { status: "unverified", reason: "Libellé Amundi différent du fonds/part attendu.", label: label || null, observations: [] };
+    return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: "Libellé Amundi différent du fonds/part attendu.", label: label || null, observations: [] };
   }
   if (!share.shareCode || !Array.isArray(share.navHistory) || share.navHistory.length === 0) {
-    return { status: "unverified", reason: "Code technique ou historique VL absent.", label, shareCode: share.shareCode ?? null, observations: [] };
+    return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: "Code technique ou historique VL absent.", label, shareCode: share.shareCode ?? null, observations: [] };
   }
 
   const currencies = new Set();
-  const observations = [];
+  const observationsByDate = new Map();
   const invalidRows = [];
+  const conflictingDuplicates = [];
+  let duplicateRowsRemoved = 0;
   for (const item of share.navHistory) {
     const date = item?.date;
     const value = Number(item?.value);
@@ -127,22 +129,35 @@ function verifyProduct(product, payload) {
       continue;
     }
     currencies.add(currency);
-    observations.push({ date, value, currency });
+    const observation = { date, value, currency };
+    const existing = observationsByDate.get(date);
+    if (!existing) observationsByDate.set(date, observation);
+    else if (existing.value === value && existing.currency === currency) duplicateRowsRemoved++;
+    else conflictingDuplicates.push({ date, first: existing, duplicate: observation });
   }
 
   if (invalidRows.length) {
-    return { status: "unverified", reason: "Au moins une observation contient une date, une VL ou une devise invalide.", label, shareCode: String(share.shareCode), rawObservationCount: share.navHistory.length, invalidObservationCount: invalidRows.length, observations: [] };
+    return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: "Au moins une observation contient une date, une VL ou une devise invalide.", label, shareCode: String(share.shareCode), rawObservationCount: share.navHistory.length, invalidObservationCount: invalidRows.length, observations: [] };
   }
   if (currencies.size !== 1) {
-    return { status: "unverified", reason: "Devise absente ou incohérente dans l'historique.", label, shareCode: String(share.shareCode), currencies: [...currencies], observations: [] };
+    return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: "Devise absente ou incohérente dans l'historique.", label, shareCode: String(share.shareCode), currencies: [...currencies], observations: [] };
   }
 
-  observations.sort((a, b) => a.date.localeCompare(b.date));
-  const duplicateDates = observations.filter((item, index) => index > 0 && item.date === observations[index - 1].date).map(item => item.date);
-  if (duplicateDates.length) {
-    return { status: "unverified", reason: "Dates de VL dupliquées.", label, shareCode: String(share.shareCode), duplicateDates: [...new Set(duplicateDates)], observations: [] };
+  if (conflictingDuplicates.length) {
+    return {
+      status: "unverified",
+      isin: product.isin,
+      expectedName: product.name,
+      expectedShareClass: product.shareClass ?? null,
+      reason: "Plusieurs VL différentes sont publiées pour une même date.",
+      label,
+      shareCode: String(share.shareCode),
+      conflictingDuplicateSamples: conflictingDuplicates.slice(0, 5),
+      observations: []
+    };
   }
 
+  const observations = [...observationsByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   const latest = observations.at(-1);
   const first = observations[0];
   const performances = {
@@ -162,6 +177,8 @@ function verifyProduct(product, payload) {
     latestNavDate: latest.date,
     firstNavDate: first.date,
     observationCount: observations.length,
+    duplicateRowsRemoved,
+    rawObservationCount: share.navHistory.length,
     performances,
     observations
   };
