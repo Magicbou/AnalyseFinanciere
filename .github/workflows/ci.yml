@@ -374,7 +374,7 @@ jobs:
       - name: Sonde API publique Amundi FCPE (historique VL)
         run: node scripts/probe-amundi-fcpe-api.mjs
       - name: Importer et vérifier les historiques FCPE publics (sans modifier le catalogue)
-        run: node scripts/import-amundi-fcpe-history.mjs --output /tmp/amundi-fcpe-history.json
+        run: node scripts/import-amundi-fcpe-history.mjs --output /tmp/amundi-fcpe-history.json --summary-output /tmp/amundi-fcpe-history-summary.json
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
@@ -418,5 +418,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: amundi-fcpe-history-report
-          path: /tmp/amundi-fcpe-history.json
+          path: |
+            /tmp/amundi-fcpe-history.json
+            /tmp/amundi-fcpe-history-summary.json
           retention-days: 7
