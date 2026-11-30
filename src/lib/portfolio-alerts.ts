@@ -188,3 +188,15 @@ export function validatePortfolioPositionDraft(
   }
   return { ok: true, quantity, lower, upper };
 }
+
+export function calculateSharesFromInvestment(amount: number, executionPrice: number): number | null {
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(executionPrice) || executionPrice <= 0) return null;
+  const shares = amount / executionPrice;
+  return Number.isFinite(shares) && shares > 0 ? shares : null;
+}
+
+export function validateDcaPlan(amount: number, startDate: string): boolean {
+  if (!Number.isFinite(amount) || amount <= 0 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)) return false;
+  const parsed = new Date(startDate + "T00:00:00Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === startDate;
+}
