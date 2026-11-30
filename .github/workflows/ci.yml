@@ -423,7 +423,7 @@ jobs:
             /tmp/amundi-fcpe-history-summary.json
           retention-days: 7
       - name: Commit compact verified FCPE summary to the feature branch
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/amundi-fcpe-values' && !contains(github.event.head_commit.message, 'data(fcpe): refresh summary') }}
+        if: "${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/amundi-fcpe-values' && !contains(github.event.head_commit.message, 'data(fcpe): refresh summary') }}"
         shell: bash
         run: |
           cp /tmp/amundi-fcpe-history-summary.json data/amundi-epargne-salariale-history-summary.json
