@@ -607,6 +607,14 @@ async function getAmundiFcpeHistory(request: Request): Promise<Response> {
     const observations = [...observationsByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
     const latest = observations.at(-1)!;
     const first = observations[0];
+    const todayUtc = retrievedAt.slice(0, 10);
+    const latestNavAgeDays = Math.floor(
+      (Date.parse(todayUtc + "T00:00:00.000Z") - Date.parse(latest.date + "T00:00:00.000Z")) / 86400000
+    );
+    if (!Number.isFinite(latestNavAgeDays) || latestNavAgeDays < 0) {
+      return json({ status: "invalid_history", isin, label, latestNavDate: latest.date, reason: "La dernière VL est datée dans le futur.", source: sourceUrl, retrievedAt }, 502);
+    }
+    const freshness = latestNavAgeDays <= 30 ? "fresh" : "stale";
     return json({
       status: "ok",
       isin,
@@ -617,6 +625,9 @@ async function getAmundiFcpeHistory(request: Request): Promise<Response> {
       currency: [...currencies][0],
       latestNav: latest.value,
       latestNavDate: latest.date,
+      latestNavAgeDays,
+      freshness,
+      freshnessPolicy: "Fraîche si la dernière VL date de 30 jours calendaires maximum ; historique conservé mais signalé ancien au-delà.",
       firstNavDate: first.date,
       observationCount: observations.length,
       duplicateRowsRemoved: share.navHistory.length - observations.length,
