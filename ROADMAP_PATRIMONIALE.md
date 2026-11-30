@@ -351,7 +351,7 @@ Le job de rafraîchissement automatique du résumé n'est exécuté que sur un �
 
 La tête de code `52f2a95a` a passé l'intégralité de la CI : audit npm, typecheck, tests, contrôles réels ESMA/Amundi, import FCPE, build, smoke test Cloudflare et publication des artefacts. Les tests incluent le fallback CA ELS pour les parts PER CA, mais ce fallback reste validé par mocks ; les cinq ISIN concernés ne sont pas encore confirmés par une correspondance réelle dans le rapport d'import global.
 
-Le job séparé de publication a ensuite généré le commit `975bb6fe` (`data(fcpe): refresh summary`) et ajouté `data/amundi-epargne-salariale-history-summary.json` à la branche. Ce résumé est daté du 30 novembre 2026 à 19:38 UTC et confirme :
+Le job séparé de publication a ensuite généré le commit `975bb6fe` (`data(fcpe): refresh summary`) et ajouté `data/amundi-epargne-salariale-history-summary.json` à la branche. Ce résumé est daté du 30 novembre 2026 à 19:41 UTC et confirme :
 - 63 vérifiées / 68 ;
 - 60 fraîches ;
 - 3 anciennes ;
@@ -372,3 +372,6 @@ La tête `38e63fa8` ajoute deux contrôles :
 Tests dédiés ajoutés : rejet d'une devise source différente de la devise attendue et vérification des calculs cumulés/annualisés. Sur le workflow CI de cette tête, audit npm, typecheck, tests, contrôles réels ESMA/Amundi, import FCPE et build sont passés ; le smoke test Cloudflare était encore en cours à la dernière consultation.
 
 Ces calculs sont des variations mathématiques de VL. Ils ne doivent pas être présentés comme une performance totale officielle si les distributions éventuelles ne sont pas incluses. La règle des 10 jours et le seuil de fraîcheur de 30 jours restent des conventions explicites de l'application.
+
+
+Le résumé FCPE a été rafraîchi une nouvelle fois après la CI complète ; la couverture reste inchangée à 63 vérifiées, 60 fraîches, 3 anciennes et 5 non vérifiées. Le commit de rafraîchissement le plus récent est `bdb50002`.
