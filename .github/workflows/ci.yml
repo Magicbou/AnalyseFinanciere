@@ -371,6 +371,8 @@ jobs:
             }, null, 2));
           })().catch(error => { console.error(error?.stack || error); process.exit(1); });
           NODE
+      - name: Sonde publique des historiques FCPE Amundi
+        run: node scripts/probe-amundi-fcpe-source.mjs
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
