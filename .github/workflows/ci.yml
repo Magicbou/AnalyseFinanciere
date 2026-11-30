@@ -373,6 +373,8 @@ jobs:
           NODE
       - name: Sonde publique des historiques FCPE Amundi
         run: node scripts/probe-amundi-fcpe-source.mjs
+      - name: Sonde API publique Amundi FCPE (historique VL)
+        run: node scripts/probe-amundi-fcpe-api.mjs
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
