@@ -133,3 +133,58 @@ export function resolveGlobalPortfolioValue(
     ? { value, currency: "EUR", quoteDate }
     : null;
 }
+
+
+export interface PortfolioProductForPosition {
+  isin: string;
+  ticker: string;
+  name: string;
+  currency?: string | null;
+}
+
+export interface PortfolioPositionDraft {
+  isin: string;
+  quantity: string;
+  lower: string;
+  upper: string;
+}
+
+export type PortfolioPositionDraftValidation =
+  | { ok: true; quantity: number; lower: number | null; upper: number | null }
+  | { ok: false; error: string };
+
+function parsePositiveAmount(raw: string, required: boolean): number | null | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return required ? undefined : null;
+  if (!/^\d+(?:[.,]\d+)?$/.test(trimmed)) return undefined;
+  const value = Number(trimmed.replace(",", "."));
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+export function validatePortfolioPositionDraft(
+  product: PortfolioProductForPosition | undefined,
+  draft: PortfolioPositionDraft,
+  existingIsins: string[]
+): PortfolioPositionDraftValidation {
+  if (!product || !product.ticker?.trim() || !product.isin?.trim()) {
+    return { ok: false, error: "Sélectionne un ETF du catalogue vérifié avec un ticker." };
+  }
+  if (product.isin.toUpperCase() !== draft.isin.trim().toUpperCase()) {
+    return { ok: false, error: "L'ETF sélectionné n'est plus disponible. Recharge le catalogue puis réessaie." };
+  }
+  const quantity = parsePositiveAmount(draft.quantity, true);
+  if (quantity === undefined || quantity === null) {
+    return { ok: false, error: "La quantité doit être un nombre strictement positif." };
+  }
+  const lower = parsePositiveAmount(draft.lower, false);
+  if (lower === undefined) return { ok: false, error: "Le seuil bas doit être un prix positif." };
+  const upper = parsePositiveAmount(draft.upper, false);
+  if (upper === undefined) return { ok: false, error: "Le seuil haut doit être un prix positif." };
+  if (lower !== null && upper !== null && lower >= upper) {
+    return { ok: false, error: "Le seuil bas doit être inférieur au seuil haut." };
+  }
+  if (existingIsins.some(isin => isin.trim().toUpperCase() === product.isin.toUpperCase())) {
+    return { ok: false, error: "Cet ISIN est déjà présent dans le portefeuille." };
+  }
+  return { ok: true, quantity, lower, upper };
+}
