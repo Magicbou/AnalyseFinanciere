@@ -1,30 +1,73 @@
-const sampleIsins = ["QS0009102334", "QS0009084227", "FR0014001B73"];
-const terms = [
-  "ezjscore", "ProxyProductSheetFront", "object_graphiquehistovl", "graphiquehistovl",
-  "fpPerfglissanteclassique", "GLB_ProductId", "productId", "ISIN", "api/",
-  "drupalSettings", "window.settings", "chartData", "NAV", "valeurLiquidative",
-  "Valeur liquidative", "Performances", "tab_2", "tab_3", "Ajax"
+const sampleIsins = [
+  "QS0009084227",
+  "QS0009109305",
+  "FR0014001DG3",
+  "QS0009102334",
+  "QS0009102326",
+  "FR0014001AM7",
+  "QS0009080720",
+  "QS0009106012"
 ];
-for (const isin of sampleIsins) {
-  const url = `https://www.amundi-ee.com/epargnant/product/view/${isin}`;
-  const response = await fetch(url, {
-    headers: {
-      Accept: "text/html,application/xhtml+xml,*/*",
-      "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.8; public FCPE source verification)"
-    },
-    signal: AbortSignal.timeout(20000)
-  });
-  const html = await response.text();
-  const scripts = [...html.matchAll(/<script\b[^>]*src=["']([^"']+)["']/gi)].map(match => match[1]);
-  const matches = [];
-  for (const term of terms) {
-    const index = html.toLowerCase().indexOf(term.toLowerCase());
-    if (index >= 0) matches.push({term, snippet: html.slice(Math.max(0, index - 180), Math.min(html.length, index + 420)).replace(/\s+/g, " ")});
+
+const sources = [
+  {
+    name: "amundi-fr-product",
+    url: isin => `https://www.amundi.fr/fr_part/product/view/${isin}`,
+    kind: "html"
+  },
+  {
+    name: "caceis-validated-inventory",
+    url: isin => `https://www.societegeneralegestion.fr/product-services/product-documents/document/v1/download/monthly-account-inv/${isin}/FRA/FRA?inline=`,
+    kind: "pdf"
+  },
+  {
+    name: "amundi-monthly-retail",
+    url: isin => `https://www.amundi.fr/dl/doc/monthly-factsheet/${isin}/FRA/FRA/RETAIL/AMUNDI/20261031?inline=`,
+    kind: "pdf"
+  },
+  {
+    name: "amundi-monthly-institutional",
+    url: isin => `https://www.amundi.fr/dl/doc/monthly-factsheet/${isin}/FRA/FRA/INSTITUTIONNEL/AMUNDI/20261031?inline=`,
+    kind: "pdf"
   }
-  console.log(JSON.stringify({
-    isin, status: response.status, finalUrl: response.url, bytes: html.length,
-    title: html.match(/<title[^>]*>(.*?)<\/title>/i)?.[1] ?? null,
-    scripts, matches
-  }));
-  if (!response.ok || html.length < 5000) throw new Error(`Public Amundi factsheet unavailable for ${isin}: HTTP ${response.status}`);
+];
+
+let htmlWithFinancialFields = 0;
+let pdfSources = 0;
+for (const isin of sampleIsins) {
+  for (const source of sources) {
+    try {
+      const url = source.url(isin);
+      const response = await fetch(url, {
+        headers: {
+          Accept: source.kind === "pdf" ? "application/pdf,*/*" : "text/html,application/xhtml+xml,*/*",
+          "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.8; public FCPE source verification)"
+        },
+        redirect: "follow",
+        signal: AbortSignal.timeout(20000)
+      });
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const prefix = new TextDecoder().decode(bytes.slice(0, Math.min(bytes.length, 2000)));
+      const isPdf = prefix.startsWith("%PDF-");
+      const content = source.kind === "html" ? new TextDecoder().decode(bytes) : prefix;
+      const hasNav = /valeur liquidative|valeurs liquidatives/i.test(content);
+      const hasPerformance = /performance ytd|performances glissantes|performance annualis[eé]e/i.test(content);
+      if (source.kind === "html" && response.ok && (hasNav || hasPerformance)) htmlWithFinancialFields++;
+      if (source.kind === "pdf" && response.ok && isPdf) pdfSources++;
+      console.log(JSON.stringify({
+        isin, source: source.name, status: response.status, finalUrl: response.url,
+        contentType: response.headers.get("content-type"), bytes: bytes.length, isPdf,
+        hasNav, hasPerformance, prefix: prefix.slice(0, 360).replace(/\s+/g, " ")
+      }));
+    } catch (error) {
+      console.log(JSON.stringify({
+        isin, source: source.name,
+        error: error instanceof Error ? error.message : String(error)
+      }));
+    }
+  }
+}
+console.log(JSON.stringify({summary:{sampleCount:sampleIsins.length,htmlWithFinancialFields,pdfSources}}));
+if (!htmlWithFinancialFields && !pdfSources) {
+  throw new Error("Aucune source publique Amundi/CACEIS n'a renvoyé de donnée financière structurée sur l'échantillon.");
 }
