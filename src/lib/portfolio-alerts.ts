@@ -205,7 +205,7 @@ export function validateDcaPlan(amount: number, startDate: string): boolean {
 export type ExecutedPurchase = { id: string; date: string; amount: number; executionPrice: number; fees: number };
 
 export function validateExecutedPurchase(purchase: Omit<ExecutedPurchase, "id">): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(purchase.date)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(purchase.date)) return false;
   const parsed = new Date(purchase.date + "T00:00:00Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === purchase.date
     && Number.isFinite(purchase.amount) && purchase.amount > 0
