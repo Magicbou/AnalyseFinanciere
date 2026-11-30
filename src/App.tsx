@@ -441,7 +441,8 @@ function App() {
   const [dashboardHistoryPeriods, setDashboardHistoryPeriods] = useState<Record<string,MarketPeriod>>({});
   const [assuranceHistorySlug, setAssuranceHistorySlug] = useState<string|null>(null);
   const [assuranceHistoryBySlug,setAssuranceHistoryBySlug]=useState<Record<string,AssuranceHistoryResponse>>({});
-  const [assuranceHistoryLoadingSlug,setAssuranceHistoryLoadingSlug]=useState<string|null>(null);
+  const [assuranceHistoryLoadingBySlug,setAssuranceHistoryLoadingBySlug]=useState<Record<string,boolean>>({});
+  const [assuranceHistoryErrorBySlug,setAssuranceHistoryErrorBySlug]=useState<Record<string,string>>({});
   const loadFx = async () => { setFxLoading(true); setFxError(null); try { const response = await fetch("/api/market/fx", {headers:{Accept:"application/json"}}); const data = await response.json(); if (!response.ok) throw new Error("Source BCE indisponible"); setFxData(data); } catch (error) { setFxError(error instanceof Error ? error.message : "Source BCE indisponible"); } finally { setFxLoading(false); } };
   useEffect(() => { void refreshAll(); }, []);
   useEffect(() => { localStorage.setItem("investpilot.manualEtfs", JSON.stringify(manualProducts)); }, [manualProducts]);
@@ -643,19 +644,29 @@ function App() {
       setCatalogError(error instanceof Error ? error.message : "Erreur inconnue lors du chargement.");
     } finally { setLoading(false); }
   };
-  const toggleAssuranceHistory = async (slug:string) => {
-    if (assuranceHistorySlug===slug) { setAssuranceHistorySlug(null); return; }
-    setAssuranceHistorySlug(slug);
-    if (assuranceHistoryBySlug[slug]) return;
-    setAssuranceHistoryLoadingSlug(slug);
+  const loadAssuranceHistory = async (slug:string) => {
+    if (assuranceHistoryLoadingBySlug[slug]) return;
+    setAssuranceHistoryLoadingBySlug(current=>({...current,[slug]:true}));
+    setAssuranceHistoryErrorBySlug(current=>{const next={...current};delete next[slug];return next;});
     try {
-      const response=await fetch("/api/assurance-vie/history?slug="+encodeURIComponent(slug),{headers:{Accept:"application/json"}});
+      const response=await fetch("/api/assurance-vie/history?slug="+encodeURIComponent(slug),{headers:{Accept:"application/json"},cache:"no-store"});
       const data=await response.json() as AssuranceHistoryResponse;
-      if (!response.ok || data.status!=="ok") throw new Error(data.message??"Historique D1 indisponible.");
+      if (!response.ok || data.status!=="ok" || !Array.isArray(data.observations)) {
+        throw new Error(data.message??"Historique D1 indisponible.");
+      }
       setAssuranceHistoryBySlug(current=>({...current,[slug]:data}));
     } catch(error) {
-      setAssuranceHistoryBySlug(current=>({...current,[slug]:{status:"unavailable",message:error instanceof Error?error.message:"Historique D1 indisponible."}}));
-    } finally { setAssuranceHistoryLoadingSlug(null); }
+      // Only successful responses are cached: a temporary D1 outage must remain retryable.
+      setAssuranceHistoryBySlug(current=>{const next={...current};delete next[slug];return next;});
+      setAssuranceHistoryErrorBySlug(current=>({...current,[slug]:error instanceof Error?error.message:"Historique D1 indisponible."}));
+    } finally {
+      setAssuranceHistoryLoadingBySlug(current=>({...current,[slug]:false}));
+    }
+  };
+  const toggleAssuranceHistory = (slug:string) => {
+    if (assuranceHistorySlug===slug) { setAssuranceHistorySlug(null); return; }
+    setAssuranceHistorySlug(slug);
+    if (assuranceHistoryBySlug[slug]?.status!=="ok") void loadAssuranceHistory(slug);
   };
   const loadAssuranceVie = async () => {
     setAssuranceLoading(true); setAssuranceError(null);
@@ -925,7 +936,7 @@ function App() {
               })}
               {filteredAssuranceContracts.length===0&&<div className="catalog-message">Aucun contrat ne correspond à cette recherche.</div>}
             </div>
-            {assuranceHistorySlug&&(()=>{const selected=filteredAssuranceContracts.find(contract=>contract.slug===assuranceHistorySlug);return selected?<><AnnualRateChart title={selected.name+" · "+(selected.euroFund??"Fonds euros")} rates={selected.annualRates??[]} sourceUrl={selected.rateSourceUrl} checkedAt={selected.rateCheckedAt}/>{assuranceHistoryLoadingSlug===selected.slug?<div className="history-empty">Chargement des archives D1…</div>:assuranceHistoryBySlug[selected.slug]?<AssuranceSnapshotChart title={selected.name} history={assuranceHistoryBySlug[selected.slug]}/>:null}</>:null;})()}
+            {assuranceHistorySlug&&(()=>{const selected=filteredAssuranceContracts.find(contract=>contract.slug===assuranceHistorySlug);return selected?<><AnnualRateChart title={selected.name+" · "+(selected.euroFund??"Fonds euros")} rates={selected.annualRates??[]} sourceUrl={selected.rateSourceUrl} checkedAt={selected.rateCheckedAt}/>{assuranceHistoryLoadingBySlug[selected.slug]?<div className="history-empty" role="status">Chargement des archives D1…</div>:assuranceHistoryErrorBySlug[selected.slug]?<div className="history-error" role="alert"><span>{assuranceHistoryErrorBySlug[selected.slug]}</span><button type="button" className="secondary-button" onClick={()=>void loadAssuranceHistory(selected.slug)} disabled={assuranceHistoryLoadingBySlug[selected.slug]}>Réessayer</button></div>:assuranceHistoryBySlug[selected.slug]?<AssuranceSnapshotChart title={selected.name} history={assuranceHistoryBySlug[selected.slug]}/>:null}</>:null;})()}
           </section>
           <div className="catalog-summary"><strong>Frais et caractéristiques des contrats</strong><span className="muted small">Les données ETF et supports sont informatives, jamais un filtre</span></div>
           <div className="catalog-table-wrap insurance-table"><div className="insurance-table-head"><span>CONTRAT / ASSUREUR</span><span>FRAIS VERSEMENT</span><span>GESTION UC</span><span>GESTION €</span><span>ARBITRAGE</span><span>FONDS € 2025</span><span>ETF / SUPPORTS</span><span>MINIMUM</span></div>
