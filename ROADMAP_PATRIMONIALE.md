@@ -339,9 +339,9 @@ Sur la branche `feat/amundi-fcpe-values`, tête `caae4548` :
 - ajout de tests unitaires pour VL récente, VL ancienne, date future, catégorie de part incorrecte, ISIN non résolu et ISIN mal formé ;
 - réduction des permissions GitHub Actions : le job de qualité reste en lecture seule ; le job séparé de rafraîchissement du résumé FCPE reçoit seul le droit `contents: write`, et checkout le SHA exact testé avant de pousser le résumé.
 
-À la dernière consultation du workflow CI du SHA `caae4548` :
-- `npm audit`, typecheck, tests, sondes Amundi/ESMA, import FCPE et build : terminés avec succès ;
-- smoke test Cloudflare : encore en cours ;
-- le workflow est donc **non encore entièrement validé** sur cette tête.
+Le workflow CI du SHA `caae4548` est maintenant terminé avec succès : `npm audit`, typecheck, tests, sondes Amundi/ESMA, import FCPE, build, smoke test Cloudflare et publication des artefacts sont tous verts. Le dernier artefact confirme à nouveau 63 parts vérifiées, 60 fraîches, 3 anciennes et 5 non résolues.
 
 Ces changements sont sur la PR #42, toujours brouillon et toujours basée sur `main`. Ils ne sont pas fusionnés ni déployés. L'interface charge les VL individuellement à la demande ; elle ne charge pas automatiquement 68 historiques complets au démarrage.
+
+
+Le job de rafraîchissement automatique du résumé n'est exécuté que sur un événement `push` de la branche FCPE ; il est volontairement ignoré sur l'événement `pull_request` utilisé pour cette validation. Le résumé complet reste donc disponible dans l'artefact CI, pas encore dans un fichier versionné de la branche au moment de ce contrôle.
