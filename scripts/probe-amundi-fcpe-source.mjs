@@ -19,8 +19,8 @@ for (const isin of sampleIsins) {
     console.log(JSON.stringify({
       isin, tab, status: response.status, contentType: response.headers.get("content-type"),
       bytes: new TextEncoder().encode(text).length,
-      prefix: text.slice(0, 900).replace(/\\s+/g, " ").slice(0, 900),
-      hasDateTable: /\\d{2}\\/\\d{2}\\/\\d{4}/.test(text),
+      prefix: text.slice(0, 900).replace(/\s+/g, " ").slice(0, 900),
+      hasDateTable: /\d{2}\/\d{2}\/\d{4}/.test(text),
       hasPerformance: /1 an|3 ans|5 ans|Performance/i.test(text)
     }));
     if (!response.ok || text.length < 50) throw new Error(`Amundi FCPE source unavailable: ${isin} tab ${tab} HTTP ${response.status}`);
