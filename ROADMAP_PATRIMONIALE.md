@@ -307,3 +307,24 @@ Avant la reprise :
 3. choisir formellement la branche de référence ;
 4. créer une branche d'intégration temporaire et faire valider la CI complète ;
 5. ne fermer, retargeter ou fusionner aucune PR existante avant cette décision.
+
+
+### 8.1 Résultat du dernier run FCPE — tête `7282a989`
+
+Le workflow GitHub Actions `InvestPilot CI` du SHA `7282a989a2749539f116a6134c03c9536cf402e0` est terminé avec succès le 30 novembre 2026. Toutes les étapes sont vertes : audit npm, typecheck, tests, contrôles publics ESMA/Amundi, import FCPE, build, smoke test Cloudflare et publication des artefacts.
+
+Le nouvel artefact confirme :
+- **63 parts vérifiées sur 68 (92,6 %)** ;
+- **60 historiques frais** selon la règle de la PR (dernière VL âgée de 30 jours maximum) ;
+- **3 historiques anciens** ;
+- **5 parts non vérifiées**, toutes absentes de la réponse Amundi ;
+- **121 892 observations** de VL pour les 63 historiques vérifiés, toutes en EUR.
+
+Les trois historiques anciens sont :
+- `FR0014001D71` : dernière VL du 24 février 2026, âge 279 jours ;
+- `FR0014001CP6` : dernière VL du 24 février 2026, âge 279 jours ;
+- `FR0014001AA2` : dernière VL du 4 juillet 2024, âge 879 jours.
+
+Le cas `QS0009130087` est maintenant résolu dans la tête actuelle : le nom attendu a été rapproché du libellé Amundi « AMUNDI IMPACT OBLIG VERTES ESR - F », tout en conservant l'ancien nom dans `previousNames`. Les cinq ISIN toujours absents restent non vérifiés.
+
+**Conclusion mise à jour :** la séparation entre identité/historique vérifiés et fraîcheur est bien implémentée dans la tête actuelle de #42. Le résultat est suffisamment prometteur pour passer à une revue de données, mais pas à un import automatique en production. La règle des 30 jours doit être affichée comme une règle de fraîcheur InvestPilot, pas comme une garantie de fréquence Amundi. L'artefact CI reste un rapport de validation, pas une intégration dans le catalogue actif.
