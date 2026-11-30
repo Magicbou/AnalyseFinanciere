@@ -508,7 +508,7 @@ function App() {
       : [...current, position]);
     // A changed portfolio composition starts a new global monitoring baseline.
     setPortfolioGlobalSide(null);
-    setPortfolioDraft({ isin:"", mode:"shares", quantity:"", initialAmount:"", entryPrice:"", dcaAmount:"", dcaFrequency:"monthly", dcaStartDate:new Date().toISOString().slice(0,10), lower:"", upper:"" });
+    setPortfolioDraft({ isin:"", mode:"shares", quantity:"", initialAmount:"", entryPrice:"", initialDate:new Date().toISOString().slice(0,10), dcaAmount:"", dcaFrequency:"monthly", dcaStartDate:new Date().toISOString().slice(0,10), lower:"", upper:"" });
     setPortfolioError(null);
   };
 
