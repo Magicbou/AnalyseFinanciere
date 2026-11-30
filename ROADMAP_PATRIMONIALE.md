@@ -328,3 +328,20 @@ Les trois historiques anciens sont :
 Le cas `QS0009130087` est maintenant résolu dans la tête actuelle : le nom attendu a été rapproché du libellé Amundi « AMUNDI IMPACT OBLIG VERTES ESR - F », tout en conservant l'ancien nom dans `previousNames`. Les cinq ISIN toujours absents restent non vérifiés.
 
 **Conclusion mise à jour :** la séparation entre identité/historique vérifiés et fraîcheur est bien implémentée dans la tête actuelle de #42. Le résultat est suffisamment prometteur pour passer à une revue de données, mais pas à un import automatique en production. La règle des 30 jours doit être affichée comme une règle de fraîcheur InvestPilot, pas comme une garantie de fréquence Amundi. L'artefact CI reste un rapport de validation, pas une intégration dans le catalogue actif.
+
+
+### 8.2 Évolutions FCPE ajoutées pendant la poursuite de l'audit
+
+Sur la branche `feat/amundi-fcpe-values`, tête `caae4548` :
+- ajout de l'endpoint Worker `GET /api/fcpe/history?isin=...`, qui demande l'historique à Amundi par ISIN et refuse les identités ambiguës, les catégories de parts différentes, les dates/VL/devises invalides et les doublons contradictoires ;
+- ajout de `latestNavAgeDays` et du statut `fresh` / `stale` au retour API ; une VL future est rejetée ;
+- raccordement de l'onglet Épargne salariale : bouton de chargement à la demande par ISIN, affichage de la dernière VL, de sa date et de son ancienneté ; les parts non résolues restent en erreur explicite ;
+- ajout de tests unitaires pour VL récente, VL ancienne, date future, catégorie de part incorrecte, ISIN non résolu et ISIN mal formé ;
+- réduction des permissions GitHub Actions : le job de qualité reste en lecture seule ; le job séparé de rafraîchissement du résumé FCPE reçoit seul le droit `contents: write`, et checkout le SHA exact testé avant de pousser le résumé.
+
+À la dernière consultation du workflow CI du SHA `caae4548` :
+- `npm audit`, typecheck, tests, sondes Amundi/ESMA, import FCPE et build : terminés avec succès ;
+- smoke test Cloudflare : encore en cours ;
+- le workflow est donc **non encore entièrement validé** sur cette tête.
+
+Ces changements sont sur la PR #42, toujours brouillon et toujours basée sur `main`. Ils ne sont pas fusionnés ni déployés. L'interface charge les VL individuellement à la demande ; elle ne charge pas automatiquement 68 historiques complets au démarrage.
