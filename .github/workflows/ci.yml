@@ -371,8 +371,6 @@ jobs:
             }, null, 2));
           })().catch(error => { console.error(error?.stack || error); process.exit(1); });
           NODE
-      - name: Sonde publique des historiques FCPE Amundi
-        run: node scripts/probe-amundi-fcpe-source.mjs
       - name: Sonde API publique Amundi FCPE (historique VL)
         run: node scripts/probe-amundi-fcpe-api.mjs
       - name: Importer et vérifier les historiques FCPE publics (sans modifier le catalogue)
