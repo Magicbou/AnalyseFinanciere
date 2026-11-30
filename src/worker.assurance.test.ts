@@ -87,7 +87,7 @@ describe("Assurance-vie annual history persistence", () => {
     const euroHeaders = ["slug","contrat","type","fonds_euros",...years.map(year=>`taux_${year}_pct`),"url_source_principale","date_releve"];
     const euroCsv = csv(euroHeaders, [
       ["linxea-spirit-2","Linxea Spirit 2","assurance-vie","Fonds Euro Nouvelle Génération",...years.map(year=>ratesByYear[year]??""),"https://example.test/euro","28/11/2026"],
-      ["per-sample","PER à exclure","PER","Fonds PER",...years.map(year=>"2.5"),"https://example.test/per","28/11/2026"]
+      ["per-sample","PER à exclure","PER","Fonds PER",...years.map(()=>"2.5"),"https://example.test/per","28/11/2026"]
     ]);
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
