@@ -534,31 +534,48 @@ async function getAmundiFcpeHistory(request: Request): Promise<Response> {
   const sourceUrl = "https://funds.amundi-ee.com/product-services/fdr/share/v3/isin/" + encodeURIComponent(isin);
   const retrievedAt = new Date().toISOString();
   try {
-    const response = await fetch(sourceUrl, {
-      method: "POST",
-      headers: {
-        Accept: "application/json, text/plain, */*",
-        "Content-Type": "application/json",
-        Origin: "https://www.amundi-ee.com",
-        Referer: "https://www.amundi-ee.com/epargnant/product/view/" + isin,
-        "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.8; public FCPE history)"
-      },
-      body: JSON.stringify({ fields: ["label", "isin", "shareCode", "navHistory"] }),
-      signal: AbortSignal.timeout(25000)
-    });
-    if (!response.ok) {
-      return json({ status: "source_unavailable", isin, source: sourceUrl, httpStatus: response.status, retrievedAt }, 502);
+    const requestPortal = async (referer: string) => {
+      const response = await fetch(sourceUrl, {
+        method: "POST",
+        headers: {
+          Accept: "application/json, text/plain, */*",
+          "Content-Type": "application/json",
+          Origin: new URL(referer).origin,
+          Referer: referer,
+          "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.8; public FCPE history)"
+        },
+        body: JSON.stringify({ fields: ["label", "isin", "shareCode", "navHistory"] }),
+        signal: AbortSignal.timeout(25000)
+      });
+      return { response, payload: response.ok ? await response.json() as unknown : null };
+    };
+
+    let sourcePortal = "amundi-ee.com";
+    let resolved = await requestPortal("https://www.amundi-ee.com/epargnant/product/view/" + isin);
+    if (!resolved.response.ok) {
+      return json({ status: "source_unavailable", isin, source: sourceUrl, httpStatus: resolved.response.status, retrievedAt }, 502);
+    }
+    let matches = findAmundiFcpeMatches(resolved.payload, isin);
+
+    if (matches.length === 0 && expected.shareClass === "PER CA") {
+      sourcePortal = "ca-els.com";
+      resolved = await requestPortal("https://www.ca-els.com/epargnant/product/view/" + isin);
+      if (!resolved.response.ok) {
+        return json({ status: "source_unavailable", isin, source: sourceUrl, sourcePortal, httpStatus: resolved.response.status, retrievedAt }, 502);
+      }
+      matches = findAmundiFcpeMatches(resolved.payload, isin);
     }
 
-    const payload: unknown = await response.json();
-    const matches = findAmundiFcpeMatches(payload, isin);
     if (matches.length !== 1) {
       return json({
         status: "history_unavailable",
         isin,
         expectedName: expected.name,
-        reason: matches.length === 0 ? "ISIN absent de la réponse publique Amundi." : "Plusieurs objets Amundi portent le même ISIN.",
+        reason: matches.length === 0
+          ? (expected.shareClass === "PER CA" ? "ISIN absent des réponses publiques Amundi et CA ELS." : "ISIN absent de la réponse publique Amundi.")
+          : "Plusieurs objets Amundi portent le même ISIN.",
         source: sourceUrl,
+        sourcePortal,
         retrievedAt
       }, 404);
     }
@@ -632,7 +649,7 @@ async function getAmundiFcpeHistory(request: Request): Promise<Response> {
       observationCount: observations.length,
       duplicateRowsRemoved: share.navHistory.length - observations.length,
       observations,
-      source: { provider: "Amundi Épargne Salariale", url: sourceUrl, retrievedAt, method: "POST public par ISIN ; historique VL natif Amundi ; dédoublonnage des lignes strictement identiques uniquement." }
+      source: { provider: "Amundi Épargne Salariale", portal: sourcePortal, url: sourceUrl, retrievedAt, method: "POST public par ISIN ; historique VL natif Amundi ; dédoublonnage des lignes strictement identiques uniquement." }
     });
   } catch (error) {
     return json({ status: "source_unavailable", isin, source: sourceUrl, retrievedAt, message: error instanceof Error ? error.message : "Erreur de lecture Amundi." }, 502);
