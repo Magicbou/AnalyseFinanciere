@@ -1,6 +1,6 @@
 # InvestPilot — audit des fournisseurs de cotations ETF
 
-**État au 27 novembre 2026 — étude documentaire, aucun fournisseur sélectionné ni connecté.**
+**État au 29 novembre 2026 — aucun fournisseur de cotations temps réel validé ; Yahoo Finance est utilisé uniquement pour des historiques quotidiens, avec un statut partiellement vérifié et des droits d'accès/réutilisation à confirmer.**
 
 ## 1. Périmètre à couvrir
 

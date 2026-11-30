@@ -118,14 +118,29 @@ Source documentation :
 - https://www.euronext.com/en/data/real-time-data/pricing-specs-agreements/market-data-pricing-policies
 - https://www.euronext.com/en/data/pricing-specs-agreements/data-agreements-types
 
+### Fichier de transactions Euronext réellement utilisé par le code
+- Le Worker interroge le fichier public `ETFS_FUNDS/LAST_HOUR/PAR` (transactions ETF/Funds, dernière heure, marché Paris), puis retient la transaction valide la plus récente par ISIN demandé.
+- Ce fichier n'est pas un flux temps réel, ni un historique complet, ni un cours de clôture. L'absence de transaction dans la fenêtre reste « aucune transaction » ; elle n'est jamais remplacée par une VL.
+- L'interface ne doit afficher ce prix que pour une ligne de cotation Euronext Paris. Un ISIN ayant aussi une cotation Xetra, Londres ou autre ne doit pas recevoir par erreur le prix Paris sur ses autres lignes.
+- Euronext indique que les fichiers différés sont publiés au plus tard 15 minutes après la publication initiale et restent disponibles au moins 24 heures. Les horodatages sont UTC. Euronext précise également que ces données sont fournies à titre informatif, sans garantie d'exhaustivité, d'exactitude ou d'actualité.
+- Les conditions Euronext demandent l'attribution de la source et un avertissement visible lorsque les données sont redistribuées. Elles limitent aussi la redistribution et l'exploitation commerciale sans autorisation/licence appropriée. La gratuité de l'accès différé ne doit donc pas être assimilée à une licence générale de redistribution.
+
+Sources officielles :
+- https://marketdata.euronext.com/data-reporting-service/trades-file
+- https://www.euronext.com/en/data/real-time-data/pricing-specs-agreements/market-data-pricing-policies
+- https://www.euronext.com/en/data/pricing-specs-agreements/data-agreements-types
+
 Pour les autres places (Xetra, Londres, SIX, Milan, etc.), un fournisseur couvrant chaque marché sera nécessaire. Un fournisseur unique ne sera retenu qu'après vérification de la couverture, des horodatages, des droits d'affichage, de l'historique, du coût et des conditions de redistribution.
 
-## Statut de mise en service
+## Statut de mise en service au 29 novembre 2026
 
-- Catalogue Amundi : connecteur développé, validation d'exécution et d'exhaustivité encore requise.
-- Cours temps réel : non connecté ; aucun droit de marché ni identifiant fournisseur n'est configuré.
-- Cloudflare D1 : schéma initial présent dans `migrations/0001_initial.sql`, base et binding à créer.
-- Production : non validée tant que CI, collecte réelle, migration D1, sécurité et tests de déploiement ne sont pas passés.
+- Catalogue Amundi : le CI exécute le POST réel du site émetteur et contrôle le JSON, le nombre de produits, l'unicité des ISIN, la présence de lignes de cotation et un exemple de performance. Cela ne signifie pas que chaque champ est renseigné : les absences restent nulles et doivent rester visibles.
+- Transactions Euronext : fichier différé de dernière heure pour Paris uniquement ; ce n'est ni un flux temps réel ni une couverture des autres places.
+- Historiques Yahoo : séries quotidiennes utilisées pour les graphiques et le portefeuille, avec rapprochement ISIN/ticker et symbole, mais validation indépendante MIC/devise et droits d'accès/réutilisation encore incomplets. Ne pas les qualifier de cours certifiés.
+- Taux de change : références quotidiennes BCE, avec date d'observation et règle de fraîcheur de 7 jours.
+- Assurance-vie : jeux de données Savoir Placer publiés sur data.gouv.fr sous Licence Ouverte 2.0 ; chaque taux conserve sa source principale et sa date de relevé.
+- Cloudflare D1 : migrations versionnées dans `migrations/`; le CI applique désormais toutes les migrations à une base D1 locale et vérifie les tables et le curseur. Le binding de production est déclaré dans `wrangler.worker.toml`, mais cette revue n'a pas effectué de migration distante ni de déploiement.
+- Production : non validée par cet audit ; aucune fusion ni aucun déploiement n'ont été effectués.
 
 ## Étude préliminaire des fournisseurs de cours
 
@@ -186,11 +201,16 @@ Chaque série affichée doit exposer au minimum : ISIN, ticker et place/MIC rapp
 ### Audit exhaustif avant certification du catalogue
 L'audit doit couvrir 100 % des ISIN du catalogue et 100 % des lignes de cotation utilisées dans les graphiques, et non un simple échantillon. Pour chaque ligne, conserver le résultat de résolution, la source consultée, les champs comparés, l'horodatage, les écarts et la décision. Les échecs et absences doivent être comptés et consultables. La complétude du catalogue ne signifie pas que les historiques ou les cotations sont validés.
 
-### État réel au 28 novembre 2026
-- Le catalogue et les caractéristiques sont récupérés depuis l'API du site officiel Amundi.
-- Le graphique ETF du code actuel interroge Yahoo Finance en construisant le symbole à partir du ticker Amundi et d'une table de suffixes. Le code valide le format de l'ISIN, mais ne démontre pas actuellement que le symbole Yahoo retourné correspond à cet ISIN et à la ligne/place exacte.
-- En conséquence, les historiques Yahoo ne sont pas encore certifiés instrument par instrument. Ils ne doivent pas être décrits comme « validés » tant que le rapprochement exhaustif ci-dessus n'est pas implémenté et exécuté.
-- La fiche officielle Amundi et l'historique de VL doivent être privilégiés pour contrôler la part. Les cours boursiers restent une série séparée.
+### État réel au 29 novembre 2026
+- Le catalogue et les caractéristiques Amundi sont récupérés depuis le site officiel de l'émetteur. Pour l'historique, le Worker recherche l'ISIN dans ce catalogue et exige que le ticker demandé figure dans les lignes de cotation publiées pour cet ISIN.
+- Le Worker convertit ensuite le suffixe du ticker Amundi en symbole Yahoo au moyen d'une table de correspondance explicite. Les suffixes non pris en charge sont refusés ; aucun symbole de remplacement n'est inventé.
+- La réponse Yahoo est rejetée si le champ `meta.symbol` ne correspond pas exactement au symbole attendu. Ce contrôle confirme le symbole technique attendu, mais ne constitue pas une confirmation indépendante du MIC : le code ne rapproche pas encore `meta.exchangeName` d'un MIC officiel ni de manière exhaustive du lieu de cotation Amundi.
+- La devise utilisée par le portefeuille est celle renvoyée par Yahoo. Elle n'est pas encore rapprochée d'une devise de transaction publiée indépendamment pour chaque ligne de cotation. La devise de part Amundi est conservée séparément et ne lui est jamais substituée.
+- Le portefeuille utilise exclusivement `rawClose` (clôture brute), refuse les clôtures futures, anciennes, nulles ou sans devise exploitable et n'utilise jamais une clôture ajustée pour ses seuils. Les graphiques historiques peuvent utiliser une série ajustée complète ; si elle est incomplète, ils basculent sur une série brute homogène et l'indiquent.
+- **Statut : historique Yahoo partiellement vérifié, jamais certifié à ce stade.** L'identité ISIN/ticker est contrôlée par l'émetteur et le symbole Yahoo est contrôlé à la réponse, mais la validation indépendante MIC/devise de transaction et les droits de réutilisation restent à établir.
+- L'endpoint de graphique Yahoo utilisé par le Worker (`query1.finance.yahoo.com/v8/finance/chart`) n'est pas documenté dans les API publiques Yahoo consultées. Les conditions officielles Yahoo interdisent l'accès automatisé par des moyens autres que les Yahoo APIs et encadrent strictement l'usage des données API. Nous n'avons pas établi que cet endpoint non documenté constitue un accès autorisé ni obtenu de licence de stockage/affichage/redistribution. **Blocage de mise en production : ne pas considérer Yahoo comme une source approuvée tant que Yahoo n'a pas confirmé par écrit le droit d'accès et d'utilisation ou qu'une source officielle autorisée ne l'a pas remplacé.**
+- Référence contractuelle Yahoo : https://legal.yahoo.com/us/en/yahoo/terms/product-atos/apitnc/index.html
+- La fiche officielle Amundi et l'historique de VL doivent être privilégiés pour contrôler la part. Les cours boursiers restent une série distincte et ne sont jamais présentés comme une VL.
 
 Cette règle est bloquante : aucune couverture de 654 produits, aucun taux de réussite global et aucune courbe ne peut être qualifié de fiable si les lignes concernées n'ont pas passé leurs propres contrôles.
 

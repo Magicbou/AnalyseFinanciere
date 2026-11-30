@@ -2,9 +2,39 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ChangeEvent } from "react";
 import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight, CircleAlert, Database, FileSpreadsheet, FilterX, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
-import { matchesAmundiFilters, matchesAmundiSearch, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
+import { matchesAmundiFilters, matchesAmundiSearch, isEuronextParisListing, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
 import type { EsmaFirdsListing } from "./lib/esma-firds";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
+import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, type ThresholdSide } from "./lib/portfolio-alerts";
+
+type PortfolioPosition = {
+  id: string;
+  isin: string;
+  ticker: string;
+  name: string;
+  currency: string;
+  marketCurrency: string | null;
+  quoteBasis: "raw_close" | null;
+  quantity: number;
+  lower: number | null;
+  upper: number | null;
+  lastQuote: number | null;
+  lastQuoteDate: string | null;
+  lastRetrievedAt: string | null;
+  lastSide: ThresholdSide | null;
+};
+type PortfolioAlert = {
+  id: string;
+  isin: string;
+  name: string;
+  side: "lower" | "upper";
+  quote: number;
+  threshold: number;
+  currency?: string;
+  quoteDate: string;
+  detectedAt: string;
+};
+
 
 type Page = "overview" | "etfs" | "epargne-salariale" | "assurance" | "portfolio" | "sources";
 type Filters = { currency: string; venue: string; sfdr: string; exposure: string };
@@ -16,7 +46,7 @@ type AnnualRate = { year:number; ratePct:number|null };
 type AssuranceHistoryObservation = { slug:string; fundName:string|null; year:number; ratePct:number; sourceUrl:string; sourceCheckedAt:string|null; collectedDate:string; collectedAt:string };
 type AssuranceHistoryResponse = { status:string; slug?:string; count?:number; observations?:AssuranceHistoryObservation[]; methodology?:string; message?:string };
 type EuronextHistoryPoint = { date:string; close:number; rawClose:number|null; open:number|null; high:number|null; low:number|null; volume:number|null };
-type EuronextHistory = { status:string; source?:string; sourceName?:string; retrievedAt?:string; from?:string; to?:string; currency?:string|null; exchangeName?:string|null; adjusted?:boolean; points?:EuronextHistoryPoint[]; annualReturns?:{year:number;returnPct:number;fromDate:string;toDate:string;period:string}[]; methodology?:string; message?:string };
+type EuronextHistory = { status:string; source?:string; sourceName?:string; retrievedAt?:string; from?:string; to?:string; currency?:string|null; exchangeName?:string|null; adjusted?:boolean; adjustedFallbackReason?:string|null; points?:EuronextHistoryPoint[]; annualReturns?:{year:number;returnPct:number;fromDate:string;toDate:string;period:string}[]; methodology?:string; message?:string };
 type EsmaReferenceResponse = { status:string; isin:string; source:string; sourceName?:string; retrievedAt?:string; coverage?:string; referenceCount?:number; listingCount?:number; activeListingCount?:number; inactiveListingCount?:number; unknownStatusCount?:number; listings?:EsmaFirdsListing[]; methodology?:string; limitations?:string[]; message?:string };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; annualRates?:AnnualRate[]; euroPerformance:Record<AssuranceSortPeriod,AssurancePerformance>; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; performanceEndYear?:number; contractCount?:number; sourceCoverage?:{feeRows:number;feeAssuranceVieRows:number;euroRows:number;euroAssuranceVieRows:number;coverageNotice:string}; contracts?:AssuranceContract[]; message?:string };
@@ -349,6 +379,39 @@ function App() {
     catch { return []; }
   });
   const [showManualForm, setShowManualForm] = useState(false);
+  const [portfolioPositions, setPortfolioPositions] = useState<PortfolioPosition[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem("investpilot.portfolio.positions") || "[]") as Partial<PortfolioPosition>[];
+      if (!Array.isArray(stored)) return [];
+      return stored.map(position => {
+        const trustedQuote = position.quoteBasis === "raw_close"
+          && typeof position.marketCurrency === "string"
+          && /^[A-Z]{3}$/.test(position.marketCurrency);
+        return {
+          ...position,
+          marketCurrency: trustedQuote ? position.marketCurrency! : null,
+          quoteBasis: trustedQuote ? "raw_close" as const : null,
+          lastQuote: trustedQuote && typeof position.lastQuote === "number" ? position.lastQuote : null,
+          lastQuoteDate: trustedQuote ? position.lastQuoteDate ?? null : null,
+          lastRetrievedAt: trustedQuote ? position.lastRetrievedAt ?? null : null,
+          lastSide: trustedQuote ? position.lastSide ?? null : null
+        } as PortfolioPosition;
+      });
+    } catch { return []; }
+  });
+  const [portfolioAlerts, setPortfolioAlerts] = useState<PortfolioAlert[]>(() => {
+    try { return JSON.parse(localStorage.getItem("investpilot.portfolio.alerts") || "[]") as PortfolioAlert[]; }
+    catch { return []; }
+  });
+  const [portfolioDraft, setPortfolioDraft] = useState({ isin:"", quantity:"", lower:"", upper:"" });
+  const [portfolioError, setPortfolioError] = useState<string|null>(null);
+  const [portfolioRefreshing, setPortfolioRefreshing] = useState(false);
+  const [portfolioRefreshMessage, setPortfolioRefreshMessage] = useState<string|null>(null);
+  const [portfolioGlobalLower, setPortfolioGlobalLower] = useState(() => localStorage.getItem("investpilot.portfolio.globalLower") || "");
+  const [portfolioGlobalUpper, setPortfolioGlobalUpper] = useState(() => localStorage.getItem("investpilot.portfolio.globalUpper") || "");
+  const [portfolioGlobalSide, setPortfolioGlobalSide] = useState<ThresholdSide | null>(() => (localStorage.getItem("investpilot.portfolio.globalSide") as ThresholdSide | null) || null);
+  const portfolioGlobalValue = useMemo(() => resolveGlobalPortfolioValue(portfolioPositions), [portfolioPositions]);
+
   const [manualDraft, setManualDraft] = useState({ name:"", isin:"", ticker:"", wkn:"", currency:"EUR", exposure:"", sfdr:"", ongoingCharges:"", nav:"", navDate:"", manualSource:"" });
   const [manualError, setManualError] = useState<string|null>(null);
   const [catalog, setCatalog] = useState<AmundiCatalogResponse | null>(null);
@@ -378,10 +441,130 @@ function App() {
   const [dashboardHistoryPeriods, setDashboardHistoryPeriods] = useState<Record<string,MarketPeriod>>({});
   const [assuranceHistorySlug, setAssuranceHistorySlug] = useState<string|null>(null);
   const [assuranceHistoryBySlug,setAssuranceHistoryBySlug]=useState<Record<string,AssuranceHistoryResponse>>({});
-  const [assuranceHistoryLoadingSlug,setAssuranceHistoryLoadingSlug]=useState<string|null>(null);
+  const [assuranceHistoryLoadingBySlug,setAssuranceHistoryLoadingBySlug]=useState<Record<string,boolean>>({});
+  const [assuranceHistoryErrorBySlug,setAssuranceHistoryErrorBySlug]=useState<Record<string,string>>({});
   const loadFx = async () => { setFxLoading(true); setFxError(null); try { const response = await fetch("/api/market/fx", {headers:{Accept:"application/json"}}); const data = await response.json(); if (!response.ok) throw new Error("Source BCE indisponible"); setFxData(data); } catch (error) { setFxError(error instanceof Error ? error.message : "Source BCE indisponible"); } finally { setFxLoading(false); } };
   useEffect(() => { void refreshAll(); }, []);
   useEffect(() => { localStorage.setItem("investpilot.manualEtfs", JSON.stringify(manualProducts)); }, [manualProducts]);
+
+
+  useEffect(() => { localStorage.setItem("investpilot.portfolio.positions", JSON.stringify(portfolioPositions)); }, [portfolioPositions]);
+  useEffect(() => { localStorage.setItem("investpilot.portfolio.alerts", JSON.stringify(portfolioAlerts.slice(0,100))); }, [portfolioAlerts]);
+  useEffect(() => { localStorage.setItem("investpilot.portfolio.globalLower", portfolioGlobalLower); }, [portfolioGlobalLower]);
+  useEffect(() => { localStorage.setItem("investpilot.portfolio.globalUpper", portfolioGlobalUpper); }, [portfolioGlobalUpper]);
+  useEffect(() => { if (portfolioGlobalSide) localStorage.setItem("investpilot.portfolio.globalSide", portfolioGlobalSide); else localStorage.removeItem("investpilot.portfolio.globalSide"); }, [portfolioGlobalSide]);
+
+  const addPortfolioPosition = () => {
+    const product = catalog?.products.find(item => item.isin === portfolioDraft.isin);
+    const quantity = Number(portfolioDraft.quantity);
+    const lower = portfolioDraft.lower.trim() ? Number(portfolioDraft.lower) : null;
+    const upper = portfolioDraft.upper.trim() ? Number(portfolioDraft.upper) : null;
+    if (!product || !product.ticker) { setPortfolioError("Sélectionne un ETF du catalogue vérifié avec un ticker."); return; }
+    if (!Number.isFinite(quantity) || quantity <= 0) { setPortfolioError("La quantité doit être strictement positive."); return; }
+    if (lower !== null && (!Number.isFinite(lower) || lower <= 0)) { setPortfolioError("Le seuil bas doit être un prix positif."); return; }
+    if (upper !== null && (!Number.isFinite(upper) || upper <= 0)) { setPortfolioError("Le seuil haut doit être un prix positif."); return; }
+    if (lower !== null && upper !== null && lower >= upper) { setPortfolioError("Le seuil bas doit être inférieur au seuil haut."); return; }
+    if (portfolioPositions.some(position => position.isin === product.isin)) { setPortfolioError("Cet ISIN est déjà présent dans le portefeuille."); return; }
+    setPortfolioPositions(current => [...current, {
+      id: product.isin + "-" + Date.now(), isin: product.isin, ticker: product.ticker,
+      name: product.name, currency: product.currency || "Devise de part inconnue",
+      marketCurrency: null, quoteBasis: null, quantity,
+      lower, upper, lastQuote: null, lastQuoteDate: null, lastRetrievedAt: null, lastSide: null
+    }]);
+    // A changed portfolio composition starts a new global monitoring baseline.
+    setPortfolioGlobalSide(null);
+    setPortfolioDraft({ isin:"", quantity:"", lower:"", upper:"" });
+    setPortfolioError(null);
+  };
+
+  const updatePortfolioThreshold = (isin: string, key: "lower" | "upper", raw: string) => {
+    const value = raw.trim() ? Number(raw) : null;
+    if (value !== null && (!Number.isFinite(value) || value <= 0)) return;
+    setPortfolioPositions(current => current.map(position => {
+      if (position.isin !== isin) return position;
+      const next = { ...position, [key]: value };
+      if (next.lower !== null && next.upper !== null && next.lower >= next.upper) return position;
+      return { ...next, lastSide: null };
+    }));
+  };
+
+  const refreshPortfolioQuotes = async () => {
+    if (!portfolioPositions.length) { setPortfolioRefreshMessage("Ajoute d'abord une ligne au portefeuille."); return; }
+    setPortfolioRefreshing(true);
+    setPortfolioRefreshMessage(null);
+    let checked = 0, updated = 0, failed = 0, newAlerts = 0;
+    const nextPositions = [...portfolioPositions];
+    const nextAlerts: PortfolioAlert[] = [];
+    for (let index = 0; index < nextPositions.length; index++) {
+      const position = nextPositions[index];
+      const verified = catalog?.products.find(product => product.isin === position.isin && product.ticker === position.ticker);
+      if (!verified) { failed++; continue; }
+      try {
+        const params = new URLSearchParams({ isin: position.isin, ticker: position.ticker });
+        const response = await fetch("/api/market/history?" + params.toString(), { headers: { Accept:"application/json" } });
+        const data = await response.json() as EuronextHistory;
+        if (!response.ok || data.status !== "ok" || !data.points?.length) { failed++; continue; }
+        const point = data.points[data.points.length - 1];
+        const marketQuote = resolvePortfolioRawQuote(point.rawClose, data.currency);
+        if (!marketQuote || !isFreshRawPortfolioQuote("raw_close", marketQuote.price, point.date)) { failed++; continue; }
+        checked++;
+        if (position.lastQuoteDate && point.date <= position.lastQuoteDate) continue;
+        const quote = marketQuote.price;
+        const evaluation = evaluateThresholdCrossing(quote, { lower:position.lower, upper:position.upper }, position.lastSide);
+        const updatedPosition: PortfolioPosition = {
+          ...position, lastQuote:quote, marketCurrency:marketQuote.currency, quoteBasis:"raw_close",
+          lastQuoteDate:point.date, lastRetrievedAt:data.retrievedAt ?? new Date().toISOString(),
+          lastSide:evaluation.currentSide
+        };
+        nextPositions[index] = updatedPosition;
+        updated++;
+        if (evaluation.crossed) {
+          const threshold = evaluation.crossed === "lower" ? position.lower : position.upper;
+          if (threshold !== null) {
+            nextAlerts.unshift({
+              id: position.isin + "-" + point.date + "-" + evaluation.crossed,
+              isin:position.isin, name:position.name, side:evaluation.crossed,
+              quote, threshold, currency:marketQuote.currency, quoteDate:point.date, detectedAt:new Date().toISOString()
+            });
+            newAlerts++;
+          }
+        }
+      } catch { failed++; }
+    }
+    if (updated > 0 && nextPositions.length > 0) {
+      const globalValue = resolveGlobalPortfolioValue(nextPositions);
+      const lower = portfolioGlobalLower.trim() ? Number(portfolioGlobalLower) : null;
+      const upper = portfolioGlobalUpper.trim() ? Number(portfolioGlobalUpper) : null;
+      if (globalValue && (lower === null || (Number.isFinite(lower) && lower > 0))
+        && (upper === null || (Number.isFinite(upper) && upper > 0))
+        && (lower === null || upper === null || lower < upper)) {
+        const total = globalValue.value;
+        const globalEvaluation = evaluateThresholdCrossing(total, { lower, upper }, portfolioGlobalSide);
+        setPortfolioGlobalSide(globalEvaluation.currentSide);
+        if (globalEvaluation.crossed) {
+          const threshold = globalEvaluation.crossed === "lower" ? lower : upper;
+          if (threshold !== null) {
+            nextAlerts.unshift({
+              id: "GLOBAL-" + new Date().toISOString().slice(0,10) + "-" + globalEvaluation.crossed,
+              isin:"GLOBAL", name:"Portefeuille global", side:globalEvaluation.crossed,
+              quote:total, threshold, currency:"EUR", quoteDate:globalValue.quoteDate, detectedAt:new Date().toISOString()
+            });
+            newAlerts++;
+          }
+        }
+      }
+    }
+    setPortfolioPositions(nextPositions);
+    if (nextAlerts.length) setPortfolioAlerts(current => [...nextAlerts, ...current].slice(0,100));
+    setPortfolioRefreshing(false);
+    setPortfolioRefreshMessage(
+      checked === 0
+        ? "Aucune cotation récente et vérifiable. Les seuils n'ont pas été évalués."
+        : updated === 0
+          ? "Aucune nouvelle clôture depuis le dernier contrôle. Les seuils n'ont pas été réévalués."
+          : updated + " nouvelle(s) clôture(s) brute(s) traitée(s), " + newAlerts + " franchissement(s) détecté(s)" + (failed ? ", " + failed + " ligne(s) indisponible(s)." : ".")
+    );
+  };
 
   const loadEuronext = async (items: AmundiCatalogProduct[]) => {
     const isins = [...new Set(items.map(item=>item.isin).filter(Boolean))];
@@ -461,19 +644,29 @@ function App() {
       setCatalogError(error instanceof Error ? error.message : "Erreur inconnue lors du chargement.");
     } finally { setLoading(false); }
   };
-  const toggleAssuranceHistory = async (slug:string) => {
-    if (assuranceHistorySlug===slug) { setAssuranceHistorySlug(null); return; }
-    setAssuranceHistorySlug(slug);
-    if (assuranceHistoryBySlug[slug]) return;
-    setAssuranceHistoryLoadingSlug(slug);
+  const loadAssuranceHistory = async (slug:string) => {
+    if (assuranceHistoryLoadingBySlug[slug]) return;
+    setAssuranceHistoryLoadingBySlug(current=>({...current,[slug]:true}));
+    setAssuranceHistoryErrorBySlug(current=>{const next={...current};delete next[slug];return next;});
     try {
-      const response=await fetch("/api/assurance-vie/history?slug="+encodeURIComponent(slug),{headers:{Accept:"application/json"}});
+      const response=await fetch("/api/assurance-vie/history?slug="+encodeURIComponent(slug),{headers:{Accept:"application/json"},cache:"no-store"});
       const data=await response.json() as AssuranceHistoryResponse;
-      if (!response.ok || data.status!=="ok") throw new Error(data.message??"Historique D1 indisponible.");
+      if (!response.ok || data.status!=="ok" || !Array.isArray(data.observations)) {
+        throw new Error(data.message??"Historique D1 indisponible.");
+      }
       setAssuranceHistoryBySlug(current=>({...current,[slug]:data}));
     } catch(error) {
-      setAssuranceHistoryBySlug(current=>({...current,[slug]:{status:"unavailable",message:error instanceof Error?error.message:"Historique D1 indisponible."}}));
-    } finally { setAssuranceHistoryLoadingSlug(null); }
+      // Only successful responses are cached: a temporary D1 outage must remain retryable.
+      setAssuranceHistoryBySlug(current=>{const next={...current};delete next[slug];return next;});
+      setAssuranceHistoryErrorBySlug(current=>({...current,[slug]:error instanceof Error?error.message:"Historique D1 indisponible."}));
+    } finally {
+      setAssuranceHistoryLoadingBySlug(current=>({...current,[slug]:false}));
+    }
+  };
+  const toggleAssuranceHistory = (slug:string) => {
+    if (assuranceHistorySlug===slug) { setAssuranceHistorySlug(null); return; }
+    setAssuranceHistorySlug(slug);
+    if (assuranceHistoryBySlug[slug]?.status!=="ok") void loadAssuranceHistory(slug);
   };
   const loadAssuranceVie = async () => {
     setAssuranceLoading(true); setAssuranceError(null);
@@ -702,21 +895,21 @@ function App() {
         {!loading&&!catalogError&&catalog&&<div className="catalog-table-wrap">
           <div className="catalog-table-head"><span>PRODUIT / COTATION</span><span>ISIN</span><span>DEVISE</span><span>FRAIS</span><span>VL AMUNDI / PART</span><span>DATE DE PUBLICATION</span><span>DERNIER COURS · EURONEXT PARIS</span><span>PERFORMANCES AMUNDI</span><span>RISQUE SRRI</span><span>ÉTAT</span></div>
           {grouped?visibleGroups.map(group=><div className="product-group" key={group.isin}>
-            <button className="product-parent" onClick={()=>setExpanded(old=>{const next=new Set(old);next.has(group.isin)?next.delete(group.isin):next.add(group.isin);return next;})}><span className="product-name"><span className="expand-icon">{expanded.has(group.isin)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span><span><strong>{group.product.name||"Produit sans nom"}</strong><small>{group.listings.length} cotation(s) référencée(s) · {group.product.exposure||"Exposition non renseignée"}</small></span></span><span className="mono">{group.isin}</span><span>{group.product.currency||"—"}</span><span>{group.product.ongoingCharges||"—"}</span><span className="nav-value">{group.product.nav ? `${formatAmount(group.product.nav)} ${group.product.currency}` : "Indisponible"}</span><span className="nav-date">{group.product.navDate ? `VL du ${group.product.navDate}` : "Date non publiée"}</span><span className={`market-value ${euronextTrades[group.isin]?.status==="trade_found"?"market-value-current":""}`}>{euronextTrades[group.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[group.isin].price)} ${euronextTrades[group.isin].currency||group.product.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[group.isin]?.tradeTime?new Date(euronextTrades[group.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="performance-value">{[["1 an",group.product.performance1y],["3 ans",group.product.performance3y],["5 ans",group.product.performance5y],["10 ans",group.product.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{group.product.srri&&/^[1-7]$/.test(group.product.srri)?<><strong>{group.product.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={group.product}/><span className={`source-tag ${group.product.sourceType==="manual"?"manual-source-tag":""}`}>{group.product.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}</span></span></button>
+            <button className="product-parent" onClick={()=>setExpanded(old=>{const next=new Set(old);next.has(group.isin)?next.delete(group.isin):next.add(group.isin);return next;})}><span className="product-name"><span className="expand-icon">{expanded.has(group.isin)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span><span><strong>{group.product.name||"Produit sans nom"}</strong><small>{group.listings.length} cotation(s) référencée(s) · {group.product.exposure||"Exposition non renseignée"}</small></span></span><span className="mono">{group.isin}</span><span>{group.product.currency||"—"}</span><span>{group.product.ongoingCharges||"—"}</span><span className="nav-value">{group.product.nav ? `${formatAmount(group.product.nav)} ${group.product.currency}` : "Indisponible"}</span><span className="nav-date">{group.product.navDate ? `VL du ${group.product.navDate}` : "Date non publiée"}</span><span className={`market-value ${isEuronextParisListing(group.product) && euronextTrades[group.isin]?.status==="trade_found"?"market-value-current":""}`}>{isEuronextParisListing(group.product) && euronextTrades[group.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[group.isin].price)} ${euronextTrades[group.isin].currency||"devise non confirmée"}` : isEuronextParisListing(group.product) && euronextLoading?"Chargement…":isEuronextParisListing(group.product)?"Indisponible":"Non coté à Paris"}<small>{isEuronextParisListing(group.product) ? (euronextTrades[group.isin]?.tradeTime?new Date(euronextTrades[group.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h") : "Flux Euronext Paris non applicable"}</small></span><span className="performance-value">{[["1 an",group.product.performance1y],["3 ans",group.product.performance3y],["5 ans",group.product.performance5y],["10 ans",group.product.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{group.product.srri&&/^[1-7]$/.test(group.product.srri)?<><strong>{group.product.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={group.product}/><span className={`source-tag ${group.product.sourceType==="manual"?"manual-source-tag":""}`}>{group.product.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}</span></span></button>
             <EtfExternalLinks product={{ isin: group.product.isin, name: group.product.name, ticker: group.product.ticker }}/> 
             <button className="history-toggle text-button" onClick={()=>toggleEtfHistory(group.product)}>{historyOpenIsin===group.isin?"Masquer le graphique":"Graphique historique"}</button>
             <button className="history-toggle text-button" onClick={()=>toggleEsmaReference(group.isin)}>{esmaReferenceLoadingByIsin[group.isin] ? "Consultation ESMA…" : esmaReferenceOpenIsin===group.isin ? "Masquer les références ESMA" : "Places déclarées (ESMA)"}</button>
             {esmaReferenceOpenIsin===group.isin&&<EsmaReferenceContent loading={Boolean(esmaReferenceLoadingByIsin[group.isin])} error={esmaReferenceErrorByIsin[group.isin]??null} reference={esmaReferenceByIsin[group.isin]}/>}
             {group.product.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(group.isin)}>Retirer cet ajout manuel</button>}
-            {expanded.has(group.isin)&&<div className="listing-detail">{group.listings.map((item,i)=><Fragment key={item.ticker+"-"+i}><div className="listing-row"><span><strong>{item.ticker}</strong><small>{item.exchangePlace || exchangeFromTicker(item.ticker)}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${formatAmount(item.nav)} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{euronextTrades[item.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[item.isin].price)} ${euronextTrades[item.isin].currency||item.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={item}/><span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}<button className="history-toggle text-button" onClick={()=>toggleEtfHistory(item)}>{historyOpenIsin===item.isin?"Masquer":"Graphique"}</button></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</span></div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}
+            {expanded.has(group.isin)&&<div className="listing-detail">{group.listings.map((item,i)=><Fragment key={item.ticker+"-"+i}><div className="listing-row"><span><strong>{item.ticker}</strong><small>{item.exchangePlace || exchangeFromTicker(item.ticker)}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${formatAmount(item.nav)} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[item.isin].price)} ${euronextTrades[item.isin].currency||"devise non confirmée"}` : isEuronextParisListing(item) && euronextLoading?"Chargement…":isEuronextParisListing(item)?"Indisponible":"Non coté à Paris"}<small>{isEuronextParisListing(item) ? (euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h") : "Flux Euronext Paris non applicable"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={item}/><span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}<button className="history-toggle text-button" onClick={()=>toggleEtfHistory(item)}>{historyOpenIsin===item.isin?"Masquer":"Graphique"}</button></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</span></div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}
             {firstFilteredIndexByIsin.get(item.isin)===i&&<><button className="history-toggle text-button" onClick={()=>toggleEsmaReference(item.isin)}>{esmaReferenceLoadingByIsin[item.isin] ? "Consultation ESMA…" : esmaReferenceOpenIsin===item.isin ? "Masquer les références ESMA" : "Places déclarées (ESMA)"}</button>{esmaReferenceOpenIsin===item.isin&&<EsmaReferenceContent loading={Boolean(esmaReferenceLoadingByIsin[item.isin])} error={esmaReferenceErrorByIsin[item.isin]??null} reference={esmaReferenceByIsin[item.isin]}/>}</>}</Fragment>)}</div>}
             {historyOpenIsin===group.isin&&<div className="history-chart-wrap">{historyLoadingIsin===group.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[group.isin]?<MarketHistoryChart title={group.product.name} history={historyByIsin[group.isin]}/>:null}</div>}
-          </div>):visibleEtfs.map((item,i)=><Fragment key={item.isin+"-"+item.ticker+"-"+i}><div className="listing-row standalone"><span><strong>{item.name}</strong><small>{item.ticker} · {exchangeFromTicker(item.ticker)}</small><EtfExternalLinks product={item}/></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${item.nav} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{euronextTrades[item.isin]?.status==="trade_found" ? `${euronextTrades[item.isin].price} ${euronextTrades[item.isin].currency||item.currency}` : euronextLoading?"Chargement…":"Indisponible"}<small>{euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={item}/><span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}</span></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}</Fragment>)}
+          </div>):visibleEtfs.map((item,i)=><Fragment key={item.isin+"-"+item.ticker+"-"+i}><div className="listing-row standalone"><span><strong>{item.name}</strong><small>{item.ticker} · {exchangeFromTicker(item.ticker)}</small><EtfExternalLinks product={item}/></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${item.nav} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found" ? `${euronextTrades[item.isin].price} ${euronextTrades[item.isin].currency||"devise non confirmée"}` : isEuronextParisListing(item) && euronextLoading?"Chargement…":isEuronextParisListing(item)?"Indisponible":"Non coté à Paris"}<small>{isEuronextParisListing(item) ? (euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h") : "Flux Euronext Paris non applicable"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={item}/><span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}</span></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}</Fragment>)}
           {filtered.length===0&&<div className="catalog-message">Aucun produit ne correspond à ces critères.</div>}
         </div>}
         {!loading&&!catalogError&&catalog&&resultCount>visibleResultCount&&<div className="catalog-pagination"><span>Affichage limité à {visibleResultCount} résultats pour garder le catalogue lisible.</span><button className="secondary-button" onClick={()=>setVisibleEtfCount(count=>Math.min(count+30,resultCount))}>Afficher les {Math.min(30,resultCount-visibleResultCount)} suivants</button></div>}
         {!loading&&!catalogError&&!catalog&&<div className="catalog-message">Le catalogue officiel sera chargé à l'ouverture de cette page.</div>}
-        {catalog&&<div className="catalog-footnote">{euronextError&&<p className="catalog-error">{euronextError}</p>}<p>Performances historiques 1, 3, 5 et 10 ans et SRRI 1–7 : caractéristiques publiées par Amundi, indisponibles lorsqu'aucune valeur n'est fournie. Ces performances ne sont pas des rendements annuels calendaires. Transactions Euronext : {euronextLoading?"actualisation…":euronextRetrievedAt?`collectées le ${new Date(euronextRetrievedAt).toLocaleString("fr-FR")}`:"non disponibles"}. Dernier échange Euronext sur la dernière heure, avec un délai de publication maximal annoncé de 15 minutes. Horodatages source UTC ; affichage en heure de Paris. Les absences de transaction ne sont jamais remplacées par une VL. <a href="https://marketdata.euronext.com/data-reporting-service/trades-file" target="_blank" rel="noreferrer">Source Euronext et conditions</a>. <button className="text-button" onClick={()=>void loadEuronext(catalog.products)} disabled={euronextLoading}>Actualiser les échanges</button></p>Source : <a href={catalog.source} target="_blank" rel="noreferrer">outil de recherche Amundi ETF</a>. Collecte : {catalog.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"non connue"}. La VL est publiée par Amundi et n'est pas le cours négocié en Bourse. Les cours temps réel ne sont pas encore connectés.</div>}
+        {catalog&&<div className="catalog-footnote">{euronextError&&<p className="catalog-error">{euronextError}</p>}<p>Performances historiques 1, 3, 5 et 10 ans et SRRI 1–7 : caractéristiques publiées par Amundi, indisponibles lorsqu'aucune valeur n'est fournie. Ces performances ne sont pas des rendements annuels calendaires. Transactions Euronext : {euronextLoading?"actualisation…":euronextRetrievedAt?`collectées le ${new Date(euronextRetrievedAt).toLocaleString("fr-FR")}`:"non disponibles"}. Dernier échange Euronext sur la dernière heure, avec un délai de publication maximal annoncé de 15 minutes. Horodatages source UTC ; affichage en heure de Paris. Les absences de transaction ne sont jamais remplacées par une VL. <a href="https://marketdata.euronext.com/data-reporting-service/trades-file" target="_blank" rel="noreferrer">Source Euronext et conditions</a>. <button className="text-button" onClick={()=>void loadEuronext(catalog.products)} disabled={euronextLoading}>Actualiser les échanges</button></p><p className="catalog-legal-disclaimer">© 2026 Euronext N.V. All Rights Reserved. The information, data, analysis and delayed (pre- and post-)trade data contained herein (i) include the proprietary information of Euronext and its content providers, (ii) may not be copied or further disseminated, by any media whatsoever, except as specifically authorized by Euronext, (iii) do not constitute investment advice, (iv) are provided solely for informational purposes and (v) are not warranted to be complete, accurate or timely.</p>Source : <a href={catalog.source} target="_blank" rel="noreferrer">outil de recherche Amundi ETF</a>. Collecte : {catalog.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"non connue"}. La VL est publiée par Amundi et n'est pas le cours négocié en Bourse. Les cours temps réel ne sont pas encore connectés.</div>}
       </section>}
 
       {page==="assurance"&&<section className="catalog-page">
@@ -743,7 +936,7 @@ function App() {
               })}
               {filteredAssuranceContracts.length===0&&<div className="catalog-message">Aucun contrat ne correspond à cette recherche.</div>}
             </div>
-            {assuranceHistorySlug&&(()=>{const selected=filteredAssuranceContracts.find(contract=>contract.slug===assuranceHistorySlug);return selected?<><AnnualRateChart title={selected.name+" · "+(selected.euroFund??"Fonds euros")} rates={selected.annualRates??[]} sourceUrl={selected.rateSourceUrl} checkedAt={selected.rateCheckedAt}/>{assuranceHistoryLoadingSlug===selected.slug?<div className="history-empty">Chargement des archives D1…</div>:assuranceHistoryBySlug[selected.slug]?<AssuranceSnapshotChart title={selected.name} history={assuranceHistoryBySlug[selected.slug]}/>:null}</>:null;})()}
+            {assuranceHistorySlug&&(()=>{const selected=filteredAssuranceContracts.find(contract=>contract.slug===assuranceHistorySlug);return selected?<><AnnualRateChart title={selected.name+" · "+(selected.euroFund??"Fonds euros")} rates={selected.annualRates??[]} sourceUrl={selected.rateSourceUrl} checkedAt={selected.rateCheckedAt}/>{assuranceHistoryLoadingBySlug[selected.slug]?<div className="history-empty" role="status">Chargement des archives D1…</div>:assuranceHistoryErrorBySlug[selected.slug]?<div className="history-error" role="alert"><span>{assuranceHistoryErrorBySlug[selected.slug]}</span><button type="button" className="secondary-button" onClick={()=>void loadAssuranceHistory(selected.slug)} disabled={assuranceHistoryLoadingBySlug[selected.slug]}>Réessayer</button></div>:assuranceHistoryBySlug[selected.slug]?<AssuranceSnapshotChart title={selected.name} history={assuranceHistoryBySlug[selected.slug]}/>:null}</>:null;})()}
           </section>
           <div className="catalog-summary"><strong>Frais et caractéristiques des contrats</strong><span className="muted small">Les données ETF et supports sont informatives, jamais un filtre</span></div>
           <div className="catalog-table-wrap insurance-table"><div className="insurance-table-head"><span>CONTRAT / ASSUREUR</span><span>FRAIS VERSEMENT</span><span>GESTION UC</span><span>GESTION €</span><span>ARBITRAGE</span><span>FONDS € 2025</span><span>ETF / SUPPORTS</span><span>MINIMUM</span></div>
@@ -759,7 +952,46 @@ function App() {
         <div className="catalog-summary"><div><strong>{salarySeed.products.length} parts / ISIN référencés</strong><span> · Référentiel partiel, non exhaustif</span></div><span className="data-status warning"><i/>Catalogue partiel</span></div>
         <div className="salary-table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>VL</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{salarySeed.products.map(fund=><tr key={fund.isin}><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? `Part ${fund.shareClass}` : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? `${fund.riskLevel}/7` : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non importée"}</td><td>{fund.performance ?? "Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>)}</tbody></table></div>
       </section>}
-      {page==="portfolio"&&<section className="placeholder-page"><Wallet size={24}/><h2>Suivi du portefeuille</h2><p>Cette section sera activée avec l'import des positions et le rapprochement des ISIN.</p></section>}
+
+      {page==="portfolio"&&<section className="portfolio-page">
+        <div className="portfolio-intro">
+          <div><span className="eyebrow">SUIVI PERSONNEL · ALERTES DE SEUIL</span><h2>Surveille tes positions, sans bruit inutile.</h2><p>Les positions et seuils sont enregistrés dans ce navigateur. La devise affichée pour les seuils est celle retournée avec la clôture de marché ; elle n'est pas déduite de la devise de la part.</p></div>
+          <button className="primary-button" type="button" onClick={()=>void refreshPortfolioQuotes()} disabled={portfolioRefreshing || !portfolioPositions.length}><RefreshCw size={15} className={portfolioRefreshing?"spin":""}/>{portfolioRefreshing?"Contrôle en cours…":"Contrôler les nouvelles cotations"}</button>
+        </div>
+        <div className="portfolio-disclaimer"><CircleAlert size={16}/><span>Surveillance sur nouvelles clôtures quotidiennes disponibles, pas un flux temps réel. Le contrôle actuel rapproche l'ISIN/ticker du catalogue Amundi et le symbole Yahoo, mais la validation indépendante du MIC et de la devise de transaction reste incomplète : ces alertes locales sont expérimentales, pas des signaux certifiés. Les cours anciens, futurs, absents ou sans clôture brute/devise exploitable sont rejetés. Les emails ne sont pas activés.</span></div>
+        <section className="portfolio-add-panel">
+          <div className="section-heading"><div><span className="eyebrow">CONSTITUER LE PORTEFEUILLE</span><h3>Ajouter une position</h3></div></div>
+          {!catalog?<p className="muted small">Chargement du catalogue officiel nécessaire pour ajouter des ETF vérifiés.</p>:<div className="portfolio-add-grid">
+            <label>ETF / ISIN<select value={portfolioDraft.isin} onChange={event=>setPortfolioDraft(current=>({...current,isin:event.target.value}))}><option value="">Choisir un ETF du catalogue</option>{catalog.products.filter(product=>product.ticker).map(product=><option key={product.isin} value={product.isin}>{product.name} · {product.isin} · {product.ticker}</option>)}</select></label>
+            <label>Quantité détenue<input type="number" min="0" step="any" value={portfolioDraft.quantity} onChange={event=>setPortfolioDraft(current=>({...current,quantity:event.target.value}))} placeholder="Ex. 12"/></label>
+            <label>Seuil bas (devise de cotation à confirmer)<input type="number" min="0" step="any" value={portfolioDraft.lower} onChange={event=>setPortfolioDraft(current=>({...current,lower:event.target.value}))} placeholder="Facultatif"/></label>
+            <label>Seuil haut (devise de cotation à confirmer)<input type="number" min="0" step="any" value={portfolioDraft.upper} onChange={event=>setPortfolioDraft(current=>({...current,upper:event.target.value}))} placeholder="Facultatif"/></label>
+            <button className="primary-button" type="button" onClick={addPortfolioPosition}>Ajouter la position</button>
+          </div>}
+          {portfolioError&&<p className="portfolio-error">{portfolioError}</p>}
+        </section>
+        <section className="portfolio-global-panel">
+          <div><span className="eyebrow">SEUILS DU PORTEFEUILLE GLOBAL</span><h3>Valeur totale surveillée</h3><p>Le total n'est calculé que si toutes les positions disposent d'une clôture brute récente en EUR à la même date d'observation. Sinon, il reste non communiqué.</p></div>
+          <div className="portfolio-global-inputs"><label>Seuil bas global (€)<input type="number" min="0" value={portfolioGlobalLower} onChange={event=>{setPortfolioGlobalLower(event.target.value);setPortfolioGlobalSide(null);}} placeholder="Facultatif"/></label><label>Seuil haut global (€)<input type="number" min="0" value={portfolioGlobalUpper} onChange={event=>{setPortfolioGlobalUpper(event.target.value);setPortfolioGlobalSide(null);}} placeholder="Facultatif"/></label></div>
+        </section>
+        {portfolioRefreshMessage&&<div className="portfolio-refresh-message">{portfolioRefreshMessage}</div>}
+        <div className="portfolio-summary-grid">
+          <article><span>Positions</span><strong>{portfolioPositions.length}</strong></article>
+          <article><span>Valeur estimée (cours bruts récents en EUR)</span><strong>{portfolioGlobalValue ? portfolioGlobalValue.value.toLocaleString("fr-FR",{style:"currency",currency:"EUR"}) : "n.c."}</strong><small>{portfolioGlobalValue ? "Clôtures brutes en EUR · " + portfolioGlobalValue.quoteDate : "Cours manquants, anciens, dates différentes ou devises mixtes"}</small></article>
+          <article><span>Alertes enregistrées</span><strong>{portfolioAlerts.length}</strong></article>
+        </div>
+        <div className="portfolio-position-list">
+          {portfolioPositions.map(position=><article className="portfolio-position" key={position.isin}>
+            <div className="portfolio-position-heading"><div><strong>{position.name}</strong><small>{position.isin} · {position.ticker} · {position.quantity} part(s) · devise de part : {position.currency}</small></div><button className="text-button" type="button" onClick={()=>{setPortfolioPositions(current=>current.filter(item=>item.isin!==position.isin));setPortfolioGlobalSide(null);}}>Retirer</button></div>
+            <div className="portfolio-position-data"><div><span>Dernière clôture brute</span><strong>{position.lastQuote===null?"Non chargée":position.lastQuote.toLocaleString("fr-FR",{maximumFractionDigits:4})+" "+(position.marketCurrency??"devise inconnue")}</strong><small>{position.lastQuoteDate??"Aucune date"} · Source Yahoo Finance</small></div><div><span>Valeur de la ligne</span><strong>{position.lastQuote===null?"n.c.":(position.lastQuote*position.quantity).toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+(position.marketCurrency??"devise inconnue")}</strong></div><label>Seuil bas ({position.marketCurrency??"devise inconnue"})<input aria-label={"Seuil bas "+position.name} type="number" min="0" value={position.lower??""} onChange={event=>updatePortfolioThreshold(position.isin,"lower",event.target.value)}/></label><label>Seuil haut ({position.marketCurrency??"devise inconnue"})<input aria-label={"Seuil haut "+position.name} type="number" min="0" value={position.upper??""} onChange={event=>updatePortfolioThreshold(position.isin,"upper",event.target.value)}/></label></div>
+            <div className="portfolio-position-foot">{position.lastQuote===null?<span className="portfolio-state">En attente de cotation</span>:!isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate)?<span className="portfolio-state warning">Cours ancien — seuil non évalué</span>:(position.lastQuote!==null && isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate) ? classifyThresholdSide(position.lastQuote,{lower:position.lower,upper:position.upper}) : position.lastSide)==="below"?<span className="portfolio-state danger">Sous le seuil bas</span>:(position.lastQuote!==null && isFreshRawPortfolioQuote(position.quoteBasis,position.lastQuote,position.lastQuoteDate) ? classifyThresholdSide(position.lastQuote,{lower:position.lower,upper:position.upper}) : position.lastSide)==="above"?<span className="portfolio-state warning">Au-dessus du seuil haut</span>:<span className="portfolio-state">Dans la fourchette</span>}<span>Dernière collecte : {position.lastRetrievedAt?new Date(position.lastRetrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
+          </article>)}
+          {!portfolioPositions.length&&<div className="history-empty">Aucune position enregistrée. Ajoute un ETF pour commencer à définir tes seuils.</div>}
+        </div>
+        <section className="portfolio-alert-history"><div className="section-heading"><div><span className="eyebrow">JOURNAL DES FRANCHISSEMENTS</span><h3>Historique des alertes</h3></div></div>
+          {portfolioAlerts.length?<div className="portfolio-alert-list">{portfolioAlerts.map(alert=><article key={alert.id}><span className={alert.side==="lower"?"portfolio-state danger":"portfolio-state warning"}>{alert.side==="lower"?"Seuil bas franchi":"Seuil haut franchi"}</span><strong>{alert.name}</strong><span>{alert.quote.toLocaleString("fr-FR",{maximumFractionDigits:4})} {alert.currency??"devise inconnue"} · seuil {alert.threshold.toLocaleString("fr-FR",{maximumFractionDigits:4})} {alert.currency??"devise inconnue"}</span><small>Cotation du {alert.quoteDate} · Détecté le {new Date(alert.detectedAt).toLocaleString("fr-FR")}</small></article>)}</div>:<div className="history-empty">Aucun franchissement détecté.</div>}
+        </section>
+      </section>}
       {page==="sources"&&<section className="placeholder-page"><Database size={24}/><h2>Sources & qualité des données</h2><p>Catalogue : outil de recherche officiel Amundi. Cotations temps réel : fournisseur de marché et droits de diffusion à configurer. Aucune valeur liquidative n'est assimilée à un cours boursier.</p></section>}
       <FixedHorizontalScrollbar />
       <footer><span>INVESTPILOT · 2026</span><span>Les performances passées ne préjugent pas des performances futures.</span></footer>

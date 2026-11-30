@@ -74,3 +74,78 @@ describe("Assurance-vie performance rankings", () => {
     expect(euroOnly.euroPerformance["1"].annualizedPct).toBeCloseTo(3, 8);
   });
 });
+
+describe("Assurance-vie annual history persistence", () => {
+  it("archives the source annual rates in D1 and serves them through the history endpoint", async () => {
+    const feeHeaders = ["slug","contrat","type","gestion","assureur","courtier","frais_versement_pct","frais_gestion_uc_pct","frais_gestion_fonds_euros_pct","frais_arbitrage_pct","nombre_supports","nombre_etf","nombre_scpi","versement_initial_min_eur","url_source_principale","date_releve"];
+    const feeCsv = csv(feeHeaders, [
+      ["linxea-spirit-2","Linxea Spirit 2","assurance-vie","libre","Spirica","Linxea","0","0.5","2","0","1100","207","15","500","https://example.test/fees","28/11/2026"]
+    ]);
+    const ratesByYear: Record<number,string> = {
+      2020:"1.65", 2021:"1.65", 2022:"2.30", 2023:"3.13", 2024:"3.13", 2025:"3.08"
+    };
+    const euroHeaders = ["slug","contrat","type","fonds_euros",...years.map(year=>`taux_${year}_pct`),"url_source_principale","date_releve"];
+    const euroCsv = csv(euroHeaders, [
+      ["linxea-spirit-2","Linxea Spirit 2","assurance-vie","Fonds Euro Nouvelle Génération",...years.map(year=>ratesByYear[year]??""),"https://example.test/euro","28/11/2026"],
+      ["per-sample","PER à exclure","PER","Fonds PER",...years.map(()=>"2.5"),"https://example.test/per","28/11/2026"]
+    ]);
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === feeUrl) return new Response(feeCsv, { status: 200 });
+      if (url === euroUrl) return new Response(euroCsv, { status: 200 });
+      throw new Error("Unexpected URL " + url);
+    }));
+
+    const archived: Record<string,unknown>[] = [];
+    const db = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              sql,
+              values,
+              all: async () => ({ results: archived.filter(row => row.slug === values[0]) })
+            };
+          }
+        };
+      },
+      batch: async (statements: any[]) => {
+        for (const statement of statements) {
+          const [slug,fundName,year,ratePct,sourceUrl,sourceCheckedAt,collectedDate,collectedAt] = statement.values as unknown[];
+          archived.push({
+            slug, fundName, year:Number(year), ratePct:Number(ratePct),
+            sourceUrl, sourceCheckedAt, collectedDate, collectedAt
+          });
+        }
+        return [];
+      }
+    };
+    const env = {
+      ASSETS: { fetch: async (request: Request) => new Response(request.url) },
+      HISTORY_DB: db as any
+    };
+
+    const contractsResponse = await worker.fetch(
+      new Request("https://investpilot.test/api/assurance-vie/contracts"), env as any
+    );
+    const contractsBody = await contractsResponse.json() as any;
+    expect(contractsResponse.status).toBe(200);
+    expect(contractsBody.status).toBe("ok");
+    expect(contractsBody.history.status).toBe("ok");
+    expect(contractsBody.history.processedRows).toBe(6);
+
+    const linxea = contractsBody.contracts.find((contract: any) => contract.slug === "linxea-spirit-2");
+    expect(linxea.annualRates.find((item: any) => item.year === 2025).ratePct).toBe(3.08);
+    expect(archived).toHaveLength(6);
+    expect(archived.every(row => row.slug === "linxea-spirit-2")).toBe(true);
+
+    const historyResponse = await worker.fetch(
+      new Request("https://investpilot.test/api/assurance-vie/history?slug=linxea-spirit-2"), env as any
+    );
+    const historyBody = await historyResponse.json() as any;
+    expect(historyResponse.status).toBe(200);
+    expect(historyBody.status).toBe("ok");
+    expect(historyBody.observations.map((item: any) => item.year)).toEqual([2020,2021,2022,2023,2024,2025]);
+    expect(historyBody.observations.find((item: any) => item.year === 2025).ratePct).toBe(3.08);
+  });
+});

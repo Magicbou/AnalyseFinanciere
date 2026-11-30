@@ -11,8 +11,14 @@ interface Env {
 }
 
 const AMUNDI_SOURCE = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+};
 const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers } });
+  Response.json(body, { status, headers: { "Cache-Control": "no-store", ...SECURITY_HEADERS, ...headers } });
 
 
 const ECB_CURRENCIES = ["USD", "GBP", "CHF", "JPY"] as const;
@@ -520,9 +526,16 @@ async function persistEtfMarketHistory(env: Env, observation: {
 }): Promise<{ status: "stored" | "unavailable"; storedCount: number; totalCount: number; latestStoredDate: string | null }> {
   if (!env.HISTORY_DB) return { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
   const db = env.HISTORY_DB;
+  const expectedBasis = observation.adjusted ? "adjusted_close" : "close";
+  const existingBases = await db.prepare(
+    "SELECT DISTINCT price_basis AS priceBasis FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ?"
+  ).bind(observation.isin, observation.symbol).all<{ priceBasis: string }>();
+  // If Yahoo changes adjusted-series availability, rewrite the complete fetched
+  // history so D1 never mixes adjusted and raw closes under one series label.
+  const replaceAllDates = (existingBases.results ?? []).some(row => row.priceBasis !== expectedBasis);
   const statements = observation.points.map(point => db.prepare(
-    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date >= date('now', '-7 days')"
-  ).bind(observation.isin, observation.ticker, observation.symbol, point.date, point.close, point.rawClose, point.open, point.high, point.low, point.volume, observation.currency, observation.exchangeName, observation.adjusted ? "adjusted_close" : "close", observation.sourceUrl, observation.retrievedAt, observation.retrievedAt));
+    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE ? = 1 OR excluded.observation_date >= date('now', '-7 days')"
+  ).bind(observation.isin, observation.ticker, observation.symbol, point.date, point.close, point.rawClose, point.open, point.high, point.low, point.volume, observation.currency, observation.exchangeName, expectedBasis, observation.sourceUrl, observation.retrievedAt, observation.retrievedAt, replaceAllDates ? 1 : 0));
   for (let offset = 0; offset < statements.length; offset += 80) await db.batch(statements.slice(offset, offset + 80));
   const result = await db.prepare(
     "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume, currency, exchange_name AS exchangeName, price_basis AS priceBasis, source_url AS sourceUrl, source_name AS sourceName, source_retrieved_at AS sourceRetrievedAt, collected_at AS collectedAt FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? ORDER BY observation_date"
@@ -568,7 +581,6 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
 
   const collectedAt = new Date().toISOString();
   const statements: D1PreparedStatement[] = [];
-  let allSucceeded = true;
   for (const listing of candidates) {
     try {
       const product = productsByIsin.get(listing.isin.toUpperCase());
@@ -577,8 +589,7 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       );
       const expectedSymbol = officialListing ? yahooSymbolFromTicker(officialListing.ticker) : null;
       if (!officialListing || !expectedSymbol || expectedSymbol !== listing.yahooSymbol) {
-        allSucceeded = false;
-        break;
+        continue;
       }
 
       const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(expectedSymbol) + "/history/";
@@ -587,7 +598,7 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       apiUrl.searchParams.set("interval", "1d");
       apiUrl.searchParams.set("events", "div,splits");
       const response = await fetch(apiUrl.toString(), { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.6)" } });
-      if (!response.ok) { allSucceeded = false; break; }
+      if (!response.ok) continue;
       const payload = await response.json() as {
         chart?: { result?: Array<{
           meta?: { currency?: string; exchangeName?: string; symbol?: string };
@@ -597,18 +608,17 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       };
       const result = payload.chart?.result?.[0];
       if (!result || String(result.meta?.symbol ?? "").trim().toUpperCase() !== expectedSymbol.toUpperCase()) {
-        allSucceeded = false;
-        break;
+        continue;
       }
       const quote = result.indicators?.quote?.[0];
       const timestamps = result.timestamp ?? [];
       const adjustedValues = result.indicators?.adjclose?.[0]?.adjclose;
       const rawCloses = quote?.close ?? [];
-      const adjusted = Array.isArray(adjustedValues) && adjustedValues.some(value => typeof value === "number" && Number.isFinite(value));
+      const adjusted = Array.isArray(adjustedValues) && adjustedValues.length === timestamps.length && adjustedValues.every(value => typeof value === "number" && Number.isFinite(value) && value > 0);
       for (let index = 0; index < timestamps.length; index++) {
         const rawClose = rawCloses[index];
         const adjustedClose = adjustedValues?.[index];
-        const close = adjusted && typeof adjustedClose === "number" && Number.isFinite(adjustedClose) ? adjustedClose : rawClose;
+        const close = adjusted ? adjustedClose : rawClose;
         if (typeof close !== "number" || !Number.isFinite(close) || close <= 0) continue;
         const date = new Date(timestamps[index] * 1000).toISOString().slice(0, 10);
         statements.push(db.prepare(
@@ -620,15 +630,16 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
           adjusted ? "adjusted_close" : "close", sourceUrl, collectedAt, collectedAt));
       }
     } catch {
-      allSucceeded = false;
-      break;
+      // Skip this listing for the current pass; the cursor still advances so
+      // one broken upstream symbol cannot starve every later instrument.
+      continue;
     }
   }
   for (let offset = 0; offset < statements.length; offset += 80) await db.batch(statements.slice(offset, offset + 80));
-  if (allSucceeded) {
-    const nextKey = candidates[candidates.length - 1].refreshKey;
-    await db.prepare("UPDATE etf_market_history_refresh_state SET last_key = ?, updated_at = ? WHERE id = 1").bind(nextKey, collectedAt).all();
-  }
+  // Always advance past this batch. Failed or unsupported symbols are retried
+  // after the cursor wraps, but cannot permanently block the rest of the catalogue.
+  const nextKey = candidates[candidates.length - 1].refreshKey;
+  await db.prepare("UPDATE etf_market_history_refresh_state SET last_key = ?, updated_at = ? WHERE id = 1").bind(nextKey, collectedAt).all();
 }
 
 const ESMA_FIRDS_SOURCE = "https://registers.esma.europa.eu/solr/esma_registers_firds/select";
@@ -900,13 +911,12 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     const timestamps = result?.timestamp ?? [];
     const adjustedValues = result?.indicators?.adjclose?.[0]?.adjclose;
     const rawCloses = quote?.close ?? [];
-    const adjusted = Array.isArray(adjustedValues) && adjustedValues.some(value => typeof value === "number" && Number.isFinite(value));
+    const adjusted = Array.isArray(adjustedValues) && adjustedValues.length === timestamps.length && adjustedValues.every(value => typeof value === "number" && Number.isFinite(value) && value > 0);
+    const adjustedFallbackReason = Array.isArray(adjustedValues) && !adjusted ? "incomplete_adjusted_series" : null;
     const points = timestamps.flatMap((timestamp, index) => {
       const rawClose = rawCloses[index];
       const adjustedClose = adjustedValues?.[index];
-      const close = adjusted && typeof adjustedClose === "number" && Number.isFinite(adjustedClose)
-        ? adjustedClose
-        : rawClose;
+      const close = adjusted ? adjustedClose : rawClose;
       if (typeof close !== "number" || !Number.isFinite(close) || close <= 0) return [];
       return [{
         date: new Date(timestamp * 1000).toISOString().slice(0,10),
@@ -931,7 +941,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
           exchangeName: result?.meta?.exchangeName ?? null, adjusted, sourceUrl, retrievedAt, points
         });
         const stored = await env.HISTORY_DB.prepare(
-          "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? ORDER BY observation_date"
+          "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? AND observation_date >= date('now', '-10 years') ORDER BY observation_date"
         ).bind(isin, symbol).all<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>();
         if (stored.results?.length) displayedPoints = stored.results;
       } catch {
@@ -960,9 +970,12 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       },
       shareClassCurrency: verifiedProduct.currency || null,
       storage: { ...storage, layer: "etf_market_history", methodology: "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
+      adjustedFallbackReason,
       methodology: adjusted
-        ? "Cours de clôture ajustés retournés par Yahoo Finance, avec les événements de dividendes et de fractionnement demandés à la source. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
-        : "Cours de clôture non ajustés retournés par Yahoo Finance : la série n'intègre pas les distributions. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
+        ? "Cours de clôture ajustés retournés par la source, avec les événements de dividendes et de fractionnement demandés. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
+        : adjustedFallbackReason
+          ? "La série ajustée fournie par la source est incomplète. Toute la courbe utilise donc les clôtures brutes ; aucun point ajusté et non ajusté n'est mélangé."
+          : "Cours de clôture bruts retournés par la source : la série n'intègre pas les distributions. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
     }, 200, { "Cache-Control": "public, max-age=21600, s-maxage=21600" });
   } catch (error) {
     return json({ status: "source_unavailable", source: sourceUrl, retrievedAt, points: [],
@@ -1177,11 +1190,20 @@ async function getAssuranceVieContracts(env: Env): Promise<Response> {
 export default {
   async scheduled(_event: { cron?: string }, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
     ctx.waitUntil((async () => {
-      const response = await fetch(INSURANCE_EURO_CSV, { headers: { Accept: "text/csv,*/*" } });
-      if (!response.ok) throw new Error("Source fonds euros indisponible: HTTP " + response.status);
-      const rows = parseCsvDocument(await response.text());
-      await persistAssuranceEuroRates(env, rows);
-      await refreshStoredEtfMarketHistory(env);
+      const tasks = await Promise.allSettled([
+        (async () => {
+          const response = await fetch(INSURANCE_EURO_CSV, { headers: { Accept: "text/csv,*/*" } });
+          if (!response.ok) throw new Error("Source fonds euros indisponible: HTTP " + response.status);
+          const rows = parseCsvDocument(await response.text());
+          await persistAssuranceEuroRates(env, rows);
+        })(),
+        refreshStoredEtfMarketHistory(env)
+      ]);
+      for (const task of tasks) {
+        if (task.status === "rejected") {
+          console.error("Échec d'une collecte planifiée InvestPilot:", task.reason);
+        }
+      }
     })());
   },
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -1200,6 +1222,18 @@ export default {
       if (url.pathname === "/api/market/history") return getEtfHistory(request, env);
       return json({ status: "not_found", path: url.pathname }, 404);
     }
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    const headers = new Headers(response.headers);
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      if (!headers.has(name)) headers.set(name, value);
+    }
+    if (url.protocol === "https:" && !headers.has("Strict-Transport-Security")) {
+      headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    });
   }
 };

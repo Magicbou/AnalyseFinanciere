@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesAmundiFilters, matchesAmundiSearch, type AmundiCatalogProduct } from "./catalog";
+import { matchesAmundiFilters, matchesAmundiSearch, isEuronextParisListing, type AmundiCatalogProduct } from "./catalog";
 
 const product: AmundiCatalogProduct = {
   name: "Amundi MSCI World UCITS ETF Acc",
@@ -66,5 +66,20 @@ describe("Amundi ETF catalogue filters", () => {
     expect(matchesAmundiFilters(product, {
       currency: "EUR", venue: "Euronext Paris", sfdr: "Article 8", exposure: "MSCI World"
     }, "Euronext Paris")).toBe(true);
+  });
+});
+
+
+describe("Euronext Paris trade applicability", () => {
+  it("accepts a declared Paris listing or a Paris ticker when place metadata is absent", () => {
+    expect(isEuronextParisListing({ ticker: "CW8 FP", exchangePlace: "Euronext Paris" })).toBe(true);
+    expect(isEuronextParisListing({ ticker: "CW8 FP", exchangePlace: null })).toBe(true);
+  });
+
+  it("does not apply a Paris trade to another exchange or an explicitly conflicting venue", () => {
+    expect(isEuronextParisListing({ ticker: "CW8 GY", exchangePlace: "Xetra" })).toBe(false);
+    expect(isEuronextParisListing({ ticker: "CW8 GY", exchangePlace: "Euronext Paris" })).toBe(false);
+    expect(isEuronextParisListing({ ticker: "CW8 FP", exchangePlace: "Xetra" })).toBe(false);
+    expect(isEuronextParisListing({ ticker: "CW8 ZZ", exchangePlace: null })).toBe(false);
   });
 });
