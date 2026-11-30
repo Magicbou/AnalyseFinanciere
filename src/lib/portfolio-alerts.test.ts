@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyThresholdSide, evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue } from "./portfolio-alerts";
+import { classifyThresholdSide, evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, validatePortfolioPositionDraft } from "./portfolio-alerts";
 
 const thresholds = { lower: 90, upper: 110 };
 
@@ -98,5 +98,49 @@ describe("global portfolio valuation", () => {
     expect(resolveGlobalPortfolioValue([{ ...positions[0], quoteBasis: "adjusted_close" }], now)).toBeNull();
     expect(resolveGlobalPortfolioValue([{ ...positions[0], marketCurrency: "USD" }], now)).toBeNull();
     expect(resolveGlobalPortfolioValue([{ ...positions[0], quantity: 0 }], now)).toBeNull();
+  });
+});
+
+
+describe("portfolio position creation", () => {
+  const product = { isin: "LU1681043599", ticker: "CW8 FP", name: "Amundi MSCI World", currency: "EUR" };
+
+  it("accepts a valid position and French decimal commas", () => {
+    expect(validatePortfolioPositionDraft(product, {
+      isin: product.isin, quantity: "2,5", lower: "400,25", upper: "500"
+    }, [])).toEqual({ ok: true, quantity: 2.5, lower: 400.25, upper: 500 });
+  });
+
+  it("rejects a missing product, ticker or mismatched selected ISIN", () => {
+    expect(validatePortfolioPositionDraft(undefined, {
+      isin: product.isin, quantity: "1", lower: "", upper: ""
+    }, []).ok).toBe(false);
+    expect(validatePortfolioPositionDraft({ ...product, ticker: "" }, {
+      isin: product.isin, quantity: "1", lower: "", upper: ""
+    }, []).ok).toBe(false);
+    expect(validatePortfolioPositionDraft(product, {
+      isin: "IE00B4L5Y983", quantity: "1", lower: "", upper: ""
+    }, []).ok).toBe(false);
+  });
+
+  it("rejects invalid quantities, thresholds and inverted ranges", () => {
+    for (const quantity of ["", "0", "-1", "abc", "1.2.3"]) {
+      expect(validatePortfolioPositionDraft(product, {
+        isin: product.isin, quantity, lower: "", upper: ""
+      }).ok).toBe(false);
+    }
+    expect(validatePortfolioPositionDraft(product, {
+      isin: product.isin, quantity: "1", lower: "-2", upper: ""
+    }).ok).toBe(false);
+    expect(validatePortfolioPositionDraft(product, {
+      isin: product.isin, quantity: "1", lower: "120", upper: "100"
+    }).ok).toBe(false);
+  });
+
+  it("prevents duplicate ISINs regardless of letter case", () => {
+    const result = validatePortfolioPositionDraft(product, {
+      isin: product.isin, quantity: "1", lower: "", upper: ""
+    }, [product.isin.toLowerCase()]);
+    expect(result).toEqual({ ok: false, error: "Cet ISIN est déjà présent dans le portefeuille." });
   });
 });
