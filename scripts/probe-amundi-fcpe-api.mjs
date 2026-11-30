@@ -67,7 +67,7 @@ const pageResponse = await fetch(pageUrl, {
   signal: AbortSignal.timeout(20000)
 });
 const html = await pageResponse.text();
-const pairPattern = /\\b\\d{6,8}-\\d{6,8}\\b/g;
+const pairPattern = /\b\d{6,8}-\d{6,8}\b/g;
 const htmlPairs = [...new Set(html.match(pairPattern) ?? [])];
 const scriptUrls = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)]
   .map(match => new URL(match[1], pageResponse.url))
@@ -80,12 +80,12 @@ for (const url of scriptUrls) {
     if (!asset.ok) continue;
     const source = await asset.text();
     const pairs = [...new Set(source.match(pairPattern) ?? [])];
-    if (pairs.length || /product-services\\/fdr\\/share|shareCode|navHistory/i.test(source)) {
+    if (pairs.length || /product-services\/fdr\/share|shareCode|navHistory/i.test(source)) {
       scriptFindings.push({
         url: url.toString(),
         bytes: source.length,
         pairs: pairs.slice(0, 20),
-        mentionsShareApi: /product-services\\/fdr\\/share/i.test(source),
+        mentionsShareApi: /product-services\/fdr\/share/i.test(source),
         mentionsShareCode: /shareCode/i.test(source),
         mentionsNavHistory: /navHistory/i.test(source)
       });
