@@ -361,3 +361,14 @@ Le job séparé de publication a ensuite généré le commit `975bb6fe` (`data(f
 L'artefact complet (observations) reste disponible dans le rapport CI ; le fichier versionné est un résumé compact. La PR #42 reste en brouillon et cible `main`.
 
 **Revue du graphique FCPE :** le pourcentage entre la première et la dernière VL est une variation de VL observée, pas nécessairement une performance totale officielle (notamment si une part distribue des revenus). L'interface et les libellés doivent conserver cette distinction explicite. Les performances officielles restent non importées à ce stade.
+
+
+### 8.4 Derniers contrôles de cohérence FCPE
+
+La tête `38e63fa8` ajoute deux contrôles :
+- devise de chaque série comparée à la devise du référentiel, dans le script d'import et dans l'endpoint Worker ;
+- calculs 1, 3 et 5 ans dérivés des VL observées, sans interpolation, uniquement si le point de départ est à 10 jours maximum de l'anniversaire visé.
+
+Tests dédiés ajoutés : rejet d'une devise source différente de la devise attendue et vérification des calculs cumulés/annualisés. Sur le workflow CI de cette tête, audit npm, typecheck, tests, contrôles réels ESMA/Amundi, import FCPE et build sont passés ; le smoke test Cloudflare était encore en cours à la dernière consultation.
+
+Ces calculs sont des variations mathématiques de VL. Ils ne doivent pas être présentés comme une performance totale officielle si les distributions éventuelles ne sont pas incluses. La règle des 10 jours et le seuil de fraîcheur de 30 jours restent des conventions explicites de l'application.
