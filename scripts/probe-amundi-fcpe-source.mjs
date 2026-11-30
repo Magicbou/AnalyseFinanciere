@@ -34,10 +34,10 @@ for (const isin of sampleIsins) {
         isin, url, status: response.status, finalUrl: response.url,
         contentType: response.headers.get("content-type"),
         bytes: new TextEncoder().encode(body).length,
-        dateCount: (html.match(/[0-9]{2}\\/[0-9]{2}\\/[0-9]{4}/g) || []).length,
+        dateCount: (html.match(/[0-9]{2}\/[0-9]{2}\/[0-9]{4}/g) || []).length,
         hasPerformance: /1 an|3 ans|5 ans|Performance/i.test(html),
-        hasNav: /valeur liquidative|valeurs liquidatives|\\bVL\\b/i.test(html),
-        prefix: body.slice(0, 1200).replace(/\\s+/g, " ")
+        hasNav: /valeur liquidative|valeurs liquidatives|\bVL\b/i.test(html),
+        prefix: body.slice(0, 1200).replace(/\s+/g, " ")
       };
       console.log(JSON.stringify(result));
       if (response.ok && body.length > 200 && (result.hasNav || result.hasPerformance || result.dateCount > 0)) successes++;
