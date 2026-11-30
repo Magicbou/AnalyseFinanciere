@@ -159,8 +159,9 @@ function verifyProduct(product, payload) {
   if (invalidRows.length) {
     return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: "Au moins une observation contient une date, une VL ou une devise invalide.", label, shareCode: String(share.shareCode), rawObservationCount: share.navHistory.length, invalidObservationCount: invalidRows.length, observations: [] };
   }
-  if (currencies.size !== 1) {
-    return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: "Devise absente ou incohérente dans l'historique.", label, shareCode: String(share.shareCode), currencies: [...currencies], observations: [] };
+  const expectedCurrency = String(product.currency ?? "").toUpperCase();
+  if (currencies.size !== 1 || (expectedCurrency && !currencies.has(expectedCurrency))) {
+    return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: expectedCurrency && currencies.size === 1 && !currencies.has(expectedCurrency) ? "La devise renvoyée par Amundi ne correspond pas à la devise du référentiel." : "Devise absente ou incohérente dans l'historique.", label, shareCode: String(share.shareCode), expectedCurrency: expectedCurrency || null, currencies: [...currencies], observations: [] };
   }
 
   if (conflictingDuplicates.length) {
