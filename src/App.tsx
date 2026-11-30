@@ -510,9 +510,9 @@ function App() {
 
   const addExecutedPurchase = (isin: string) => {
     const draft = purchaseDrafts[isin] ?? { date: new Date().toISOString().slice(0,10), amount:"", price:"", fees:"0" };
-    const parse = (value:string) => Number(value.replace(/[\\s\\u00a0\\u202f]/g,"").replace(",", "."));
+    const parse = (value:string) => Number(value.replace(/[\s\u00a0\u202f]/g,"").replace(",", "."));
     const amount=parse(draft.amount), price=parse(draft.price), fees=draft.fees.trim()?parse(draft.fees):0;
-    const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(draft.date) && Number.isFinite(Date.parse(draft.date+"T00:00:00Z")) && new Date(draft.date+"T00:00:00Z").toISOString().slice(0,10)===draft.date;
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(draft.date) && Number.isFinite(Date.parse(draft.date+"T00:00:00Z")) && new Date(draft.date+"T00:00:00Z").toISOString().slice(0,10)===draft.date;
     if (!validDate || !Number.isFinite(amount) || amount<=0 || !Number.isFinite(price) || price<=0 || !Number.isFinite(fees) || fees<0) {
       setPurchaseErrors(current=>({...current,[isin]:"Date, montant, prix d'exécution ou frais invalides."}));
       return;
