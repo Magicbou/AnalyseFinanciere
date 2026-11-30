@@ -118,8 +118,9 @@ jobs:
             process.exit(1);
           }
           if (d.storage?.status !== "stored" || d.storage?.layer !== "etf_market_history"
-            || !(d.storage?.storedCount > 0) || d.storage?.storedCount !== d.points.length) {
-            console.error("Les observations ETF ne sont pas correctement archivées dans D1:", d.storage);
+            || !Number.isInteger(d.storage?.storedCount) || d.storage.storedCount < d.points.length
+            || d.storage?.totalCount !== d.points.length) {
+            console.error("Des observations ETF de la réponse courante manquent dans l'archive D1:", d.storage);
             process.exit(1);
           }
           NODE
