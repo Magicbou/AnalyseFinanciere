@@ -345,3 +345,19 @@ Ces changements sont sur la PR #42, toujours brouillon et toujours basée sur `m
 
 
 Le job de rafraîchissement automatique du résumé n'est exécuté que sur un événement `push` de la branche FCPE ; il est volontairement ignoré sur l'événement `pull_request` utilisé pour cette validation. Le résumé complet reste donc disponible dans l'artefact CI, pas encore dans un fichier versionné de la branche au moment de ce contrôle.
+
+
+### 8.3 Résultat final de la validation FCPE du 30 novembre
+
+La tête de code `52f2a95a` a passé l'intégralité de la CI : audit npm, typecheck, tests, contrôles réels ESMA/Amundi, import FCPE, build, smoke test Cloudflare et publication des artefacts. Les tests incluent le fallback CA ELS pour les parts PER CA, mais ce fallback reste validé par mocks ; les cinq ISIN concernés ne sont pas encore confirmés par une correspondance réelle dans le rapport d'import global.
+
+Le job séparé de publication a ensuite généré le commit `975bb6fe` (`data(fcpe): refresh summary`) et ajouté `data/amundi-epargne-salariale-history-summary.json` à la branche. Ce résumé est daté du 30 novembre 2026 à 19:38 UTC et confirme :
+- 63 vérifiées / 68 ;
+- 60 fraîches ;
+- 3 anciennes ;
+- 5 non vérifiées ;
+- 0 indisponible.
+
+L'artefact complet (observations) reste disponible dans le rapport CI ; le fichier versionné est un résumé compact. La PR #42 reste en brouillon et cible `main`.
+
+**Revue du graphique FCPE :** le pourcentage entre la première et la dernière VL est une variation de VL observée, pas nécessairement une performance totale officielle (notamment si une part distribue des revenus). L'interface et les libellés doivent conserver cette distinction explicite. Les performances officielles restent non importées à ce stade.
