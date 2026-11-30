@@ -9,6 +9,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe("Amundi FCPE history Worker endpoint", () => {
   it("returns the exact ISIN share history, sorted and with only identical duplicate rows removed", async () => {
     let postedBody: any;
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       expect(String(input)).toBe(apiUrl);
       expect(init?.method).toBe("POST");
@@ -18,9 +20,9 @@ describe("Amundi FCPE history Worker endpoint", () => {
         label: "AMUNDI ACTIONS FRANCE ESR - F (C)",
         shareCode: "2209",
         navHistory: [
-          { date: "2026-11-27", value: 36.82, currency: { iso3Code: "EUR" } },
-          { date: "2026-11-26", value: 36.7, currency: { iso3Code: "EUR" } },
-          { date: "2026-11-26", value: 36.7, currency: { iso3Code: "EUR" } }
+          { date: today, value: 36.82, currency: { iso3Code: "EUR" } },
+          { date: yesterday, value: 36.7, currency: { iso3Code: "EUR" } },
+          { date: yesterday, value: 36.7, currency: { iso3Code: "EUR" } }
         ]
       }]), { status: 200, headers: { "Content-Type": "application/json" } });
     }));
@@ -39,12 +41,59 @@ describe("Amundi FCPE history Worker endpoint", () => {
       shareCode: "2209",
       currency: "EUR",
       latestNav: 36.82,
-      latestNavDate: "2026-11-27",
+      latestNavDate: today,
+      latestNavAgeDays: 0,
+      freshness: "fresh",
       observationCount: 2,
       duplicateRowsRemoved: 1
     });
-    expect(body.observations.map((item: any) => item.date)).toEqual(["2026-11-26", "2026-11-27"]);
+    expect(body.observations.map((item: any) => item.date)).toEqual([yesterday, today]);
     expect(postedBody.fields).toEqual(["label", "isin", "shareCode", "navHistory"]);
+  });
+
+
+  it("keeps an old history but explicitly marks its latest NAV as stale", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{
+      isin,
+      label: "AMUNDI ACTIONS FRANCE ESR - F (C)",
+      shareCode: "2209",
+      navHistory: [{ date: "2024-07-04", value: 31.25, currency: { iso3Code: "EUR" } }]
+    }]), { status: 200, headers: { "Content-Type": "application/json" } })));
+
+    const response = await worker.fetch(
+      new Request("https://investpilot.test/api/fcpe/history?isin=" + isin),
+      { ASSETS: { fetch: async request => new Response(request.url) } }
+    );
+    const body = await response.json() as any;
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      status: "ok",
+      latestNavDate: "2024-07-04",
+      freshness: "stale",
+      latestNavAgeDays: expect.any(Number)
+    });
+    expect(body.latestNavAgeDays).toBeGreaterThan(30);
+    expect(body.observations).toHaveLength(1);
+  });
+
+  it("rejects a future-dated latest NAV instead of marking it fresh", async () => {
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{
+      isin,
+      label: "AMUNDI ACTIONS FRANCE ESR - F (C)",
+      shareCode: "2209",
+      navHistory: [{ date: tomorrow, value: 37, currency: { iso3Code: "EUR" } }]
+    }]), { status: 200, headers: { "Content-Type": "application/json" } })));
+
+    const response = await worker.fetch(
+      new Request("https://investpilot.test/api/fcpe/history?isin=" + isin),
+      { ASSETS: { fetch: async request => new Response(request.url) } }
+    );
+    const body = await response.json() as any;
+
+    expect(response.status).toBe(502);
+    expect(body.status).toBe("invalid_history");
   });
 
   it("rejects a different share class even when Amundi returns a valid ISIN", async () => {
