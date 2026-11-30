@@ -74,13 +74,13 @@ function calculatePerformance(observations, years) {
   };
 }
 
-async function fetchWithRetry(url, attempts = 3) {
+async function fetchWithRetry(url, refererUrl, attempts = 3) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const response = await fetch(url, {
         method: "POST",
-        headers,
+        headers: { ...headers, Origin: new URL(refererUrl).origin, Referer: refererUrl },
         body,
         signal: AbortSignal.timeout(30000)
       });
@@ -234,8 +234,25 @@ if (uniqueIsins.size !== seed.products.length) throw new Error("ISIN dupliqués 
 
 const results = await mapLimit(seed.products, 4, async product => {
   try {
-    const payload = await fetchWithRetry(apiBase + "/isin/" + encodeURIComponent(product.isin));
-    return verifyProduct(product, payload);
+    const apiUrl = apiBase + "/isin/" + encodeURIComponent(product.isin);
+    const amundiReferer = "https://www.amundi-ee.com/epargnant/product/view/" + product.isin;
+    const primaryPayload = await fetchWithRetry(apiUrl, amundiReferer);
+    const primaryResult = verifyProduct(product, primaryPayload);
+    if (primaryResult.status !== "unverified" || primaryResult.reason !== "ISIN absent de la réponse Amundi.") {
+      return { ...primaryResult, sourcePortal: "amundi-ee.com" };
+    }
+
+    // PER CA share classes are distributed through the Crédit Agricole portal.
+    // Retry the same exact ISIN against the same public Amundi API with that portal as origin.
+    const caElsReferer = "https://www.ca-els.com/epargnant/product/view/" + product.isin;
+    const caElsPayload = await fetchWithRetry(apiUrl, caElsReferer);
+    const caElsResult = verifyProduct(product, caElsPayload);
+    if (caElsResult.status === "verified") return { ...caElsResult, sourcePortal: "ca-els.com" };
+    return {
+      ...primaryResult,
+      fallbackPortalAttempted: "ca-els.com",
+      fallbackReason: caElsResult.reason ?? caElsResult.status
+    };
   } catch (error) {
     return {
       status: "unavailable",
@@ -254,6 +271,7 @@ const output = {
   generatedAt: fetchedAt,
   provider: "Amundi Épargne Salariale",
   source: apiBase + "/isin/{ISIN}",
+  sourcePortals: ["amundi-ee.com", "ca-els.com"],
   methodology: "Correspondance demandée à Amundi par ISIN ; validation du libellé et du code technique renvoyés ; observations conservées uniquement si date ISO, VL positive et devise unique sont valides. Performances calculées à partir des VL officielles, sans interpolation.",
   total: results.length,
   coverage: {
@@ -269,6 +287,7 @@ const summaryProducts = results.map(item => item.status === "verified" ? ({
   status: "verified",
   label: item.label,
   shareCode: item.shareCode,
+  sourcePortal: item.sourcePortal ?? "amundi-ee.com",
   currency: item.currency,
   latestNav: item.latestNav,
   latestNavDate: item.latestNavDate,
@@ -284,13 +303,16 @@ const summaryProducts = results.map(item => item.status === "verified" ? ({
   expectedName: item.expectedName,
   expectedShareClass: item.expectedShareClass,
   reason: item.reason,
-  label: item.label ?? null
+  label: item.label ?? null,
+  fallbackPortalAttempted: item.fallbackPortalAttempted ?? null,
+  fallbackReason: item.fallbackReason ?? null
 }));
 const summary = {
   schemaVersion: 1,
   generatedAt: fetchedAt,
   provider: "Amundi Épargne Salariale",
   source: apiBase + "/isin/{ISIN}",
+  sourcePortals: ["amundi-ee.com", "ca-els.com"],
   freshnessRule: "VL récente si la date de la dernière observation est à 30 jours ou moins de la date de collecte ; sinon historique vérifié mais VL ancienne.",
   total: summaryProducts.length,
   coverage: {
