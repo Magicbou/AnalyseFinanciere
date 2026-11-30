@@ -287,3 +287,23 @@ Le calcul de performance n'interpole pas les données et exige un point de dépa
 
 
 **Mise à jour de suivi :** la tête de PR #42 a évolué vers `7282a989a2749539f116a6134c03c9536cf402e0` pendant l'audit ; le workflow correspondant était encore en cours d'exécution à la dernière vérification. La PR reste un brouillon et cible toujours `main`.
+
+
+## 8. Divergence des branches — blocage d'intégration
+
+Comparaison GitHub réalisée le 30 novembre 2026 entre `develop` et `main` :
+- état : `diverged` ;
+- `main` contient 246 commits non présents dans `develop` ;
+- `develop` contient 36 commits non présents dans `main` ;
+- base commune : `7093b7a39fe694bbd9e2aa64bd060ab2da24b9ec`.
+
+Cette divergence est substantielle. Elle explique pourquoi #40 cible `develop`, tandis que #41 et #42 ciblent `main`. Les PR #41 et #42 ont passé leur CI sur leur branche basée sur `main`, mais ce résultat ne certifie pas leur compatibilité avec `develop`. À l'inverse, la PR #40 ne doit pas servir de pont implicite entre les deux historiques.
+
+**Décision d'architecture Git recommandée :** suspendre les fusions fonctionnelles tant que la branche de référence n'est pas décidée. Si `develop` reste la branche d'intégration, créer une branche d'intégration dédiée depuis `develop`, y réconcilier explicitement les 36 commits propres à `develop` avec les 246 commits de `main` (ou décider que l'une des deux lignées est abandonnée), puis réappliquer les changements utiles par PR petites et séquentielles. Ne jamais faire un merge aveugle de `main` vers `develop` ni l'inverse.
+
+Avant la reprise :
+1. inventorier les commits propres à chaque branche et les changements métier qu'ils portent ;
+2. identifier les fonctionnalités présentes seulement sur `main` (dont les modules qualité ETF/FCPE) et celles présentes seulement sur `develop` ;
+3. choisir formellement la branche de référence ;
+4. créer une branche d'intégration temporaire et faire valider la CI complète ;
+5. ne fermer, retargeter ou fusionner aucune PR existante avant cette décision.
