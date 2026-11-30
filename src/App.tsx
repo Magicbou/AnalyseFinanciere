@@ -243,7 +243,7 @@ function FcpeHistoryChart({ history }: { history: FcpeHistoryResponse }) {
   const allPoints = history.observations ?? [];
   if (!allPoints.length) return <div className="history-empty">Aucune observation de VL exploitable.</div>;
   const stride = Math.max(1, Math.ceil(allPoints.length / 600));
-  const points = allPoints.filter((point, index) => index % stride === 0 || index === allPoints.length - 1);
+  const points = allPoints.filter((_, index) => index % stride === 0 || index === allPoints.length - 1);
   const values = points.map(point => point.value);
   const min = Math.min(...values), max = Math.max(...values);
   const range = max - min || Math.max(Math.abs(max) * 0.01, 0.01);
