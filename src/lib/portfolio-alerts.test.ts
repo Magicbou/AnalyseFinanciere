@@ -127,14 +127,14 @@ describe("portfolio position creation", () => {
     for (const quantity of ["", "0", "-1", "abc", "1.2.3"]) {
       expect(validatePortfolioPositionDraft(product, {
         isin: product.isin, quantity, lower: "", upper: ""
-      }).ok).toBe(false);
+      }, [] ).ok).toBe(false);
     }
     expect(validatePortfolioPositionDraft(product, {
       isin: product.isin, quantity: "1", lower: "-2", upper: ""
-    }).ok).toBe(false);
+    }, [] ).ok).toBe(false);
     expect(validatePortfolioPositionDraft(product, {
       isin: product.isin, quantity: "1", lower: "120", upper: "100"
-    }).ok).toBe(false);
+    }, [] ).ok).toBe(false);
   });
 
   it("prevents duplicate ISINs regardless of letter case", () => {
