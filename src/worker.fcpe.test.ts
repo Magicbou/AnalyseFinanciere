@@ -52,6 +52,49 @@ describe("Amundi FCPE history Worker endpoint", () => {
   });
 
 
+  it("calculates 1-, 3- and 5-year performance from observed NAVs without interpolation", async () => {
+    const end = new Date();
+    const endDate = end.toISOString().slice(0, 10);
+    const starts = [1, 3, 5].map(years => {
+      const date = new Date(end);
+      date.setUTCFullYear(date.getUTCFullYear() - years);
+      return date.toISOString().slice(0, 10);
+    });
+    const dates = [...new Set([...starts, endDate])].sort();
+    const navHistory = dates.map((date, index) => ({
+      date, value: index === dates.length - 1 ? 120 : 100,
+      currency: { iso3Code: "EUR" }
+    }));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{
+      isin, label: "AMUNDI ACTIONS FRANCE ESR - F (C)", shareCode: "2209", navHistory
+    }]), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const response = await worker.fetch(
+      new Request("https://investpilot.test/api/fcpe/history?isin=" + isin),
+      { ASSETS: { fetch: async request => new Response(request.url) } }
+    );
+    const body = await response.json() as any;
+    expect(response.status).toBe(200);
+    expect(body.performances.oneYear).toMatchObject({ cumulativePct: 20, annualizedPct: expect.any(Number) });
+    expect(body.performances.threeYears).toMatchObject({ cumulativePct: 20, startDate: starts[1], endDate: endDate });
+    expect(body.performances.fiveYears).toMatchObject({ cumulativePct: 20, startDate: starts[2], endDate: endDate });
+  });
+
+  it("rejects a source currency that conflicts with the verified FCPE reference", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{
+      isin, label: "AMUNDI ACTIONS FRANCE ESR - F (C)", shareCode: "2209",
+      navHistory: [{ date: "2026-11-26", value: 36.7, currency: { iso3Code: "GBP" } }]
+    }]), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const response = await worker.fetch(
+      new Request("https://investpilot.test/api/fcpe/history?isin=" + isin),
+      { ASSETS: { fetch: async request => new Response(request.url) } }
+    );
+    const body = await response.json() as any;
+    expect(response.status).toBe(502);
+    expect(body.status).toBe("ambiguous_history");
+    expect(body.expectedCurrency).toBe("EUR");
+    expect(body.currencies).toEqual(["GBP"]);
+  });
+
   it("keeps an old history but explicitly marks its latest NAV as stale", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{
       isin,
