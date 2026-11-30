@@ -262,7 +262,7 @@ Le diff couvre 38 fichiers et dépasse largement le seul portefeuille : Worker, 
 
 État GitHub observé : ouverte en brouillon, CI terminée avec succès. Le workflow a exécuté le typecheck, les tests, l'audit npm, les sondes Amundi/ESMA, le build, le smoke test et le script d'import FCPE. L'import produit un artefact CI séparé ; il ne modifie pas le référentiel de production.
 
-**Résultat réel de l'artefact du 30 novembre 2026 :**
+**Résultat réel de l'artefact du premier run du 30 novembre 2026 (tête `5553132`) :**
 - 68 parts/ISIN examinés.
 - 62 correspondances vérifiées (91,2 %), 6 non vérifiées, 0 indisponible.
 - 120 721 observations de VL conservées pour les 62 correspondances vérifiées.
@@ -270,7 +270,7 @@ Le diff couvre 38 fichiers et dépasse largement le seul portefeuille : Worker, 
 - Les six non vérifiées : cinq ISIN absents de la réponse Amundi ; un libellé Amundi différent du fonds attendu (`QS0009130087`). Aucune correspondance ne doit être devinée.
 - Trois historiques vérifiés ont toutefois une dernière VL ancienne au regard de la date de collecte : deux au 24 février 2026 et un au 4 juillet 2024.
 
-**Point bloquant de qualité :** la fonction `verifyProduct` contrôle les dates, les valeurs, la devise et les doublons, mais ne rejette pas explicitement un historique dont la dernière VL est trop ancienne. Ainsi, « verified » signifie que la correspondance et les observations sont structurellement cohérentes ; cela ne signifie pas que la dernière VL est fraîche. Il faut ajouter un statut de fraîcheur indépendant (par exemple `fresh`, `stale`, `unknown`) et conserver l'historique ancien sans le présenter comme une VL actuelle.
+**Contrôle de fraîcheur présent dans la dernière tête de PR consultée (SHA `7282a989`) :** `verifyProduct` calcule `latestNavAgeDays` et classe séparément la dernière VL en `fresh` ou `stale`, avec un seuil de 30 jours ; le rapport synthétique expose les comptes `fresh` et `stale`. C'est la bonne séparation entre identité/historique vérifiés et fraîcheur de la dernière VL. Le rapport artefact disponible provenait toutefois de la tête précédente (`5553132`) et ne contenait pas encore ces champs : les trois historiques anciens identifiés étaient datés du 24 février 2026 (deux parts) et du 4 juillet 2024 (une part). Il faut attendre et contrôler le nouvel artefact produit par la CI du SHA `7282a989` pour confirmer que ces trois cas sont bien classés `stale` et que la mise à jour du libellé de `QS0009130087` permet une correspondance correcte. Le seuil de 30 jours est une règle de fraîcheur InvestPilot, pas une fréquence de publication garantie par Amundi ; il doit rester explicite et paramétrable si certaines parts ont une périodicité différente.
 
 Le calcul de performance n'interpole pas les données et exige un point de départ à moins de 10 jours de l'anniversaire visé : c'est une bonne règle de prudence. Il faut néanmoins afficher explicitement les dates de début et de fin de chaque calcul et distinguer performance cumulée et annualisée.
 
@@ -284,3 +284,6 @@ Le calcul de performance n'interpole pas les données et exige un point de dépa
 4. Ajouter fraîcheur indépendante aux historiques FCPE ; isoler les six ISIN non résolus.
 5. Intégrer le statut qualité ETF de #41 sur la bonne base, avec checksum ISIN et fraîcheur.
 6. Rejouer l'ensemble de la CI et les smoke tests sur une branche d'intégration dédiée ; aucun déploiement sans accord explicite.
+
+
+**Mise à jour de suivi :** la tête de PR #42 a évolué vers `7282a989a2749539f116a6134c03c9536cf402e0` pendant l'audit ; le workflow correspondant était encore en cours d'exécution à la dernière vérification. La PR reste un brouillon et cible toujours `main`.
