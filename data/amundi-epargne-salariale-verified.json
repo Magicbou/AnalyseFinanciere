@@ -1523,7 +1523,7 @@
     },
     {
       "isin": "QS0009130087",
-      "name": "AMUNDI OBLIG VERTES ESR - F",
+      "name": "AMUNDI IMPACT OBLIG VERTES ESR - F",
       "legalForm": "FCPE",
       "assetClass": "Obligations",
       "currency": "EUR",
@@ -1539,15 +1539,18 @@
         "provider": "Amundi Épargne Salariale",
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009130087",
         "identityEvidence": "https://www.amundi-ee.com/epargnant/product/view/QS0009130087",
-        "identityEvidenceType": "official Amundi product page or factsheet",
-        "checkedAt": "2026-11-29"
+        "identityEvidenceType": "official Amundi product page; same ISIN and F share class confirmed",
+        "checkedAt": "2026-11-30"
       },
       "dataStatus": {
         "identity": "verified_in_Amundi_source",
         "nav": "not_imported",
         "performance": "not_imported",
         "fees": "not_imported"
-      }
+      },
+      "previousNames": [
+        "AMUNDI OBLIG VERTES ESR - F"
+      ]
     },
     {
       "isin": "FR0014001A90",
