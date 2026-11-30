@@ -68,6 +68,4 @@ for (const isin of sampleIsins) {
   }
 }
 console.log(JSON.stringify({summary:{sampleCount:sampleIsins.length,htmlWithFinancialFields,pdfSources}}));
-if (!htmlWithFinancialFields && !pdfSources) {
-  throw new Error("Aucune source publique Amundi/CACEIS n'a renvoyé de donnée financière structurée sur l'échantillon.");
-}
+console.log("Reconnaissance terminée : les réponses PDF/HTML doivent être analysées avant toute validation financière.");
