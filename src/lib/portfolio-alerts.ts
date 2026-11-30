@@ -200,3 +200,23 @@ export function validateDcaPlan(amount: number, startDate: string): boolean {
   const parsed = new Date(startDate + "T00:00:00Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === startDate;
 }
+
+
+export type ExecutedPurchase = { id: string; date: string; amount: number; executionPrice: number; fees: number };
+
+export function validateExecutedPurchase(purchase: Omit<ExecutedPurchase, "id">): boolean {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(purchase.date)) return false;
+  const parsed = new Date(purchase.date + "T00:00:00Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === purchase.date
+    && Number.isFinite(purchase.amount) && purchase.amount > 0
+    && Number.isFinite(purchase.executionPrice) && purchase.executionPrice > 0
+    && Number.isFinite(purchase.fees) && purchase.fees >= 0;
+}
+
+export function summarizeExecutedPurchases(purchases: ExecutedPurchase[]): { shares: number; invested: number } {
+  return purchases.reduce((total, purchase) => {
+    const shares = calculateSharesFromInvestment(purchase.amount, purchase.executionPrice);
+    if (!shares || !validateExecutedPurchase(purchase)) return total;
+    return { shares: total.shares + shares, invested: total.invested + purchase.amount + purchase.fees };
+  }, { shares: 0, invested: 0 });
+}
