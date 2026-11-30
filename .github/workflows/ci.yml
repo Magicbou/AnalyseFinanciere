@@ -432,7 +432,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: feat/amundi-fcpe-values
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: amundi-fcpe-history-report
