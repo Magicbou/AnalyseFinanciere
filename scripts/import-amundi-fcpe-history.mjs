@@ -25,7 +25,8 @@ function normalize(value) {
 function findMatchingObjects(value, isin, matches = [], seen = new Set()) {
   if (!value || typeof value !== "object" || seen.has(value)) return matches;
   seen.add(value);
-  if (!Array.isArray(value) && String(value.isin ?? "").toUpperCase() === isin) matches.push(value);
+  const isinEntry = Object.entries(value).find(([key]) => key.toLowerCase() === "isin");
+  if (!Array.isArray(value) && String(isinEntry?.[1] ?? "").toUpperCase() === isin) matches.push(value);
   for (const child of Object.values(value)) findMatchingObjects(child, isin, matches, seen);
   return matches;
 }
@@ -104,7 +105,24 @@ async function fetchWithRetry(url, attempts = 3) {
 function verifyProduct(product, payload) {
   const matches = findMatchingObjects(payload, product.isin);
   if (matches.length !== 1) {
-    return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: matches.length === 0 ? "ISIN absent de la réponse Amundi." : "Plusieurs objets Amundi portent le même ISIN.", observations: [] };
+    const topLevelRecords = Array.isArray(payload) ? payload : Object.values(payload ?? {});
+    const sampleRecords = topLevelRecords.filter(item => item && typeof item === "object").slice(0, 5).map(item => ({
+      keys: Object.keys(item),
+      isin: item.isin ?? item.ISIN ?? null,
+      label: item.label ?? item.name ?? null,
+      shareCode: item.shareCode ?? null
+    }));
+    return {
+      status: "unverified",
+      isin: product.isin,
+      expectedName: product.name,
+      expectedShareClass: product.shareClass ?? null,
+      reason: matches.length === 0 ? "ISIN absent de la réponse Amundi." : "Plusieurs objets Amundi portent le même ISIN.",
+      payloadType: Array.isArray(payload) ? "array" : typeof payload,
+      payloadKeys: payload && typeof payload === "object" && !Array.isArray(payload) ? Object.keys(payload) : [],
+      sampleRecords,
+      observations: []
+    };
   }
   const share = matches[0];
   const label = String(share.label ?? "").trim();
