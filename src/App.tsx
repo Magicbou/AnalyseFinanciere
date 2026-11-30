@@ -48,7 +48,7 @@ type AssuranceHistoryResponse = { status:string; slug?:string; count?:number; ob
 type EuronextHistoryPoint = { date:string; close:number; rawClose:number|null; open:number|null; high:number|null; low:number|null; volume:number|null };
 type EuronextHistory = { status:string; source?:string; sourceName?:string; retrievedAt?:string; from?:string; to?:string; currency?:string|null; exchangeName?:string|null; adjusted?:boolean; adjustedFallbackReason?:string|null; points?:EuronextHistoryPoint[]; annualReturns?:{year:number;returnPct:number;fromDate:string;toDate:string;period:string}[]; methodology?:string; message?:string };
 type EsmaReferenceResponse = { status:string; isin:string; source:string; sourceName?:string; retrievedAt?:string; coverage?:string; referenceCount?:number; listingCount?:number; activeListingCount?:number; inactiveListingCount?:number; unknownStatusCount?:number; listings?:EsmaFirdsListing[]; methodology?:string; limitations?:string[]; message?:string };
-type FcpeHistoryResponse = { status:string; isin?:string; label?:string; currency?:string; latestNav?:number; latestNavDate?:string; latestNavAgeDays?:number; freshness?:"fresh"|"stale"; freshnessPolicy?:string; observationCount?:number; reason?:string; message?:string };
+type FcpeHistoryResponse = { status:string; isin?:string; label?:string; currency?:string; latestNav?:number; latestNavDate?:string; latestNavAgeDays?:number; freshness?:"fresh"|"stale"; freshnessPolicy?:string; firstNavDate?:string; observationCount?:number; duplicateRowsRemoved?:number; observations?:{date:string;value:number;currency:string}[]; source?:{provider?:string;url?:string;retrievedAt?:string;method?:string}; reason?:string; message?:string };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; annualRates?:AnnualRate[]; euroPerformance:Record<AssuranceSortPeriod,AssurancePerformance>; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; performanceEndYear?:number; contractCount?:number; sourceCoverage?:{feeRows:number;feeAssuranceVieRows:number;euroRows:number;euroAssuranceVieRows:number;coverageNotice:string}; contracts?:AssuranceContract[]; message?:string };
 const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Toutes", exposure: "Toutes" };
@@ -235,6 +235,44 @@ function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: 
     {history.annualReturns?.length?<div className="history-annual-performance"><strong>Performance par année, calculée sur les clôtures {history.adjusted?"ajustées":"non ajustées"}</strong><div>{history.annualReturns.map(item=><span key={item.year}><b>{item.period==="year_to_date"?item.year+" à date":item.year}</b><strong>{(item.returnPct>=0?"+":"")+item.returnPct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} %</strong><small>{item.fromDate} → {item.toDate}</small></span>)}</div></div>:null}
     <div className="history-chart-foot"><span>Source : <a href={history.source} target="_blank" rel="noreferrer">{history.sourceName??"Yahoo Finance"}</a></span><span>Collecte : {history.retrievedAt?new Date(history.retrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
     <p>{history.methodology ?? "Historique publié par Euronext. Cours ajustés ; la série n'est pas un flux temps réel."}</p>
+  </section>;
+}
+
+
+function FcpeHistoryChart({ history }: { history: FcpeHistoryResponse }) {
+  const allPoints = history.observations ?? [];
+  if (!allPoints.length) return <div className="history-empty">Aucune observation de VL exploitable.</div>;
+  const stride = Math.max(1, Math.ceil(allPoints.length / 600));
+  const points = allPoints.filter((point, index) => index % stride === 0 || index === allPoints.length - 1);
+  const values = points.map(point => point.value);
+  const min = Math.min(...values), max = Math.max(...values);
+  const range = max - min || Math.max(Math.abs(max) * 0.01, 0.01);
+  const coordinates = points.map((point, index) => ({
+    x: 34 + (points.length === 1 ? 460 : index / (points.length - 1) * 920),
+    y: 198 - ((point.value - min) / range) * 156
+  }));
+  const path = coordinates.map((point, index) => (index === 0 ? "M" : "L") + point.x.toFixed(1) + " " + point.y.toFixed(1)).join(" ");
+  const first = allPoints[0], last = allPoints[allPoints.length - 1];
+  const change = first.value ? (last.value / first.value - 1) * 100 : null;
+  return <section className="history-chart-panel">
+    <div className="history-chart-heading">
+      <div><strong>{history.label ?? history.isin ?? "Historique FCPE"}</strong><small>Valeurs liquidatives officielles · {allPoints.length} observations · {history.firstNavDate ?? first.date} → {history.latestNavDate ?? last.date}</small></div>
+      <div className="history-chart-current"><strong>{formatAmount(last.value)} {history.currency ?? last.currency}</strong><small>{change === null ? "" : (change >= 0 ? "+" : "") + change.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " % depuis le début"}</small></div>
+    </div>
+    <svg className="history-line-chart" viewBox="0 0 980 240" role="img" aria-label={"Historique des valeurs liquidatives de " + (history.label ?? history.isin ?? "ce FCPE")}>
+      <line x1="34" y1="42" x2="954" y2="42" />
+      <line x1="34" y1="120" x2="954" y2="120" />
+      <line x1="34" y1="198" x2="954" y2="198" />
+      <path d={path} />
+      <circle cx={coordinates[coordinates.length - 1].x} cy={coordinates[coordinates.length - 1].y} r="4" />
+      <text x="34" y="225">{first.date}</text><text x="954" y="225" textAnchor="end">{last.date}</text>
+      <text x="34" y="28">{max.toLocaleString("fr-FR", { maximumFractionDigits: 3 })}</text><text x="34" y="214">{min.toLocaleString("fr-FR", { maximumFractionDigits: 3 })}</text>
+    </svg>
+    <div className="history-chart-foot">
+      <span>Source : {history.source?.url ? <a href={history.source.url} target="_blank" rel="noreferrer">{history.source.provider ?? "Amundi Épargne Salariale"}</a> : "Amundi Épargne Salariale"}</span>
+      <span>Collecte : {history.source?.retrievedAt ? new Date(history.source.retrievedAt).toLocaleString("fr-FR") : "n.c."}</span>
+    </div>
+    <p>{history.source?.method ?? "Historique natif Amundi ; valeurs liquidatives non interpolées. Courbe échantillonnée uniquement pour l'affichage, série complète conservée pour les calculs."}</p>
   </section>;
 }
 
@@ -446,6 +484,7 @@ function App() {
   const [assuranceHistoryErrorBySlug,setAssuranceHistoryErrorBySlug]=useState<Record<string,string>>({});
   const [fcpeHistoryByIsin,setFcpeHistoryByIsin]=useState<Record<string,FcpeHistoryResponse>>({});
   const [fcpeHistoryLoadingIsin,setFcpeHistoryLoadingIsin]=useState<string|null>(null);
+  const [fcpeHistoryOpenIsin,setFcpeHistoryOpenIsin]=useState<string|null>(null);
   const loadFx = async () => { setFxLoading(true); setFxError(null); try { const response = await fetch("/api/market/fx", {headers:{Accept:"application/json"}}); const data = await response.json(); if (!response.ok) throw new Error("Source BCE indisponible"); setFxData(data); } catch (error) { setFxError(error instanceof Error ? error.message : "Source BCE indisponible"); } finally { setFxLoading(false); } };
   useEffect(() => { void refreshAll(); }, []);
   useEffect(() => { localStorage.setItem("investpilot.manualEtfs", JSON.stringify(manualProducts)); }, [manualProducts]);
@@ -975,7 +1014,7 @@ function App() {
         <div className="salary-table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>Dernière VL Amundi</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{salarySeed.products.map(fund=>{
           const history=fcpeHistoryByIsin[fund.isin];
           const isLoading=fcpeHistoryLoadingIsin===fund.isin;
-          return <tr key={fund.isin}><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? `Part ${fund.shareClass}` : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? `${fund.riskLevel}/7` : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{history?.status==="ok" ? <><strong>{formatAmount(history.latestNav)} {history.currency}</strong><small>{history.latestNavDate} · {history.freshness==="fresh"?"VL récente":"VL ancienne"} · {history.latestNavAgeDays} j</small></> : fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non chargée"}<button className="text-button" type="button" disabled={fcpeHistoryLoadingIsin!==null} onClick={()=>void loadFcpeHistory(fund.isin)}>{isLoading?"Chargement…":history?.status==="ok"?"Actualiser la VL":"Charger la VL Amundi"}</button>{history&&history.status!=="ok"&&<small>{history.reason??history.message??history.status}</small>}</td><td>{fund.performance ?? "Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>;
+          return <Fragment key={fund.isin}><tr><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? "Part " + fund.shareClass : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? fund.riskLevel + "/7" : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{history?.status==="ok" ? <><strong>{formatAmount(history.latestNav)} {history.currency}</strong><small>{history.latestNavDate} · {history.freshness==="fresh"?"VL récente":"VL ancienne"} · {history.latestNavAgeDays} j</small></> : fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non chargée"}<button className="text-button" type="button" disabled={fcpeHistoryLoadingIsin!==null} onClick={()=>void loadFcpeHistory(fund.isin)}>{isLoading?"Chargement…":history?.status==="ok"?"Actualiser la VL":"Charger la VL Amundi"}</button>{history?.status==="ok"&&<button className="text-button" type="button" onClick={()=>setFcpeHistoryOpenIsin(current=>current===fund.isin?null:fund.isin)}>{fcpeHistoryOpenIsin===fund.isin?"Masquer l'historique":"Voir l'historique"}</button>}{history&&history.status!=="ok"&&<small>{history.reason??history.message??history.status}</small>}</td><td>{fund.performance ?? "Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>{fcpeHistoryOpenIsin===fund.isin&&history?.status==="ok"&&<tr><td colSpan={8}><FcpeHistoryChart history={history}/></td></tr>}</Fragment>;
         })}</tbody></table></div>
         <p className="catalog-footnote">Fraîcheur InvestPilot : une VL est signalée « récente » si elle date de 30 jours calendaires maximum à la collecte ; au-delà, l'historique reste consultable mais la VL est signalée ancienne. Ce seuil est une règle de prudence de l'application, pas une fréquence de publication garantie par Amundi.</p>
       </section>}
