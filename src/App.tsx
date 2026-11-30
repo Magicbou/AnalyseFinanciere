@@ -5,7 +5,7 @@ import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, B
 import { matchesAmundiFilters, matchesAmundiSearch, isEuronextParisListing, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
 import type { EsmaFirdsListing } from "./lib/esma-firds";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
-import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, validatePortfolioPositionDraft, type ThresholdSide } from "./lib/portfolio-alerts";
+import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, validatePortfolioPositionDraft, calculateSharesFromInvestment, validateDcaPlan, type ThresholdSide } from "./lib/portfolio-alerts";
 
 type PortfolioPosition = {
   id: string;
@@ -467,13 +467,14 @@ function App() {
     );
     if (!validation.ok) { setPortfolioError(validation.error); return; }
     if (!product) { setPortfolioError("Sélectionne un ETF du catalogue vérifié."); return; }
-    const amount = portfolioDraft.mode === "amount" ? Number(portfolioDraft.initialAmount.replace(",", ".")) : null;
-    const entryPrice = portfolioDraft.mode === "amount" ? Number(portfolioDraft.entryPrice.replace(",", ".")) : null;
-    if (portfolioDraft.mode === "amount" && (!Number.isFinite(amount) || amount! <= 0 || !Number.isFinite(entryPrice) || entryPrice! <= 0)) {
+    const amount = portfolioDraft.mode === "amount" ? Number(portfolioDraft.initialAmount.replace(/[\\s\\u00a0]/g, "").replace(",", ".")) : null;
+    const entryPrice = portfolioDraft.mode === "amount" ? Number(portfolioDraft.entryPrice.replace(/[\\s\\u00a0]/g, "").replace(",", ".")) : null;
+    const calculatedShares = portfolioDraft.mode === "amount" && amount !== null && entryPrice !== null ? calculateSharesFromInvestment(amount, entryPrice) : null;
+    if (portfolioDraft.mode === "amount" && calculatedShares === null) {
       setPortfolioError("Renseigne un montant initial et un prix d'achat unitaire strictement positifs.");
       return;
     }
-    const dcaAmount = portfolioDraft.dcaAmount.trim() ? Number(portfolioDraft.dcaAmount.replace(",", ".")) : null;
+    const dcaAmount = portfolioDraft.dcaAmount.trim() ? Number(portfolioDraft.dcaAmount.replace(/[\\s\\u00a0]/g, "").replace(",", ".")) : null;
     if (dcaAmount !== null && (!Number.isFinite(dcaAmount) || dcaAmount <= 0)) {
       setPortfolioError("Le montant du DCA doit être positif.");
       return;
@@ -482,7 +483,7 @@ function App() {
       setPortfolioError("Renseigne une date de début valide pour le DCA.");
       return;
     }
-    const quantity = portfolioDraft.mode === "amount" ? amount! / entryPrice! : validation.quantity;
+    const quantity = portfolioDraft.mode === "amount" ? calculatedShares! : validation.quantity;
     const position: PortfolioPosition = {
       id: product.isin + "-" + Date.now(), isin: product.isin, ticker: product.ticker,
       name: product.name, currency: product.currency || "Devise de part inconnue",
