@@ -162,3 +162,22 @@ describe("amount-based portfolio entry and DCA", () => {
     expect(validateDcaPlan(100, "01/12/2026")).toBe(false);
   });
 });
+
+
+describe("executed portfolio purchases", () => {
+  it("validates real purchase inputs and rejects impossible values", async () => {
+    const { validateExecutedPurchase } = await import("./portfolio-alerts");
+    expect(validateExecutedPurchase({date:"2026-11-30",amount:100,executionPrice:25,fees:1.5})).toBe(true);
+    expect(validateExecutedPurchase({date:"2026-02-31",amount:100,executionPrice:25,fees:0})).toBe(false);
+    expect(validateExecutedPurchase({date:"2026-11-30",amount:100,executionPrice:0,fees:0})).toBe(false);
+    expect(validateExecutedPurchase({date:"2026-11-30",amount:100,executionPrice:25,fees:-1})).toBe(false);
+  });
+
+  it("sums fractional shares and invested cash including fees", async () => {
+    const { summarizeExecutedPurchases } = await import("./portfolio-alerts");
+    expect(summarizeExecutedPurchases([
+      {id:"a",date:"2026-11-01",amount:100,executionPrice:25,fees:1},
+      {id:"b",date:"2026-11-30",amount:200,executionPrice:40,fees:2}
+    ])).toEqual({shares:9,invested:303});
+  });
+});
