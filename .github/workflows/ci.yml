@@ -375,20 +375,6 @@ jobs:
         run: node scripts/probe-amundi-fcpe-api.mjs
       - name: Importer et vérifier les historiques FCPE publics (sans modifier le catalogue)
         run: node scripts/import-amundi-fcpe-history.mjs --output /tmp/amundi-fcpe-history.json --summary-output /tmp/amundi-fcpe-history-summary.json
-      - name: Commit compact verified FCPE summary to the feature branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/amundi-fcpe-values' && !contains(github.event.head_commit.message, 'data(fcpe): refresh summary')
-        shell: bash
-        run: |
-          cp /tmp/amundi-fcpe-history-summary.json data/amundi-epargne-salariale-history-summary.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/amundi-epargne-salariale-history-summary.json
-          if git diff --cached --quiet; then
-            echo "Résumé FCPE déjà à jour."
-            exit 0
-          fi
-          git commit -m "data(fcpe): refresh summary"
-          git push origin "HEAD:feat/amundi-fcpe-values"
       - run: npm run build
       - name: Smoke-test Cloudflare Worker and static assets
         shell: bash
@@ -436,3 +422,17 @@ jobs:
             /tmp/amundi-fcpe-history.json
             /tmp/amundi-fcpe-history-summary.json
           retention-days: 7
+      - name: Commit compact verified FCPE summary to the feature branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/amundi-fcpe-values' && !contains(github.event.head_commit.message, 'data(fcpe): refresh summary')
+        shell: bash
+        run: |
+          cp /tmp/amundi-fcpe-history-summary.json data/amundi-epargne-salariale-history-summary.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/amundi-epargne-salariale-history-summary.json
+          if git diff --cached --quiet; then
+            echo "Résumé FCPE déjà à jour."
+            exit 0
+          fi
+          git commit -m "data(fcpe): refresh summary"
+          git push origin "HEAD:feat/amundi-fcpe-values"
