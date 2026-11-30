@@ -113,10 +113,12 @@ describe("Amundi FCPE history Worker endpoint", () => {
     expect(body.status).toBe("identity_mismatch");
   });
 
-  it("reports unavailable history instead of substituting another FCPE", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", {
-      status: 200, headers: { "Content-Type": "application/json" }
-    })));
+  it("retries PER CA through the CA ELS portal and still requires the exact ISIN", async () => {
+    const calls: { input: RequestInfo | URL; init?: RequestInit }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input, init });
+      return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
 
     const response = await worker.fetch(
       new Request("https://investpilot.test/api/fcpe/history?isin=FR0014001B81"),
@@ -126,6 +128,38 @@ describe("Amundi FCPE history Worker endpoint", () => {
     expect(response.status).toBe(404);
     expect(body.status).toBe("history_unavailable");
     expect(body.isin).toBe("FR0014001B81");
+    expect(body.reason).toContain("CA ELS");
+    expect(calls).toHaveLength(2);
+    expect(new Headers(calls[1].init?.headers).get("origin")).toBe("https://www.ca-els.com");
+    expect(new Headers(calls[1].init?.headers).get("referer")).toBe("https://www.ca-els.com/epargnant/product/view/FR0014001B81");
+  });
+
+  it("accepts a PER CA share only when the CA ELS portal returns the exact ISIN and category", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{
+        isin: "FR0014001B81",
+        label: "AMUNDI ACTIONS INTERNATIONALES ESR - PER CA (C)",
+        shareCode: "per-ca-code",
+        navHistory: [{ date: today, value: 101.25, currency: { iso3Code: "EUR" } }]
+      }]), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await worker.fetch(
+      new Request("https://investpilot.test/api/fcpe/history?isin=FR0014001B81"),
+      { ASSETS: { fetch: async request => new Response(request.url) } }
+    );
+    const body = await response.json() as any;
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      status: "ok",
+      isin: "FR0014001B81",
+      shareClass: "PER CA",
+      shareCode: "per-ca-code",
+      source: { portal: "ca-els.com" }
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("rejects malformed ISINs before calling Amundi", async () => {
