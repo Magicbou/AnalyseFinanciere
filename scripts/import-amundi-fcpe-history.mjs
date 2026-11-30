@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const seedPath = resolve(root, "data/amundi-epargne-salariale-verified.json");
 const outputArg = process.argv.find((arg, index) => process.argv[index - 1] === "--output");
+const summaryOutputArg = process.argv.find((arg, index) => process.argv[index - 1] === "--summary-output");
 const outputPath = resolve(outputArg ?? resolve(root, "data/amundi-epargne-salariale-history.json"));
+const summaryOutputPath = resolve(summaryOutputArg ?? resolve(root, "data/amundi-epargne-salariale-history-summary.json"));
 const apiBase = "https://funds.amundi-ee.com/product-services/fdr/share/v3";
 const fields = ["label", "isin", "shareCode", "navHistory"];
 const headers = {
@@ -178,6 +180,11 @@ function verifyProduct(product, payload) {
   const observations = [...observationsByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   const latest = observations.at(-1);
   const first = observations[0];
+  const latestNavAgeDays = daysBetween(latest.date, fetchedAt.slice(0, 10));
+  if (latestNavAgeDays < 0) {
+    return { status: "unverified", isin: product.isin, expectedName: product.name, expectedShareClass: product.shareClass ?? null, reason: "La dernière VL est datée dans le futur.", label, shareCode: String(share.shareCode), observations: [] };
+  }
+  const freshness = latestNavAgeDays <= 30 ? "fresh" : "stale";
   const performances = {
     oneYear: calculatePerformance(observations, 1),
     threeYears: calculatePerformance(observations, 3),
@@ -193,6 +200,8 @@ function verifyProduct(product, payload) {
     currency: [...currencies][0],
     latestNav: latest.value,
     latestNavDate: latest.date,
+    latestNavAgeDays,
+    freshness,
     firstNavDate: first.date,
     observationCount: observations.length,
     duplicateRowsRemoved,
@@ -255,14 +264,54 @@ const output = {
   products: results
 };
 await writeFile(outputPath, JSON.stringify(output, null, 2) + "\n", "utf8");
+const summaryProducts = results.map(item => item.status === "verified" ? ({
+  isin: item.isin,
+  status: "verified",
+  label: item.label,
+  shareCode: item.shareCode,
+  currency: item.currency,
+  latestNav: item.latestNav,
+  latestNavDate: item.latestNavDate,
+  latestNavAgeDays: item.latestNavAgeDays,
+  freshness: item.freshness,
+  firstNavDate: item.firstNavDate,
+  observationCount: item.observationCount,
+  duplicateRowsRemoved: item.duplicateRowsRemoved,
+  performances: item.performances
+}) : ({
+  isin: item.isin,
+  status: item.status,
+  expectedName: item.expectedName,
+  expectedShareClass: item.expectedShareClass,
+  reason: item.reason,
+  label: item.label ?? null
+}));
+const summary = {
+  schemaVersion: 1,
+  generatedAt: fetchedAt,
+  provider: "Amundi Épargne Salariale",
+  source: apiBase + "/isin/{ISIN}",
+  freshnessRule: "VL récente si la date de la dernière observation est à 30 jours ou moins de la date de collecte ; sinon historique vérifié mais VL ancienne.",
+  total: summaryProducts.length,
+  coverage: {
+    verified,
+    fresh: summaryProducts.filter(item => item.status === "verified" && item.freshness === "fresh").length,
+    stale: summaryProducts.filter(item => item.status === "verified" && item.freshness === "stale").length,
+    unavailable: output.coverage.unavailable,
+    unverified: output.coverage.unverified
+  },
+  products: summaryProducts
+};
+await writeFile(summaryOutputPath, JSON.stringify(summary, null, 2) + "\n", "utf8");
 console.log(JSON.stringify({
   output: outputPath,
+  summaryOutput: summaryOutputPath,
   total: output.total,
-  coverage: output.coverage,
+  coverage: summary.coverage,
   verifiedExamples: results.filter(item => item.status === "verified").slice(0, 5).map(item => ({
     isin: item.isin, label: item.label, shareCode: item.shareCode,
     currency: item.currency, latestNav: item.latestNav,
-    latestNavDate: item.latestNavDate, observationCount: item.observationCount,
+    latestNavDate: item.latestNavDate, freshness: item.freshness, observationCount: item.observationCount,
     oneYear: item.performances.oneYear
   })),
   unavailableExamples: results.filter(item => item.status !== "verified").slice(0, 12).map(item => ({
