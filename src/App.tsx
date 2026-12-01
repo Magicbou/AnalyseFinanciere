@@ -95,7 +95,7 @@ function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
 
 function EtfExternalLinks({ product }: { product: Pick<AmundiCatalogProduct, "isin" | "name" | "ticker" | "exchangePlace"> }) {
   const isin = product.isin.trim().toUpperCase();
-  const tickerParts = product.ticker.trim().toUpperCase().split(/\\s+/);
+  const tickerParts = product.ticker.trim().toUpperCase().split(/\s+/);
   const symbol = tickerParts[0] ?? "";
   const suffix = tickerParts[tickerParts.length - 1] ?? "";
   // Boursorama's direct ETF quote route and Euronext's product route are
