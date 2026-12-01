@@ -146,6 +146,68 @@ describe("scheduled ETF history refresh", () => {
     expect(statements.some(sql => sql.includes("UPDATE etf_market_history_refresh_state"))).toBe(true);
   });
 
+  it("preserves a raw archive when scheduled Yahoo data switches back to adjusted closes", async () => {
+    const requestedYahooSymbols: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === euroCsvUrl) return new Response("temporarily unavailable", { status: 503 });
+      if (url === amundiApiUrl) {
+        return new Response(JSON.stringify(cataloguePayload()), {
+          status: 200, headers: { "Content-Type": "application/json" }
+        });
+      }
+      if (url.includes("query1.finance.yahoo.com/v8/finance/chart/")) {
+        const symbol = new URL(url).pathname.split("/").pop() ?? "";
+        requestedYahooSymbols.push(symbol);
+        const date = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        return new Response(JSON.stringify({
+          chart: { result: [{
+            meta: { symbol, currency: "EUR", exchangeName: "PAR" },
+            timestamp: [Date.parse(date + "T12:00:00Z") / 1000],
+            indicators: {
+              quote: [{ open: [99], high: [101], low: [98], close: [100], volume: [1000] }],
+              adjclose: [{ adjclose: [99] }]
+            }
+          }] }
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      throw new Error("Unexpected upstream request: " + url);
+    }));
+
+    const storedListings = [{
+      isin: "LU1681043599", ticker: "CW8 FP", yahooSymbol: "CW8.PA",
+      refreshKey: "LU1681043599|CW8.PA"
+    }];
+    const statements: string[] = [];
+    const batches: number[] = [];
+    const db = {
+      prepare(sql: string) {
+        statements.push(sql);
+        const all = async () => {
+          if (sql.includes("SELECT last_key AS lastKey")) return { results: [{ lastKey: "" }] };
+          if (sql.includes("SELECT isin, ticker, yahoo_symbol AS yahooSymbol")) return { results: storedListings };
+          if (sql.includes("SELECT DISTINCT price_basis AS priceBasis")) return { results: [{ priceBasis: "close" }] };
+          return { results: [] };
+        };
+        return { all, bind(..._values: unknown[]) { return { all }; } };
+      },
+      batch: async (items: unknown[]) => { batches.push(items.length); return []; }
+    };
+
+    const pending: Promise<unknown>[] = [];
+    await worker.scheduled(
+      { cron: "15 6 * * *" } as any,
+      { HISTORY_DB: db } as any,
+      { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } } as any
+    );
+    await Promise.all(pending);
+
+    expect(requestedYahooSymbols).toEqual(["CW8.PA"]);
+    expect(batches).toEqual([]);
+    expect(statements.some(sql => sql.startsWith("INSERT INTO etf_market_history"))).toBe(false);
+    expect(statements.some(sql => sql.includes("UPDATE etf_market_history_refresh_state"))).toBe(true);
+  });
+
   it("continues after one unsupported stored symbol and advances the cursor", async () => {
     const requestedYahooSymbols: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
