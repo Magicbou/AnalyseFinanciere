@@ -85,3 +85,13 @@
 @media(max-width:1100px){.catalog-table-head,.product-parent,.listing-row{grid-template-columns:1.8fr 1.05fr .5fr .65fr .8fr .8fr .75fr 1fr .8fr}.catalog-table-head span:nth-child(8),.product-parent>span:nth-child(8),.listing-row>span:nth-child(8){display:none}}
 
 .insurance-risk-detail{grid-column:1/-1;padding:9px 14px 12px 28px;border-bottom:1px solid var(--line,#e8ece8);display:grid;gap:5px;font-size:10px;color:var(--muted,#788078)}.insurance-risk-detail strong{font-size:11px;color:var(--ink,#26332b)}.insurance-risk-detail ul{list-style:none;padding:0;margin:3px 0;display:grid;gap:4px}.insurance-risk-detail li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.insurance-risk-detail a{color:var(--accent,#56754d);text-decoration:underline}
+
+
+/* Navigation multi-émetteurs et filtres d'enveloppe : sans modifier le rendu des fiches ETF. */
+.issuer-tabs,.eligibility-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;border:1px solid #e6ebe3;border-radius:9px;background:#fff}
+.issuer-tabs-label,.eligibility-tabs-label{margin-right:5px;color:#89958b;font-size:8px;font-weight:800;letter-spacing:.8px}
+.issuer-tabs button,.eligibility-tabs button{min-height:31px;padding:6px 12px;border:1px solid #e2e8df;border-radius:6px;background:#fff;color:#5d6d60;font:600 10px 'DM Sans',sans-serif;cursor:pointer}
+.issuer-tabs button.active,.eligibility-tabs button.active{border-color:#647f59;background:#edf3e9;color:#344b32}
+.issuer-scope{margin-left:auto;color:#89958b;font-size:9px}
+.eligibility-notice{margin:0 0 14px;padding:10px 13px;border-left:3px solid #a7b99b;background:#f7f9f5;color:#68766a;font-size:10px;line-height:1.55}
+@media(max-width:760px){.issuer-tabs,.eligibility-tabs{align-items:flex-start}.issuer-tabs-label,.eligibility-tabs-label{width:100%}.issuer-scope{width:100%;margin:2px 0 0}}
