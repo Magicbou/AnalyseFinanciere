@@ -13,7 +13,7 @@ export function getVerifiedEtfRiskIndicator(registry: Record<string, unknown>, i
   if (type !== "SRI" && type !== "SRRI") return null;
   if (typeof sourceUrl !== "string") return null;
   try { if (new URL(sourceUrl).protocol !== "https:") return null; } catch { return null; }
-  if (typeof checkedAt !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(checkedAt)) return null;
+  if (typeof checkedAt !== "string" || !new RegExp("^[0-9]{4}-[0-9]{2}-[0-9]{2}$").test(checkedAt)) return null;
   const parsedDate = Date.parse(checkedAt + "T00:00:00Z");
   if (!Number.isFinite(parsedDate) || new Date(parsedDate).toISOString().slice(0, 10) !== checkedAt || parsedDate > Date.now()) return null;
   return { value: Number(value), type, sourceUrl, checkedAt };
