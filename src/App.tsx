@@ -39,7 +39,7 @@ function parsePerformance(value: string | null | undefined): number | null {
 }
 function renderRiskIndicator(indicator: EtfRiskIndicator | null | undefined) {
   if (!indicator) return <span className="risk-unavailable" title="Indice officiel non vérifié dans un DIC exploitable">Non vérifié</span>;
-  return <span className="risk-indicator"><strong>{indicator.type} {indicator.value}/7</strong><small>Vérifié le {new Date(indicator.checkedAt).toLocaleDateString("fr-FR")} · <a href={indicator.sourceUrl} target="_blank" rel="noreferrer">DIC</a></small></span>;
+  return <span className="risk-indicator"><strong>{indicator.type} {indicator.value}/7</strong><small>DIC du {new Date(indicator.documentDate+"T00:00:00Z").toLocaleDateString("fr-FR")} · vérifié le {new Date(indicator.checkedAt+"T00:00:00Z").toLocaleDateString("fr-FR")} · <a href={indicator.sourceUrl} target="_blank" rel="noreferrer">Document</a></small></span>;
 }
 function groupProducts(products: AmundiCatalogProduct[]) {
   const map = new Map<string, AmundiCatalogProduct[]>();
