@@ -45,7 +45,19 @@ jobs:
       - name: Apply remote D1 migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4 d1 migrations apply investpilot-history --remote --config wrangler.worker.toml
+        shell: bash
+        run: |
+          set -o pipefail
+          output=$(npx --yes wrangler@4 d1 migrations apply investpilot-history --remote --config wrangler.worker.toml 2>&1) || status=$?
+          printf '%s\\n' "$output"
+          if [ "${status:-0}" -eq 0 ]; then
+            exit 0
+          fi
+          if printf '%s' "$output" | grep -q 'exceeded D1.*free tier daily row write limit'; then
+            echo "::warning::D1 free-tier daily write quota is exhausted. Continuing with the Worker deployment; pending migrations will be retried on the next deployment."
+            exit 0
+          fi
+          exit "${status:-1}"
       - name: Deploy Worker and static assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
