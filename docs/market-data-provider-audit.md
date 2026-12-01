@@ -72,3 +72,32 @@ Un résultat sans timestamp de marché fiable, sans place identifiée ou sans dr
 Aucune clé API ni licence fournisseur n'est actuellement configurée dans le dépôt. Les essais réels authentifiés ne peuvent donc pas être exécutés depuis le code seul. Les secrets, lorsqu'ils seront disponibles, devront être ajoutés aux secrets GitHub/Cloudflare — jamais dans le code, les commits ou une conversation.
 
 Le code de production ne doit pas basculer vers un fournisseur avant que l'échantillon soit passé et que les limites de couverture soient connues.
+
+
+## 7. Extension du catalogue multi-émetteurs — vérification des sources (1er décembre 2026)
+
+### State Street SPDR — source consultable, mais diffusion à exclure du catalogue grand public en l'état
+- Recherche officielle : https://www.ssga.com/fr/fr/intermediary/fund-finder
+- Le moteur expose 179 résultats dans la page consultée et les filtres affichent plusieurs places (notamment Paris, Xetra, Amsterdam, Londres, SIX, Milan et Singapour).
+- La page contient une mention explicite « RÉSERVÉE AUX INVESTISSEURS PROFESSIONNELS » et rappelle que les ETF peuvent ne pas être disponibles ou adaptés à tous les investisseurs.
+- Conclusion : ne pas aspirer ni republier ce catalogue dans l'expérience grand public sans clarification écrite des droits d'accès, du périmètre de commercialisation et de réutilisation des données. Les tickers affichés dans les résultats ne suffisent pas à eux seuls à construire toutes les cotations.
+
+### BNP Paribas Asset Management — fichiers gamme complets repérés, restriction professionnelle explicite
+- Page gamme officielle et liens PDF/XLS : https://www.bnpparibas-am.com/fr-fr/nos-fonds/notre-selection-detf/
+- Document officiel « BNP PARIBAS EASY — ETF FUNDS RANGE - PASSIVE » : https://docfinder.bnpparibas-am.com/api/files/96163c0c-cb03-417c-ae26-c87417aaa3bc
+- Les documents repérés comportent la mention « For professional investors - Do not disclose to external third parties ». Ils contiennent pourtant des champs utiles (ISIN, ticker Bloomberg, places de cotation, devise de négociation, OOC, encours et SRI) et plusieurs cotations peuvent être indiquées pour un même ISIN.
+- Une fiche produit officielle grand public peut fournir des informations de part et un statut PEA explicite, par exemple : https://www.bnpparibas-am.com/fr-fr/fundsheet/actions/bnp-paribas-easy-sp-500-ucits-etf-eur-h-c-fr0013041530/
+- Conclusion : ne pas importer le fichier de gamme marqué professionnel ni en déduire une disponibilité pour le grand public. Une intégration éventuelle devra s'appuyer sur des fiches individuelles accessibles au public et vérifier les droits et la couverture ; aucune extraction du document professionnel n'est publiée dans le catalogue.
+
+### HSBC Asset Management — pages ETF sous espace investisseurs professionnels
+- Page officielle France : https://www.assetmanagement.hsbc.fr/fr/professional-investors/capabilities/etfs
+- La page présente un tableau de fonds avec ticker, ISIN, TER et pays d'enregistrement, mais se trouve sous le chemin « professional-investors ».
+- Le Fund Centre consulté est également présenté dans un contexte professionnel : https://www.je.assetmanagement.hsbc.com/en/professional-investor/fund-centre
+- Conclusion : ne pas traiter ces résultats comme un catalogue retail librement disponible. Aucune ligne HSBC n'est importée tant que l'accès public, les restrictions de distribution et les droits de réutilisation ne sont pas établis.
+
+### Décision d'intégration
+- Les trois émetteurs restent des sources candidates documentées, pas des catalogues connectés.
+- Les documents et pages portant une restriction « professional investors » sont exclus de l'alimentation du catalogue grand public en l'absence de clarification juridique.
+- Le modèle canonique src/lib/etf-product.ts sépare l'identité du fonds (ISIN) des cotations (ticker, MIC, devise de négociation), conserve les preuves de source et rejette les ISIN dont la clé ISO 6166 est invalide.
+- La validation de la clé ISIN contrôle la cohérence du code, mais ne remplace pas la preuve d'identité émise par la source officielle.
+- Aucun ticker, MIC, cours, devise ou statut d'éligibilité n'est déduit ou complété silencieusement.
