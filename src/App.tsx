@@ -221,6 +221,29 @@ function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: 
   const activeIndex = hoverIndex===null ? null : Math.min(hoverIndex,points.length-1);
   const active = activeIndex===null ? null : points[activeIndex];
   const activeCoord = activeIndex===null ? null : coordinates[activeIndex];
+  const baseline2017 = allPoints.find(point => point.date >= "2017-01-01" && point.date < "2018-01-01");
+  const cumulativeByYear = active && baseline2017 && active.date >= baseline2017.date
+    ? (() => {
+        const latestByYear = new Map<number, EuronextHistoryPoint>();
+        for (const point of allPoints) {
+          if (point.date < baseline2017.date || point.date > active.date) continue;
+          const year = Number(point.date.slice(0, 4));
+          const previous = latestByYear.get(year);
+          if (!previous || point.date > previous.date) latestByYear.set(year, point);
+        }
+        // Pour l'année survolée, utiliser exactement l'observation sous le curseur.
+        latestByYear.set(Number(active.date.slice(0, 4)), active);
+        return Array.from({ length: Number(active.date.slice(0, 4)) - 2017 + 1 }, (_, index) => {
+          const year = 2017 + index;
+          const observation = latestByYear.get(year);
+          return {
+            year,
+            date: observation?.date ?? null,
+            returnPct: observation ? (observation.close / baseline2017.close - 1) * 100 : null
+          };
+        });
+      })()
+    : [];
   const money = (value:number) => value.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:4})+" "+(history.currency??"");
   const nearest = (event:PointerEvent<SVGSVGElement>) => {
     const rect=event.currentTarget.getBoundingClientRect();
@@ -229,7 +252,7 @@ function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: 
     coordinates.forEach((point,index)=>{const d=Math.abs(point.x-x);if(d<distance){distance=d;best=index;}});
     setHoverIndex(best);
   };
-  return <section className="history-chart-panel">
+  return <section className="history-chart-panel" onPointerLeave={()=>setHoverIndex(null)}>
     {onPeriodChange&&<div className="insurance-period-switch market-period-switch" aria-label="Période du graphique">{([{value:"week",label:"Semaine"},{value:"month",label:"Mois"},{value:"year",label:"Année"},{value:"all",label:"Tout"}] as const).map(item=><button type="button" key={item.value} className={period===item.value?"active":""} onClick={()=>{setHoverIndex(null);onPeriodChange(item.value);}}>{item.label}</button>)}</div>}
     <div className="history-chart-heading"><div><strong>{title}</strong><small>{history.adjusted?"Clôtures ajustées":"Clôtures non ajustées"} · {points.length} observations · survoler pour le détail</small></div><div className="history-chart-current"><strong>{money(last.close)}</strong><small>{change===null?"":(change>=0?"+":"")+change.toLocaleString("fr-FR",{maximumFractionDigits:2})+" % sur la période"}</small></div></div>
     <svg className="history-line-chart" viewBox="0 0 980 240" role="img" aria-label={"Historique de cours de "+title+" ; dates en abscisse et cours en "+(history.currency??"devise inconnue")+" en ordonnée"} onPointerMove={nearest} onPointerLeave={()=>setHoverIndex(null)}>
@@ -237,9 +260,15 @@ function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: 
       <text x="46" y="52" textAnchor="end">{max.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text><text x="46" y="123" textAnchor="end">{((max+min)/2).toLocaleString("fr-FR",{maximumFractionDigits:3})}</text><text x="46" y="194" textAnchor="end">{min.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text>
       <path d={path}/><circle cx={coordinates[coordinates.length-1].x} cy={coordinates[coordinates.length-1].y} r="4"/>
       <text x="54" y="222">{first.date}</text><text x="494" y="222" textAnchor="middle">{points[Math.floor((points.length-1)/2)].date}</text><text x="934" y="222" textAnchor="end">{last.date}</text>
-      {active&&activeCoord&&<g className="chart-hover-detail" pointerEvents="none"><line x1={activeCoord.x} y1="40" x2={activeCoord.x} y2="190" stroke="currentColor" strokeDasharray="4 4"/><circle cx={activeCoord.x} cy={activeCoord.y} r="6"/><rect x={Math.max(58,Math.min(770,activeCoord.x-86))} y={Math.max(4,activeCoord.y-48)} width="172" height="38" rx="6"/><text x={Math.max(144,Math.min(856,activeCoord.x))} y={Math.max(19,activeCoord.y-32)} textAnchor="middle">{active.date} · {money(active.close)}</text></g>}
+      {active&&activeCoord&&<g className="chart-hover-detail" pointerEvents="none"><line x1={activeCoord.x} y1="40" x2={activeCoord.x} y2="190" stroke="currentColor" strokeDasharray="4 4"/><circle cx={activeCoord.x} cy={activeCoord.y} r="6"/><rect x={Math.max(58,Math.min(690,activeCoord.x-120))} y={Math.max(4,activeCoord.y-48)} width="240" height="38" rx="6"/><text x={Math.max(178,Math.min(810,activeCoord.x))} y={Math.max(19,activeCoord.y-32)} textAnchor="middle">{active.date} · {money(active.close)}</text></g>}
       <rect x="54" y="40" width="880" height="154" fill="transparent" style={{cursor:"crosshair"}}/>
     </svg>
+    {active&&<div className="chart-hover-performance" aria-live="polite">
+      <strong>Rendement cumulé depuis 2017 · base : {baseline2017?.date ?? "indisponible"}</strong>
+      {cumulativeByYear.length>0
+        ? <div>{cumulativeByYear.map(item=><span key={item.year} className={item.returnPct===null?"is-unavailable":""}><b>{item.year}</b><strong>{item.returnPct===null?"n.c.":(item.returnPct>=0?"+":"")+item.returnPct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %"}</strong><small>{item.date??"Aucune clôture"}</small></span>)}</div>
+        : <p>Impossible de calculer ce rendement : aucune clôture exploitable en 2017 antérieure à cette date.</p>}
+    </div>}
     {history.annualReturns?.length?<div className="history-annual-performance"><strong>Performance par année, calculée sur les clôtures {history.adjusted?"ajustées":"non ajustées"}</strong><div>{history.annualReturns.map(item=><span key={item.year}><b>{item.period==="year_to_date"?item.year+" à date":item.year}</b><strong>{(item.returnPct>=0?"+":"")+item.returnPct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} %</strong><small>{item.fromDate} → {item.toDate}</small></span>)}</div></div>:null}
     <div className="history-chart-foot"><span>Source : <a href={history.source} target="_blank" rel="noreferrer">{history.sourceName??"Yahoo Finance"}</a></span><span>Collecte : {history.retrievedAt?new Date(history.retrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
     <p>{history.methodology ?? "Historique publié par Euronext. Cours ajustés ; la série n'est pas un flux temps réel."}</p>
