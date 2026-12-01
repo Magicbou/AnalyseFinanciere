@@ -1,8 +1,7 @@
 name: InvestPilot production deploy
 
 on:
-  push:
-    branches: [main]
+  # Manual fallback only. Automatic production deployment is handled by deploy-cloudflare.yml.
   workflow_dispatch:
 
 permissions:

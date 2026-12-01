@@ -139,16 +139,20 @@ describe("ETF historical prices from Yahoo Finance", () => {
     };
     mockSources(payload);
     const batches: number[] = [];
+    const preparedSql: string[] = [];
     const selected = dates.map((date, index) => ({
       date, close: index ? 102 : 100, rawClose: index ? 102 : 100,
       open: index ? 100 : 99, high: index ? 103 : 101, low: index ? 99 : 98, volume: index ? 1200 : 1000
     }));
     const db = {
-      prepare: (sql: string) => ({
-        bind: (..._values: unknown[]) => ({
-          all: async () => ({ results: sql.includes("SELECT observation_date") ? selected : [] })
-        })
-      }),
+      prepare: (sql: string) => {
+        preparedSql.push(sql);
+        return {
+          bind: (..._values: unknown[]) => ({
+            all: async () => ({ results: sql.includes("SELECT observation_date") ? selected : [] })
+          })
+        };
+      },
       batch: async (statements: unknown[]) => { batches.push(statements.length); return []; }
     };
     const response = await worker.fetch(new Request(
@@ -160,9 +164,10 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(body.storage.storedCount).toBe(2);
     expect(body.points).toHaveLength(2);
     expect(batches).toEqual([2]);
+    expect(preparedSql.some(sql => sql.includes("etf_market_history.close_value IS NOT excluded.close_value"))).toBe(true);
   });
 
-  it("rewrites the stored series when Yahoo falls back from adjusted to raw closes", async () => {
+  it("keeps the existing archive intact when Yahoo falls back from adjusted to raw closes", async () => {
     const dates = [
       new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),
       new Date(Date.now() - 86400000).toISOString().slice(0, 10)
@@ -179,10 +184,7 @@ describe("ETF historical prices from Yahoo Finance", () => {
     };
     mockSources(payload);
     const insertBindings: unknown[][] = [];
-    const rawRows = dates.map((date, index) => ({
-      date, close: index ? 101 : 100, rawClose: index ? 101 : 100,
-      open: index ? 100 : 99, high: index ? 102 : 101, low: index ? 99 : 98, volume: index ? 1100 : 1000
-    }));
+    const batches: number[] = [];
     const db = {
       prepare(sql: string) {
         return {
@@ -192,13 +194,13 @@ describe("ETF historical prices from Yahoo Finance", () => {
               all: async () => ({
                 results: sql.includes("SELECT DISTINCT price_basis")
                   ? [{ priceBasis: "adjusted_close" }]
-                  : sql.includes("SELECT observation_date") ? rawRows : []
+                  : []
               })
             };
           }
         };
       },
-      batch: async (_statements: unknown[]) => []
+      batch: async (statements: unknown[]) => { batches.push(statements.length); return []; }
     };
     const response = await worker.fetch(new Request(
       "https://investpilot.test/api/market/history?isin=LU1681043599&ticker=CW8%20FP"
@@ -208,8 +210,62 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(response.status).toBe(200);
     expect(body.adjusted).toBe(false);
     expect(body.points.map((point: any) => point.close)).toEqual([100, 101]);
-    expect(insertBindings).toHaveLength(2);
-    expect(insertBindings.map(values => values[values.length - 1])).toEqual([1, 1]);
+    expect(body.storage.status).toBe("basis_mismatch");
+    expect(body.storage.archivedBasis).toBe("adjusted_close");
+    expect(body.storage.incomingBasis).toBe("close");
+    expect(insertBindings).toHaveLength(0);
+    expect(batches).toEqual([]);
+  });
+
+  it("does not replace a raw archive when Yahoo switches back to adjusted closes", async () => {
+    const dates = [
+      new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),
+      new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+    ];
+    const payload = {
+      chart: { error: null, result: [{
+        meta: { currency: "EUR", exchangeName: "PAR", symbol: "CW8.PA" },
+        timestamp: dates.map(date => Date.parse(date + "T12:00:00Z") / 1000),
+        indicators: {
+          quote: [{ open: [99, 100], high: [101, 102], low: [98, 99], close: [100, 101], volume: [1000, 1100] }],
+          adjclose: [{ adjclose: [99, 100] }]
+        }
+      }] }
+    };
+    mockSources(payload);
+    const insertBindings: unknown[][] = [];
+    const batches: number[] = [];
+    const db = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            if (sql.startsWith("INSERT INTO etf_market_history")) insertBindings.push(values);
+            return {
+              all: async () => ({
+                results: sql.includes("SELECT DISTINCT price_basis")
+                  ? [{ priceBasis: "close" }]
+                  : []
+              })
+            };
+          }
+        };
+      },
+      batch: async (statements: unknown[]) => { batches.push(statements.length); return []; }
+    };
+    const response = await worker.fetch(new Request(
+      "https://investpilot.test/api/market/history?isin=LU1681043599&ticker=CW8%20FP"
+    ), { ASSETS: { fetch: async request => new Response(request.url) }, HISTORY_DB: db as any });
+    const body = await response.json() as any;
+
+    expect(response.status).toBe(200);
+    expect(body.status).toBe("ok");
+    expect(body.adjusted).toBe(true);
+    expect(body.points.map((point: any) => point.close)).toEqual([99, 100]);
+    expect(body.storage.status).toBe("basis_mismatch");
+    expect(body.storage.archivedBasis).toBe("close");
+    expect(body.storage.incomingBasis).toBe("adjusted_close");
+    expect(insertBindings).toHaveLength(0);
+    expect(batches).toEqual([]);
   });
 
   it("does not invent a Yahoo symbol when the Amundi ticker suffix is unknown", async () => {
