@@ -15,7 +15,7 @@ export function getDocumentedAvIsins(registry: unknown): Set<string> {
     for (const support of supports) {
       if (!support || typeof support !== "object" || !("isin" in support)) continue;
       const isin = (support as { isin?: unknown }).isin;
-      if (typeof isin === "string" && VALID_ISIN.test(isin)) isins.add(isin);
+      if (isValidIsin(isin)) isins.add(isin.trim().toUpperCase());
     }
   }
   return isins;
