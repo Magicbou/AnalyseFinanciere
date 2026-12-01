@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, PointerEvent } from "react";
 import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight, CircleAlert, Database, FileSpreadsheet, FilterX, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
 import { matchesAmundiFilters, matchesAmundiSearch, isEuronextParisListing, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
 import { getProductQualityReport } from "./lib/catalog-quality";
@@ -222,7 +222,7 @@ function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: 
   const active = activeIndex===null ? null : points[activeIndex];
   const activeCoord = activeIndex===null ? null : coordinates[activeIndex];
   const money = (value:number) => value.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:4})+" "+(history.currency??"");
-  const nearest = (event:React.PointerEvent<SVGSVGElement>) => {
+  const nearest = (event:PointerEvent<SVGSVGElement>) => {
     const rect=event.currentTarget.getBoundingClientRect();
     const x=(event.clientX-rect.left)/rect.width*980;
     let best=0, distance=Infinity;
@@ -286,7 +286,7 @@ function AssuranceSnapshotChart({ title, history }: { title:string; history:Assu
   const path=coords.map((p,index)=>(index===0?"M":"L")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ");
   const last=points[points.length-1], activeIndex=hoverIndex===null?null:Math.min(hoverIndex,points.length-1);
   const active=activeIndex===null?null:points[activeIndex], activeCoord=activeIndex===null?null:coords[activeIndex];
-  const nearest=(event:React.PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*980;let best=0,distance=Infinity;coords.forEach((point,index)=>{const d=Math.abs(point.x-x);if(d<distance){distance=d;best=index;}});setHoverIndex(best);};
+  const nearest=(event:PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*980;let best=0,distance=Infinity;coords.forEach((point,index)=>{const d=Math.abs(point.x-x);if(d<distance){distance=d;best=index;}});setHoverIndex(best);};
   return <section className="history-chart-panel">
     <div className="history-chart-heading"><div><strong>{title} · archives InvestPilot</strong><small>{points.length} collecte(s) sur {windowDays===7?"7 jours":windowDays===30?"30 jours":"365 jours"} · taux source de {year??"—"} · survoler pour le détail</small></div><div className="history-chart-current"><strong>{last?last.ratePct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</strong><small>{last?"Dernière valeur archivée":"Aucune observation sur cette période"}</small></div></div>
     <div className="insurance-period-switch" aria-label="Période de l'historique">{([7,30,365] as const).map(days=><button key={days} className={windowDays===days?"active":""} onClick={()=>{setHoverIndex(null);setWindowDays(days);}}>{days===7?"Semaine":days===30?"Mois":"Année"}</button>)}
