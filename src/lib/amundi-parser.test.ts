@@ -9,7 +9,7 @@ const row = "<div>ETF_FINDER_SUMMARY</div><table><tbody><tr>" +
 describe("Amundi public catalogue parser", () => {
   it("extracts a product row and keeps NAV date distinct", () => {
     const [product] = parseAmundiRows(row, source);
-    expect(product).toMatchObject({ ticker: "SP5C FP", isin: "LU1135865084", currency: "USD", nav: "5.2362", navDate: "25/11/2026", ongoingCharges: "0,05 %" });
+    expect(product).toMatchObject({ issuer: "Amundi", ticker: "SP5C FP", isin: "LU1135865084", currency: "USD", nav: "5.2362", navDate: "25/11/2026", ongoingCharges: "0,05 %" });
     expect(product.name).toContain("S&P 500");
   });
   it("recognizes the official result count format", () => expect(extractAmundiTotal("<span>654 produit(s)trouvé(s)</span>")).toBe(654));
