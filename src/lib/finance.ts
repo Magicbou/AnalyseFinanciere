@@ -6,7 +6,9 @@ export function calculateContributions({ initialCapital, monthlyContribution, ye
   if (!Number.isInteger(years)) throw new RangeError("years must be an integer");
   return initialCapital + monthlyContribution * years * 12;
 }
+import { formatAmount } from "./format";
+
 export function formatEuro(value: number, locale = "fr-FR"): string {
   if (!Number.isFinite(value)) throw new RangeError("value must be finite");
-  return new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(value);
+  return `${formatAmount(value, locale)} €`;
 }
