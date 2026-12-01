@@ -17,7 +17,8 @@ export type EtfListing = {
   mic: string | null;
   exchangeName: string | null;
   tradingCurrency: string | null;
-  sourceEvidence: EtfSourceEvidence;
+  /** All source records supporting this listing are retained. */
+  sourceEvidence: EtfSourceEvidence[];
 };
 
 export type EtfProduct = {
@@ -28,7 +29,19 @@ export type EtfProduct = {
   shareCurrency: string | null;
   ongoingChargesPct: number | null;
   listings: EtfListing[];
-  identityEvidence: EtfSourceEvidence;
+  /** All source records supporting the fund/share-class identity are retained. */
+  identityEvidence: EtfSourceEvidence[];
+};
+
+export type EtfQuarantinedRow<T> = {
+  row: T;
+  reason: "conflicting_issuer";
+  acceptedIssuer: EtfIssuer;
+};
+
+export type EtfGroupingResult<T> = {
+  products: EtfProduct[];
+  quarantinedRows: EtfQuarantinedRow<T>[];
 };
 
 const ISIN_PATTERN = /^[A-Z]{2}[A-Z0-9]{10}$/;
@@ -69,12 +82,68 @@ export function createEtfListing(input: {
   if (mic && !MIC_PATTERN.test(mic)) return null;
   if (tradingCurrency && !CURRENCY_PATTERN.test(tradingCurrency)) return null;
   const exchangeName = input.exchangeName?.trim() || null;
-  // Include all listing-defining fields: same ticker on different MICs/currencies remains distinct.
   const listingId = [ticker.toUpperCase(), mic ?? "NO-MIC", tradingCurrency ?? "NO-CURRENCY"].join("|");
-  return { listingId, ticker, mic, exchangeName, tradingCurrency, sourceEvidence: input.sourceEvidence };
+  return { listingId, ticker, mic, exchangeName, tradingCurrency, sourceEvidence: [input.sourceEvidence] };
 }
 
-/** Merge source rows into fund identities while retaining every distinct exchange listing. */
+function evidenceKey(item: EtfSourceEvidence): string {
+  return [item.sourceUrl, item.retrievedAt, item.documentDate ?? "", item.evidenceType].join("|");
+}
+
+function mergeEvidence(target: EtfSourceEvidence[], incoming: readonly EtfSourceEvidence[]): void {
+  const seen = new Set(target.map(evidenceKey));
+  for (const item of incoming) {
+    const key = evidenceKey(item);
+    if (!seen.has(key)) {
+      target.push(item);
+      seen.add(key);
+    }
+  }
+}
+
+/** Detailed merge preserves conflicting rows for review instead of silently discarding them. */
+export function groupEtfListingsDetailed<T extends {
+  isin: string;
+  issuer: EtfIssuer;
+  name: string;
+  shareClassName?: string | null;
+  shareCurrency?: string | null;
+  ongoingChargesPct?: number | null;
+  listing: EtfListing;
+  identityEvidence: EtfSourceEvidence;
+}>(rows: readonly T[]): EtfGroupingResult<T> {
+  const products = new Map<string, EtfProduct>();
+  const quarantinedRows: EtfQuarantinedRow<T>[] = [];
+  for (const row of rows) {
+    const isin = row.isin.trim().toUpperCase();
+    if (!isValidIsin(isin)) continue;
+    const existing = products.get(isin);
+    if (existing) {
+      if (existing.issuer !== row.issuer) {
+        quarantinedRows.push({ row, reason: "conflicting_issuer", acceptedIssuer: existing.issuer });
+        continue;
+      }
+      mergeEvidence(existing.identityEvidence, [row.identityEvidence]);
+      const existingListing = existing.listings.find(item => item.listingId === row.listing.listingId);
+      if (existingListing) mergeEvidence(existingListing.sourceEvidence, row.listing.sourceEvidence);
+      else existing.listings.push({ ...row.listing, sourceEvidence: [...row.listing.sourceEvidence] });
+      continue;
+    }
+    products.set(isin, {
+      isin,
+      issuer: row.issuer,
+      name: row.name.trim(),
+      shareClassName: row.shareClassName?.trim() || null,
+      shareCurrency: row.shareCurrency?.trim().toUpperCase() || null,
+      ongoingChargesPct: typeof row.ongoingChargesPct === "number" && Number.isFinite(row.ongoingChargesPct) ? row.ongoingChargesPct : null,
+      listings: [{ ...row.listing, sourceEvidence: [...row.listing.sourceEvidence] }],
+      identityEvidence: [row.identityEvidence]
+    });
+  }
+  return { products: [...products.values()], quarantinedRows };
+}
+
+/** Backward-compatible product-only helper. Use the detailed variant for ingestion/audit workflows. */
 export function groupEtfListings<T extends {
   isin: string;
   issuer: EtfIssuer;
@@ -85,26 +154,5 @@ export function groupEtfListings<T extends {
   listing: EtfListing;
   identityEvidence: EtfSourceEvidence;
 }>(rows: readonly T[]): EtfProduct[] {
-  const products = new Map<string, EtfProduct>();
-  for (const row of rows) {
-    const isin = row.isin.trim().toUpperCase();
-    if (!isValidIsin(isin)) continue;
-    const existing = products.get(isin);
-    if (existing) {
-      if (existing.issuer !== row.issuer) continue; // Conflicting issuer attribution is quarantined.
-      if (!existing.listings.some(item => item.listingId === row.listing.listingId)) existing.listings.push(row.listing);
-      continue;
-    }
-    products.set(isin, {
-      isin,
-      issuer: row.issuer,
-      name: row.name.trim(),
-      shareClassName: row.shareClassName?.trim() || null,
-      shareCurrency: row.shareCurrency?.trim().toUpperCase() || null,
-      ongoingChargesPct: typeof row.ongoingChargesPct === "number" && Number.isFinite(row.ongoingChargesPct) ? row.ongoingChargesPct : null,
-      listings: [row.listing],
-      identityEvidence: row.identityEvidence
-    });
-  }
-  return [...products.values()];
+  return groupEtfListingsDetailed(rows).products;
 }
