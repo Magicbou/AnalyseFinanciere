@@ -213,7 +213,7 @@ function App() {
   const documentedAvIsins = useMemo(() => getDocumentedAvIsins(assuranceVieSeed), []);
   // Aucun référentiel PEA officiel vérifié n’est encore intégré : on ne déduit donc aucune éligibilité.
   const verifiedPeaIsins = useMemo(() => new Set<string>(), []);
-  const filtered = useMemo(() => filterByEligibility(products.filter(p => {
+  const filtered = useMemo(() => filterByEligibility(issuerScopedProducts.filter(p => {
     const haystack = [p.name,p.isin,p.ticker,p.wkn,p.exposure].join(" ").toLowerCase();
     return (!search || haystack.includes(search.toLowerCase()))
       && (filters.currency === "Toutes" || p.currency === filters.currency)
