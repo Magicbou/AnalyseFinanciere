@@ -13,6 +13,7 @@ describe("canonical multi-issuer ETF model", () => {
     expect(isValidIsin("LU1135865084")).toBe(true);
     expect(isValidIsin("not-an-isin")).toBe(false);
     expect(isValidIsin(" lu1135865084 ")).toBe(true);
+    expect(isValidIsin("LU1135865085")).toBe(false); // Correct shape, invalid ISO 6166 check digit.
   });
 
   it("keeps listings on different exchanges and currencies distinct for one ISIN", () => {
