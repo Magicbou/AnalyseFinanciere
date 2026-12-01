@@ -1,4 +1,19 @@
 {
-  "methodology": "Référentiel manuel alimenté uniquement après vérification du DIC/KID ou KIID officiel du fonds. Clé : ISIN. SRI (PRIIPs) et SRRI (UCITS) restent distingués. Aucune valeur n'est déduite des performances ou de la volatilité calculée par InvestPilot.",
-  "products": {}
+  "methodology": "Référentiel alimenté uniquement après vérification d'un DIC/KID/KIID officiel. Clé : ISIN. SRI (PRIIPs) et SRRI (UCITS) restent distingués. documentDate correspond à la date d'émission du document ; checkedAt à la date de contrôle InvestPilot. Aucun score n'est déduit des performances ou de la volatilité.",
+  "products": {
+    "FR001400S9V0": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR001400S9V0/FRA/FRA/20260605",
+      "documentDate": "2026-06-05",
+      "checkedAt": "2026-12-01"
+    },
+    "IE000BI8OT95": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/IE000BI8OT95/FRA/FRA/20250911",
+      "documentDate": "2025-09-11",
+      "checkedAt": "2026-12-01"
+    }
+  }
 }
