@@ -919,7 +919,7 @@ async function getEsmaInstrumentReference(request: Request): Promise<Response> {
       const response = await fetchWithRetry(upstreamUrl, {
         headers: {
           Accept: "application/json",
-          "User-Agent": "InvestPilot/0.9.2 (public ESMA FIRDS reference lookup)"
+          "User-Agent": "InvestPilot/0.9.5 (public ESMA FIRDS reference lookup)"
         }
       }, {
         attempts: 3,
