@@ -105,6 +105,41 @@
       "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1829218749/FRA/FRA/20260918",
       "documentDate": "2026-09-18",
       "checkedAt": "2026-12-01"
+    },
+    "FR0010527275": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010527275/FRA/FRA",
+      "documentDate": "2026-06-12",
+      "checkedAt": "2026-12-01"
+    },
+    "FR0010429068": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010429068/FRA/FRA",
+      "documentDate": "2026-06-12",
+      "checkedAt": "2026-12-01"
+    },
+    "FR0011475078": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0011475078/FRA/FRA",
+      "documentDate": "2026-04-28",
+      "checkedAt": "2026-12-01"
+    },
+    "FR0010315770": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010315770/FRA/FRA",
+      "documentDate": "2026-06-12",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1861137484": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1861137484/FRA/FRA",
+      "documentDate": "2026-04-28",
+      "checkedAt": "2026-12-01"
     }
   },
   "insuranceVieMethodology": "Risque des supports d'unités de compte : données rattachées au contrat uniquement après vérification de la liste officielle des supports et du DIC correspondant à chaque ISIN. Le niveau d'un support ne constitue pas le niveau de risque du contrat. Le fonds en euros est suivi séparément."
