@@ -699,18 +699,16 @@ function App() {
   useEffect(() => {
     if(page!=="epargne-salariale" || salaryAutoLoadStarted.current) return;
     salaryAutoLoadStarted.current=true;
-    let cancelled=false;
     const queue=salarySeed.products.filter(fund=>!fcpeHistoryByIsin[fund.isin]);
     let nextIndex=0;
     const worker=async()=>{
-      while(!cancelled){
+      while(true){
         const fund=queue[nextIndex++];
         if(!fund) return;
         await loadFcpeHistory(fund.isin);
       }
     };
     void Promise.all(Array.from({length:Math.min(4,queue.length)},()=>worker()));
-    return ()=>{cancelled=true;};
   },[page]);
 
   const loadEsmaReference = async (isin: string) => {
