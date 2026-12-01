@@ -158,7 +158,7 @@
         "checkedAt": "2026-12-01"
       },
       {
-        "isin": "LU1653748860",
+        "isin": "LU1650488494",
         "name": "Amundi Euro Government Bond 3-5Y UCITS ETF Acc",
         "value": 2,
         "type": "SRI",
@@ -176,9 +176,9 @@
         "checkedAt": "2026-12-01"
       },
       {
-        "isin": "LU1829219127",
+        "isin": "LU1829218749",
         "name": "Amundi Bloomberg Equal-weight Commodity ex-Agriculture UCITS ETF Acc",
-        "value": 4,
+        "value": 5,
         "type": "SRI",
         "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
         "documentDate": "2026-06-14",
@@ -194,7 +194,7 @@
         "checkedAt": "2026-12-01"
       },
       {
-        "isin": "LU1849528234",
+        "isin": "LU1829221024",
         "name": "Amundi Core Nasdaq-100 Swap UCITS ETF Acc",
         "value": 5,
         "type": "SRI",
