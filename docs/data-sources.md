@@ -54,3 +54,39 @@ Le fournisseur annonce une couverture européenne via Cboe pour les données dif
 ### Décision
 
 Aucun fournisseur n'est retenu à ce stade. Le choix exige un test de couverture sur un échantillon représentatif d'ETF Amundi (ISIN, ticker, MIC), la vérification des horodatages et du type de prix, puis une confirmation écrite des droits d'affichage correspondant à l'usage réel d'InvestPilot. Aucun abonnement ne sera activé sans accord explicite.
+
+
+## Indicateurs de risque par contrat d'assurance-vie
+
+Les niveaux SRI sont rattachés au couple contrat + ISIN. Ils ne constituent jamais un score global du contrat et ne sont pas déduits d'un fonds similaire.
+
+### Fortuneo Vie
+
+- Source : [document officiel des supports Fortuneo Vie](https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT).
+- Date de mise à jour lue sur le document : 22 juillet 2026.
+- Extraction InvestPilot vérifiée le 1er décembre 2026 : 24 ETF identifiés dans le tableau des supports, avec leur SRI publié.
+- Contrôle technique : 24 ISIN sur 24 passent la validation de clé ISIN.
+- Le référentiel est limité aux ETF identifiés dans le document ; il ne prétend pas couvrir toutes les unités de compte du contrat.
+
+### Lucya CNP
+
+- Source : annexe officielle de gestion libre du 3 avril 2026.
+- Référentiel actuel : 15 ETF explicitement listés dans les tableaux ETF.
+- Couverture partielle du contrat ; la date du document doit être rafraîchie dès qu'une nouvelle annexe est publiée.
+
+### Bourse Direct Vie — non intégré à ce stade
+
+- La page officielle annonce 46 ETF dans l'univers du contrat : https://www.boursedirect.fr/fr/assurance-vie/bourse-direct-vie.
+- La page de liste des supports est accessible ici : https://www.boursedirect.fr/fr/assurance-vie/liste-des-supports-bourse-direct-vie.
+- Le document précontractuel PDF (https://www.boursedirect.fr/pdf/Bourse_Direct_Vie_DIP.pdf) contient des ISIN et des SRI, mais précise que certains supports listés peuvent être réservés à des partenaires et ne pas être accessibles à tous les assurés. Son millésime de performances est 2024.
+- Aucun SRI n'est importé pour ce contrat tant que la liste courante des supports effectivement accessibles et les DIC correspondants n'ont pas été rapprochés par ISIN.
+
+### Yomoni Vie — non intégré à ce stade
+
+- Le tableau officiel détaillé des supports retrouvé est daté du 27 septembre 2023 : https://static.yomoni.fr/documents/yomonivie_tableau_UC_mandat.pdf. Il est trop ancien pour prouver l'univers de supports actuellement accessible.
+- Le DIC du contrat disponible est daté de novembre 2025 : https://static.yomoni.fr/documents/yomonivie-informations-cles.pdf. Il décrit le produit d'assurance-vie, mais ne remplace pas une liste à jour des ETF et leurs DIC individuels.
+- Aucun ancien support n'est repris comme disponible aujourd'hui sans confirmation documentaire récente.
+
+### Règle d'import
+
+Un support n'est ajouté que si son ISIN, son appartenance au contrat, son niveau SRI/SRRI, la date du document et une source officielle sont vérifiés. Les valeurs inconnues ou les supports non confirmés restent absents du référentiel ; elles ne sont jamais reconstituées à partir d'un autre contrat.
