@@ -1,5 +1,5 @@
 {
-  "methodology": "Référentiel par contrat et ISIN. Pour Lucya CNP, niveaux repris de l'annexe financière officielle de gestion libre en vigueur au 03/04/2026, tableau « Indicateur de risque (SRI) ». Couverture partielle du contrat : uniquement les ETF explicitement listés dans les tableaux ETF du document. La liste peut évoluer et doit être rafraîchie à partir de la dernière annexe officielle. Le niveau affiché est celui du support, jamais un score global du contrat. Pour Fortuneo Vie, niveaux SRI repris de l'information réglementaire sur chaque support, mise à jour au 14/06/2026.",
+  "methodology": "Référentiel par contrat et ISIN. Pour Lucya CNP, niveaux repris de l'annexe financière officielle de gestion libre en vigueur au 03/04/2026, tableau « Indicateur de risque (SRI) ». Couverture partielle du contrat : uniquement les ETF explicitement listés dans les tableaux ETF du document. Pour Fortuneo Vie, niveaux SRI repris du document officiel « Information sur chaque support d'investissement disponible sur le contrat FORTUNEO VIE », mis à jour au 22/07/2026. La couverture Fortuneo correspond aux supports explicitement identifiés comme ETF dans ce document ; elle ne prétend pas couvrir les autres unités de compte. Le niveau affiché est celui du support, jamais un score global du contrat. Les données doivent être rafraîchies à partir de la dernière annexe officielle disponible.",
   "contracts": {
     "lucya-cnp": [
       {
@@ -140,21 +140,93 @@
     ],
     "fortuneo-vie": [
       {
+        "isin": "FR0007052782",
+        "name": "Amundi CAC 40 UCITS ETF Dist",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0007075494",
+        "name": "Amundi DJ Global Titans 50 UCITS ETF Dist",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0010315770",
+        "name": "Amundi MSCI World Swap II UCITS ETF Dist",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0010429068",
+        "name": "Amundi MSCI Emerging Markets Swap II UCITS ETF EUR Acc",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0010527275",
+        "name": "Amundi MSCI Water UCITS ETF Dist",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0010547067",
+        "name": "iShares Global Timber & Forestry UCITS ETF USD Acc",
+        "value": 5,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0011475078",
+        "name": "Amundi Japan TOPIX II UCITS ETF EUR Hedged Dist",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "IE000Y77LGG9",
+        "name": "Amundi MSCI World SRI Climate Net Zero Ambition PAB UCITS ETF EUR Acc",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
         "isin": "LU0496786574",
         "name": "Amundi Core S&P 500 Swap UCITS ETF EUR Dist",
         "value": 4,
         "type": "SRI",
         "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
-        "documentDate": "2026-06-14",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
         "isin": "LU0832436512",
-        "name": "Amundi Global Equity Quality Income UCITS ETF Dist",
+        "name": "Lyxor SG Global Quality Income NTR UCITS ETF D-EUR",
         "value": 3,
         "type": "SRI",
         "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
-        "documentDate": "2026-06-14",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
@@ -163,25 +235,34 @@
         "value": 2,
         "type": "SRI",
         "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
-        "documentDate": "2026-06-14",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
         "isin": "LU1681040223",
-        "name": "Amundi STOXX Europe 600 ESG UCITS ETF DR EUR C",
+        "name": "Amundi Index Solutions - Amundi STOXX Europe 600 ESG UCITS ETF DR EUR C",
         "value": 4,
         "type": "SRI",
         "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
-        "documentDate": "2026-06-14",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU1812091194",
+        "name": "Amundi Index Solutions - Amundi FTSE EPRA Europe Real Estate UCITS ETF D",
+        "value": 5,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
         "isin": "LU1829218749",
         "name": "Amundi Bloomberg Equal-weight Commodity ex-Agriculture UCITS ETF Acc",
-        "value": 5,
+        "value": 4,
         "type": "SRI",
         "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
-        "documentDate": "2026-06-14",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
@@ -190,7 +271,16 @@
         "value": 2,
         "type": "SRI",
         "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
-        "documentDate": "2026-06-14",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU1829219390",
+        "name": "Amundi Euro Stoxx Banks UCITS ETF Acc",
+        "value": 5,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
@@ -199,43 +289,70 @@
         "value": 5,
         "type": "SRI",
         "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
-        "documentDate": "2026-06-14",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
-        "isin": "FR0010527275",
-        "name": "Amundi MSCI Water UCITS ETF Dist",
-        "value": 4,
+        "isin": "LU1834983477",
+        "name": "Multi Units Luxembourg - Amundi STOXX Europe 600 Banks UCITS ETF Acc",
+        "value": 5,
         "type": "SRI",
-        "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010527275/FRA/FRA",
-        "documentDate": "2026-06-12",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
-        "isin": "FR0011475078",
-        "name": "Amundi Japan TOPIX II UCITS ETF EUR Hedged Dist",
+        "isin": "LU1834986900",
+        "name": "Multi Units Luxembourg - Amundi STOXX Europe 600 Healthcare UCITS ETF Acc",
         "value": 4,
         "type": "SRI",
-        "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0011475078/FRA/FRA",
-        "documentDate": "2026-04-28",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
-        "isin": "FR0010429068",
-        "name": "Amundi MSCI Emerging Markets Swap II UCITS ETF EUR Acc",
-        "value": 4,
+        "isin": "LU1834988278",
+        "name": "Multi Units Luxembourg - Amundi STOXX Europe 600 Energy SRI UCITS ETF Acc",
+        "value": 5,
         "type": "SRI",
-        "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010429068/FRA/FRA",
-        "documentDate": "2026-06-12",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       },
       {
-        "isin": "FR0010315770",
-        "name": "Amundi MSCI World Swap II UCITS ETF Dist",
+        "isin": "LU1900066207",
+        "name": "Amundi MSCI Brazil UCITS ETF Acc",
+        "value": 5,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU1900068328",
+        "name": "Amundi MSCI AC Asia Pacific Ex Japan UCITS ETF Acc",
         "value": 4,
         "type": "SRI",
-        "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010315770/FRA/FRA",
-        "documentDate": "2026-06-12",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU2023678282",
+        "name": "Amundi Global Memory Chips UCITS ETF Acc",
+        "value": 5,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU2343997487",
+        "name": "Amundi MSCI China ESG Selection UCITS ETF DR C",
+        "value": 5,
+        "type": "SRI",
+        "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
+        "documentDate": "2026-07-22",
         "checkedAt": "2026-12-01"
       }
     ]
