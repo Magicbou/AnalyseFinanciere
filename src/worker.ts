@@ -837,6 +837,16 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       const adjustedValues = result.indicators?.adjclose?.[0]?.adjclose;
       const rawCloses = quote?.close ?? [];
       const adjusted = Array.isArray(adjustedValues) && adjustedValues.length === timestamps.length && adjustedValues.every(value => typeof value === "number" && Number.isFinite(value) && value > 0);
+      const expectedBasis = adjusted ? "adjusted_close" : "close";
+      const existingBases = await db.prepare(
+        "SELECT DISTINCT price_basis AS priceBasis FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ?"
+      ).bind(listing.isin, expectedSymbol).all<{ priceBasis: string }>();
+      const storedBases = new Set((existingBases.results ?? []).map(row => row.priceBasis));
+      // The scheduled path must preserve the same archive basis as the request
+      // path. Never let a temporary Yahoo fallback mix raw and adjusted closes.
+      if (storedBases.size > 1 || (storedBases.size === 1 && !storedBases.has(expectedBasis))) {
+        continue;
+      }
       for (let index = 0; index < timestamps.length; index++) {
         const rawClose = rawCloses[index];
         const adjustedClose = adjustedValues?.[index];
