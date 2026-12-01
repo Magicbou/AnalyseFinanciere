@@ -201,6 +201,7 @@ function groupProducts(products: AmundiCatalogProduct[]) {
 type MarketPeriod = "week" | "month" | "year" | "all";
 
 function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: { title:string; history:EuronextHistory; period?:MarketPeriod; onPeriodChange?:(period:MarketPeriod)=>void }) {
+  const [hoverIndex,setHoverIndex] = useState<number|null>(null);
   const allPoints = history.points ?? [];
   const lastDate = allPoints.length ? Date.parse(allPoints[allPoints.length - 1].date + "T00:00:00Z") : 0;
   const days = period === "week" ? 7 : period === "month" ? 30 : period === "year" ? 365 : 0;
@@ -211,23 +212,33 @@ function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: 
   const min = Math.min(...values), max = Math.max(...values);
   const range = max-min || Math.max(Math.abs(max)*0.01,0.01);
   const coordinates = points.map((point,index)=>({
-    x: 34 + (points.length===1 ? 460 : index/(points.length-1)*920),
-    y: 198 - ((point.close-min)/range)*156
+    x: 54 + (points.length===1 ? 460 : index/(points.length-1)*880),
+    y: 190 - ((point.close-min)/range)*142
   }));
   const path = coordinates.map((point,index)=>(index===0?"M":"L")+point.x.toFixed(1)+" "+point.y.toFixed(1)).join(" ");
   const first = points[0], last = points[points.length-1];
   const change = first.close ? (last.close/first.close-1)*100 : null;
+  const activeIndex = hoverIndex===null ? null : Math.min(hoverIndex,points.length-1);
+  const active = activeIndex===null ? null : points[activeIndex];
+  const activeCoord = activeIndex===null ? null : coordinates[activeIndex];
+  const money = (value:number) => value.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:4})+" "+(history.currency??"");
+  const nearest = (event:React.PointerEvent<SVGSVGElement>) => {
+    const rect=event.currentTarget.getBoundingClientRect();
+    const x=(event.clientX-rect.left)/rect.width*980;
+    let best=0, distance=Infinity;
+    coordinates.forEach((point,index)=>{const d=Math.abs(point.x-x);if(d<distance){distance=d;best=index;}});
+    setHoverIndex(best);
+  };
   return <section className="history-chart-panel">
-    {onPeriodChange&&<div className="insurance-period-switch market-period-switch" aria-label="Période du graphique">{([{value:"week",label:"Semaine"},{value:"month",label:"Mois"},{value:"year",label:"Année"},{value:"all",label:"Tout"}] as const).map(item=><button type="button" key={item.value} className={period===item.value?"active":""} onClick={()=>onPeriodChange(item.value)}>{item.label}</button>)}</div>}
-    <div className="history-chart-heading"><div><strong>{title}</strong><small>{history.adjusted?"Clôtures ajustées":"Clôtures non ajustées"} · {points.length} observations</small></div><div className="history-chart-current"><strong>{last.close.toLocaleString("fr-FR",{maximumFractionDigits:4})}</strong><small>{change===null?"":(change>=0?"+":"")+change.toLocaleString("fr-FR",{maximumFractionDigits:2})+" % sur la période"}</small></div></div>
-    <svg className="history-line-chart" viewBox="0 0 980 240" role="img" aria-label={"Historique de cours de "+title}>
-      <line x1="34" y1="42" x2="954" y2="42" />
-      <line x1="34" y1="120" x2="954" y2="120" />
-      <line x1="34" y1="198" x2="954" y2="198" />
-      <path d={path} />
-      <circle cx={coordinates[coordinates.length-1].x} cy={coordinates[coordinates.length-1].y} r="4" />
-      <text x="34" y="225">{first.date}</text><text x="954" y="225" textAnchor="end">{last.date}</text>
-      <text x="34" y="28">{max.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text><text x="34" y="214">{min.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text>
+    {onPeriodChange&&<div className="insurance-period-switch market-period-switch" aria-label="Période du graphique">{([{value:"week",label:"Semaine"},{value:"month",label:"Mois"},{value:"year",label:"Année"},{value:"all",label:"Tout"}] as const).map(item=><button type="button" key={item.value} className={period===item.value?"active":""} onClick={()=>{setHoverIndex(null);onPeriodChange(item.value);}}>{item.label}</button>)}</div>}
+    <div className="history-chart-heading"><div><strong>{title}</strong><small>{history.adjusted?"Clôtures ajustées":"Clôtures non ajustées"} · {points.length} observations · survoler pour le détail</small></div><div className="history-chart-current"><strong>{money(last.close)}</strong><small>{change===null?"":(change>=0?"+":"")+change.toLocaleString("fr-FR",{maximumFractionDigits:2})+" % sur la période"}</small></div></div>
+    <svg className="history-line-chart" viewBox="0 0 980 240" role="img" aria-label={"Historique de cours de "+title+" ; dates en abscisse et cours en "+(history.currency??"devise inconnue")+" en ordonnée"} onPointerMove={nearest} onPointerLeave={()=>setHoverIndex(null)}>
+      <line x1="54" y1="48" x2="934" y2="48"/><line x1="54" y1="119" x2="934" y2="119"/><line x1="54" y1="190" x2="934" y2="190"/>
+      <text x="46" y="52" textAnchor="end">{max.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text><text x="46" y="123" textAnchor="end">{((max+min)/2).toLocaleString("fr-FR",{maximumFractionDigits:3})}</text><text x="46" y="194" textAnchor="end">{min.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text>
+      <path d={path}/><circle cx={coordinates[coordinates.length-1].x} cy={coordinates[coordinates.length-1].y} r="4"/>
+      <text x="54" y="222">{first.date}</text><text x="494" y="222" textAnchor="middle">{points[Math.floor((points.length-1)/2)].date}</text><text x="934" y="222" textAnchor="end">{last.date}</text>
+      {active&&activeCoord&&<g className="chart-hover-detail" pointerEvents="none"><line x1={activeCoord.x} y1="40" x2={activeCoord.x} y2="190" stroke="currentColor" strokeDasharray="4 4"/><circle cx={activeCoord.x} cy={activeCoord.y} r="6"/><rect x={Math.max(58,Math.min(770,activeCoord.x-86))} y={Math.max(4,activeCoord.y-48)} width="172" height="38" rx="6"/><text x={Math.max(144,Math.min(856,activeCoord.x))} y={Math.max(19,activeCoord.y-32)} textAnchor="middle">{active.date} · {money(active.close)}</text></g>}
+      <rect x="54" y="40" width="880" height="154" fill="transparent" style={{cursor:"crosshair"}}/>
     </svg>
     {history.annualReturns?.length?<div className="history-annual-performance"><strong>Performance par année, calculée sur les clôtures {history.adjusted?"ajustées":"non ajustées"}</strong><div>{history.annualReturns.map(item=><span key={item.year}><b>{item.period==="year_to_date"?item.year+" à date":item.year}</b><strong>{(item.returnPct>=0?"+":"")+item.returnPct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} %</strong><small>{item.fromDate} → {item.toDate}</small></span>)}</div></div>:null}
     <div className="history-chart-foot"><span>Source : <a href={history.source} target="_blank" rel="noreferrer">{history.sourceName??"Yahoo Finance"}</a></span><span>Collecte : {history.retrievedAt?new Date(history.retrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
@@ -236,6 +247,7 @@ function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: 
 }
 
 function AnnualRateChart({ title, rates, sourceUrl, checkedAt }: { title:string; rates:AnnualRate[]; sourceUrl:string|null; checkedAt:string|null }) {
+  const [hoverYear,setHoverYear]=useState<number|null>(null);
   const available = rates.filter(item=>item.ratePct!==null);
   if (!available.length) return <div className="history-empty">Aucun taux annuel publié pour ce fonds euros dans la source.</div>;
   const values = available.map(item=>item.ratePct as number);
@@ -248,13 +260,10 @@ function AnnualRateChart({ title, rates, sourceUrl, checkedAt }: { title:string;
     <svg className="annual-bar-chart" viewBox="0 0 980 190" role="img" aria-label={"Rendements annuels du fonds euros "+title}>
       <line x1="34" y1={baseline} x2="954" y2={baseline}/>
       {rates.map((item,index)=>{
-        const x=38+index*slot+slot*.15;
-        const width=Math.max(8,slot*.68);
+        const x=38+index*slot+slot*.15, width=Math.max(8,slot*.68);
         if(item.ratePct===null) return <g key={item.year}><text x={x+width/2} y={baseline-7} textAnchor="middle">n.c.</text><text x={x+width/2} y="184" textAnchor="middle">{item.year}</text></g>;
-        const value=item.ratePct;
-        const height=Math.abs(value)/range*112;
-        const y=value>=0?baseline-height:baseline;
-        return <g key={item.year}><rect x={x} y={y} width={width} height={Math.max(1,height)} rx="3"/><text x={x+width/2} y={value>=0?Math.max(12,y-5):Math.min(174,y+height+14)} textAnchor="middle">{value.toLocaleString("fr-FR",{maximumFractionDigits:2})} %</text><text x={x+width/2} y="184" textAnchor="middle">{item.year}</text></g>;
+        const value=item.ratePct, height=Math.abs(value)/range*112, y=value>=0?baseline-height:baseline;
+        return <g key={item.year} onMouseEnter={()=>setHoverYear(item.year)} onMouseLeave={()=>setHoverYear(null)}><rect x={x} y={y} width={width} height={Math.max(1,height)} rx="3"><title>{item.year} · {value.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} %</title></rect><text x={x+width/2} y={value>=0?Math.max(12,y-5):Math.min(174,y+height+14)} textAnchor="middle">{value.toLocaleString("fr-FR",{maximumFractionDigits:2})} %</text><text x={x+width/2} y="184" textAnchor="middle">{item.year}</text>{hoverYear===item.year&&<g className="chart-hover-detail"><rect x={Math.max(35,Math.min(780,x+width/2-82))} y="3" width="164" height="30" rx="5"/><text x={Math.max(117,Math.min(862,x+width/2))} y="23" textAnchor="middle">{item.year} · {value.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} %</text></g>}</g>;
       })}
     </svg>
     <div className="history-chart-foot"><span>Source : {sourceUrl?<a href={sourceUrl} target="_blank" rel="noreferrer">jeu de données public</a>:"non renseignée"}</span><span>Relevé source : {checkedAt??"n.c."}</span></div>
@@ -266,27 +275,30 @@ function AssuranceSnapshotChart({ title, history }: { title:string; history:Assu
   const [windowDays, setWindowDays] = useState<7|30|365>(30);
   const years = [...new Set((history.observations??[]).map(item=>item.year))].sort((a,b)=>a-b);
   const [selectedYear,setSelectedYear] = useState<number|null>(null);
+  const [hoverIndex,setHoverIndex] = useState<number|null>(null);
   const year = selectedYear!==null && years.includes(selectedYear) ? selectedYear : (years[years.length-1]??null);
   const cutoff = Date.now()-windowDays*86400000;
-  const points = (history.observations??[])
-    .filter(item=>item.year===year && Date.parse(item.collectedAt)>=cutoff)
-    .sort((a,b)=>a.collectedAt.localeCompare(b.collectedAt));
+  const points = (history.observations??[]).filter(item=>item.year===year && Date.parse(item.collectedAt)>=cutoff).sort((a,b)=>a.collectedAt.localeCompare(b.collectedAt));
   if (!history.observations?.length) return <div className="history-empty">{history.message??"Aucune collecte historique enregistrée pour ce contrat. La première apparaîtra après activation de la base D1."}</div>;
   const values=points.map(item=>item.ratePct);
-  const min=Math.min(...values), max=Math.max(...values), range=max-min||Math.max(Math.abs(max)*0.01,0.01);
-  const coords=points.map((item,index)=>({x:34+(points.length===1?460:index/(points.length-1)*920),y:184-((item.ratePct-min)/range)*142}));
+  const min=values.length?Math.min(...values):0, max=values.length?Math.max(...values):1, range=max-min||Math.max(Math.abs(max)*0.01,0.01);
+  const coords=points.map((item,index)=>({x:54+(points.length===1?440:index/(points.length-1)*880),y:184-((item.ratePct-min)/range)*132}));
   const path=coords.map((p,index)=>(index===0?"M":"L")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ");
-  const last=points[points.length-1];
+  const last=points[points.length-1], activeIndex=hoverIndex===null?null:Math.min(hoverIndex,points.length-1);
+  const active=activeIndex===null?null:points[activeIndex], activeCoord=activeIndex===null?null:coords[activeIndex];
+  const nearest=(event:React.PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*980;let best=0,distance=Infinity;coords.forEach((point,index)=>{const d=Math.abs(point.x-x);if(d<distance){distance=d;best=index;}});setHoverIndex(best);};
   return <section className="history-chart-panel">
-    <div className="history-chart-heading"><div><strong>{title} · archives InvestPilot</strong><small>{points.length} collecte(s) sur {windowDays===7?"7 jours":windowDays===30?"30 jours":"365 jours"} · taux source de {year??"—"}</small></div><div className="history-chart-current"><strong>{last?last.ratePct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</strong><small>{last?"Dernière valeur archivée":"Aucune observation sur cette période"}</small></div></div>
-    <div className="insurance-period-switch" aria-label="Période de l'historique">{([7,30,365] as const).map(days=><button key={days} className={windowDays===days?"active":""} onClick={()=>setWindowDays(days)}>{days===7?"Semaine":days===30?"Mois":"Année"}</button>)}
-      <select aria-label="Année de rendement archivée" value={year??""} onChange={event=>setSelectedYear(Number(event.target.value))}>{years.map(item=><option key={item} value={item}>{item}</option>)}</select>
+    <div className="history-chart-heading"><div><strong>{title} · archives InvestPilot</strong><small>{points.length} collecte(s) sur {windowDays===7?"7 jours":windowDays===30?"30 jours":"365 jours"} · taux source de {year??"—"} · survoler pour le détail</small></div><div className="history-chart-current"><strong>{last?last.ratePct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</strong><small>{last?"Dernière valeur archivée":"Aucune observation sur cette période"}</small></div></div>
+    <div className="insurance-period-switch" aria-label="Période de l'historique">{([7,30,365] as const).map(days=><button key={days} className={windowDays===days?"active":""} onClick={()=>{setHoverIndex(null);setWindowDays(days);}}>{days===7?"Semaine":days===30?"Mois":"Année"}</button>)}
+      <select aria-label="Année de rendement archivée" value={year??""} onChange={event=>{setHoverIndex(null);setSelectedYear(Number(event.target.value));}}>{years.map(item=><option key={item} value={item}>{item}</option>)}</select>
     </div>
-    {points.length>0?<svg className="history-line-chart" viewBox="0 0 980 220" role="img" aria-label={"Historique des collectes du taux "+year+" pour "+title}>
-      <line x1="34" y1="42" x2="954" y2="42"/><line x1="34" y1="113" x2="954" y2="113"/><line x1="34" y1="184" x2="954" y2="184"/>
+    {points.length>0?<svg className="history-line-chart" viewBox="0 0 980 220" role="img" aria-label={"Historique des collectes du taux "+year+" pour "+title+" ; dates en abscisse et taux en pourcentage en ordonnée"} onPointerMove={nearest} onPointerLeave={()=>setHoverIndex(null)}>
+      <line x1="54" y1="42" x2="934" y2="42"/><line x1="54" y1="113" x2="934" y2="113"/><line x1="54" y1="184" x2="934" y2="184"/>
+      <text x="46" y="46" textAnchor="end">{max.toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text><text x="46" y="117" textAnchor="end">{((max+min)/2).toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text><text x="46" y="188" textAnchor="end">{min.toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text>
       <path d={path}/><circle cx={coords[coords.length-1].x} cy={coords[coords.length-1].y} r="4"/>
-      <text x="34" y="207">{points[0].collectedDate}</text><text x="954" y="207" textAnchor="end">{last.collectedDate}</text>
-      <text x="34" y="28">{max.toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text><text x="34" y="200">{min.toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text>
+      <text x="54" y="207">{points[0].collectedDate}</text><text x="494" y="207" textAnchor="middle">{points[Math.floor((points.length-1)/2)].collectedDate}</text><text x="934" y="207" textAnchor="end">{last.collectedDate}</text>
+      {active&&activeCoord&&<g className="chart-hover-detail" pointerEvents="none"><line x1={activeCoord.x} y1="35" x2={activeCoord.x} y2="184" stroke="currentColor" strokeDasharray="4 4"/><circle cx={activeCoord.x} cy={activeCoord.y} r="6"/><rect x={Math.max(58,Math.min(770,activeCoord.x-86))} y={Math.max(2,activeCoord.y-45)} width="172" height="36" rx="6"/><text x={Math.max(144,Math.min(856,activeCoord.x))} y={Math.max(17,activeCoord.y-30)} textAnchor="middle">{active.collectedDate} · {active.ratePct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} %</text></g>}
+      <rect x="54" y="35" width="880" height="154" fill="transparent" style={{cursor:"crosshair"}}/>
     </svg>:<div className="history-empty">Aucune collecte sur cette période. Élargis l'horizon ou attends les prochaines collectes quotidiennes.</div>}
     <div className="history-chart-foot"><span>Source : {last?.sourceUrl?<a href={last.sourceUrl} target="_blank" rel="noreferrer">source du taux publié</a>:"non renseignée"}</span><span>Dernière collecte : {last?new Date(last.collectedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
     <p>{history.methodology??"Snapshots des taux annuels publiés, archivés à chaque collecte. Une ligne stable signifie que le taux annuel publié n'a pas changé ; ce graphique n'est pas un rendement quotidien du placement."}</p>
