@@ -731,7 +731,7 @@ async function persistEtfMarketHistory(env: Env, observation: {
   isin: string; ticker: string; symbol: string; currency: string | null; exchangeName: string | null;
   adjusted: boolean; sourceUrl: string; retrievedAt: string;
   points: Array<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>;
-}): Promise<{ status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null }> {
+}): Promise<{ status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null; archivedBasis?: string; incomingBasis?: string }> {
   if (!env.HISTORY_DB) return { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
   const db = env.HISTORY_DB;
   const expectedBasis = observation.adjusted ? "adjusted_close" : "close";
