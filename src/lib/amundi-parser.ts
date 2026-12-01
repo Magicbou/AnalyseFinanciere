@@ -1,4 +1,5 @@
 export type AmundiCatalogRow = {
+  issuer: "Amundi";
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   ongoingCharges: string | null; assetsUnderManagement: string | null; sfdr: string | null;
   exposure: string | null; nav: string | null; navDate: string | null;
