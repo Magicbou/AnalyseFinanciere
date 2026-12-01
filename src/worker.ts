@@ -6,6 +6,20 @@ const APP_VERSION = "0.9.3";
 
 interface D1PreparedStatement { bind(...values: unknown[]): D1PreparedStatement; all<T = Record<string, unknown>>(): Promise<{ results: T[] }>; }
 interface D1Database { prepare(query: string): D1PreparedStatement; batch<T = unknown>(statements: D1PreparedStatement[]): Promise<T[]>; }
+function logD1BatchUsage(operation: string, results: unknown[], statementCount: number): void {
+  const writtenCounts = results.map(result => {
+    if (!result || typeof result !== "object") return null;
+    const meta = (result as { meta?: { rows_written?: unknown } }).meta;
+    const value = Number(meta?.rows_written);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  });
+  const hasMetrics = writtenCounts.some(value => value !== null);
+  console.info("InvestPilot D1 batch", {
+    operation,
+    statementCount,
+    rowsWritten: hasMetrics ? writtenCounts.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null
+  });
+}
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   HISTORY_DB?: D1Database;
@@ -717,20 +731,34 @@ async function persistEtfMarketHistory(env: Env, observation: {
   isin: string; ticker: string; symbol: string; currency: string | null; exchangeName: string | null;
   adjusted: boolean; sourceUrl: string; retrievedAt: string;
   points: Array<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>;
-}): Promise<{ status: "stored" | "unavailable"; storedCount: number; totalCount: number; latestStoredDate: string | null }> {
+}): Promise<{ status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null }> {
   if (!env.HISTORY_DB) return { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
   const db = env.HISTORY_DB;
   const expectedBasis = observation.adjusted ? "adjusted_close" : "close";
   const existingBases = await db.prepare(
     "SELECT DISTINCT price_basis AS priceBasis FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ?"
   ).bind(observation.isin, observation.symbol).all<{ priceBasis: string }>();
-  // If Yahoo changes adjusted-series availability, rewrite the complete fetched
-  // history so D1 never mixes adjusted and raw closes under one series label.
-  const replaceAllDates = (existingBases.results ?? []).some(row => row.priceBasis !== expectedBasis);
+  const storedBases = new Set((existingBases.results ?? []).map(row => row.priceBasis));
+  // Keep the first archived price basis stable. Yahoo can temporarily omit its
+  // adjusted series; rewriting ten years on every fallback/recovery would cause
+  // a large D1 write spike. Serve the live source response without changing the
+  // archive until Yahoo again returns the archived basis.
+  if (storedBases.size > 1 || (storedBases.size === 1 && !storedBases.has(expectedBasis))) {
+    return {
+      status: "basis_mismatch",
+      storedCount: 0,
+      totalCount: observation.points.length,
+      latestStoredDate: null
+    };
+  }
   const statements = observation.points.map(point => db.prepare(
-    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE ? = 1 OR excluded.observation_date >= date('now', '-7 days')"
-  ).bind(observation.isin, observation.ticker, observation.symbol, point.date, point.close, point.rawClose, point.open, point.high, point.low, point.volume, observation.currency, observation.exchangeName, expectedBasis, observation.sourceUrl, observation.retrievedAt, observation.retrievedAt, replaceAllDates ? 1 : 0));
-  for (let offset = 0; offset < statements.length; offset += 80) await db.batch(statements.slice(offset, offset + 80));
+    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date >= date('now', '-7 days') AND (etf_market_history.close_value IS NOT excluded.close_value OR etf_market_history.raw_close IS NOT excluded.raw_close OR etf_market_history.open_value IS NOT excluded.open_value OR etf_market_history.high_value IS NOT excluded.high_value OR etf_market_history.low_value IS NOT excluded.low_value OR etf_market_history.volume IS NOT excluded.volume OR etf_market_history.currency IS NOT excluded.currency OR etf_market_history.exchange_name IS NOT excluded.exchange_name OR etf_market_history.price_basis IS NOT excluded.price_basis)"
+  ).bind(observation.isin, observation.ticker, observation.symbol, point.date, point.close, point.rawClose, point.open, point.high, point.low, point.volume, observation.currency, observation.exchangeName, expectedBasis, observation.sourceUrl, observation.retrievedAt, observation.retrievedAt));
+  for (let offset = 0; offset < statements.length; offset += 80) {
+    const batch = statements.slice(offset, offset + 80);
+    const results = await db.batch(batch);
+    logD1BatchUsage("etf_market_history_archive", results, batch.length);
+  }
   const result = await db.prepare(
     "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume, currency, exchange_name AS exchangeName, price_basis AS priceBasis, source_url AS sourceUrl, source_name AS sourceName, source_retrieved_at AS sourceRetrievedAt, collected_at AS collectedAt FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? ORDER BY observation_date"
   ).bind(observation.isin, observation.symbol).all<Record<string, unknown>>();
@@ -829,7 +857,11 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       continue;
     }
   }
-  for (let offset = 0; offset < statements.length; offset += 80) await db.batch(statements.slice(offset, offset + 80));
+  for (let offset = 0; offset < statements.length; offset += 80) {
+    const batch = statements.slice(offset, offset + 80);
+    const results = await db.batch(batch);
+    logD1BatchUsage("etf_market_history_daily_refresh", results, batch.length);
+  }
   // Always advance past this batch. Failed or unsupported symbols are retried
   // after the cursor wraps, but cannot permanently block the rest of the catalogue.
   const nextKey = candidates[candidates.length - 1].refreshKey;
@@ -1134,10 +1166,12 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
           isin, ticker: verifiedTicker, symbol, currency: result?.meta?.currency ?? null,
           exchangeName: result?.meta?.exchangeName ?? null, adjusted, sourceUrl, retrievedAt, points
         });
-        const stored = await env.HISTORY_DB.prepare(
-          "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? AND observation_date >= date('now', '-10 years') ORDER BY observation_date"
-        ).bind(isin, symbol).all<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>();
-        if (stored.results?.length) displayedPoints = stored.results;
+        if (storage.status === "stored") {
+          const stored = await env.HISTORY_DB.prepare(
+            "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? AND observation_date >= date('now', '-10 years') ORDER BY observation_date"
+          ).bind(isin, symbol).all<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>();
+          if (stored.results?.length) displayedPoints = stored.results;
+        }
       } catch {
         storage = { status: "unavailable", storedCount: 0, totalCount: points.length, latestStoredDate: null };
       }
@@ -1251,7 +1285,11 @@ async function persistAssuranceEuroRates(env: Env, rows: Record<string, string>[
       statements.push(database.prepare(sql).bind(row.slug, row.fonds_euros || null, Number(match[1]), rate, row.url_source_principale || INSURANCE_EURO_SOURCE_URL, row.date_releve || null, collectedAt.slice(0, 10), collectedAt));
     }
   }
-  for (let offset = 0; offset < statements.length; offset += 80) await database.batch(statements.slice(offset, offset + 80));
+  for (let offset = 0; offset < statements.length; offset += 80) {
+    const batch = statements.slice(offset, offset + 80);
+    const results = await database.batch(batch);
+    logD1BatchUsage("assurance_euro_rate_snapshot", results, batch.length);
+  }
   return statements.length;
 }
 
