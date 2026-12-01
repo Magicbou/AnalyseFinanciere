@@ -148,5 +148,6 @@ describe("scheduled ETF history refresh", () => {
     expect(requestedYahooSymbols).toEqual(["IWDA.AS"]);
     expect(batches).toEqual([1]);
     expect(statements.some(sql => sql.includes("UPDATE etf_market_history_refresh_state"))).toBe(true);
+    expect(statements.some(sql => sql.includes("etf_market_history.close_value IS NOT excluded.close_value"))).toBe(true);
   });
 });
