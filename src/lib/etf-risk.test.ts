@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getVerifiedEtfRiskIndicator } from "./etf-risk";
+import etfRiskRegistry from "../../data/amundi-etf-risk-verified.json";
+import insuranceRiskRegistry from "../../data/assurance-vie-uc-risk-verified.json";
 
 describe("getVerifiedEtfRiskIndicator", () => {
   it("returns an official SRI entry for a normalized ISIN", () => {
@@ -17,5 +19,30 @@ describe("getVerifiedEtfRiskIndicator", () => {
   });
   it("returns null when the issuer document has not been verified", () => {
     expect(getVerifiedEtfRiskIndicator({}, "LU0000000001")).toBeNull();
+  });
+});
+
+
+describe("verified risk data registries", () => {
+  it("contains only valid, dated issuer risk entries for ETF ISINs", () => {
+    const products = etfRiskRegistry.products as Record<string, unknown>;
+    expect(Object.keys(products).length).toBeGreaterThan(0);
+    for (const [isin, entry] of Object.entries(products)) {
+      expect(isin).toMatch(/^[A-Z]{2}[A-Z0-9]{10}$/);
+      expect(getVerifiedEtfRiskIndicator(products, isin)).not.toBeNull();
+      expect(getVerifiedEtfRiskIndicator(products, isin)?.documentDate).toMatch(/^\\d{4}-\\d{2}-\\d{2}$/);
+    }
+  });
+
+  it("keeps insurance support risk indicators attached to unique valid ISINs", () => {
+    const contracts = insuranceRiskRegistry.contracts as Record<string, Array<Record<string, unknown>>>;
+    for (const supports of Object.values(contracts)) {
+      const isins = supports.map(support => support.isin);
+      expect(new Set(isins).size).toBe(isins.length);
+      for (const support of supports) {
+        expect(support.isin).toMatch(/^[A-Z]{2}[A-Z0-9]{10}$/);
+        expect(getVerifiedEtfRiskIndicator({ [String(support.isin)]: support }, String(support.isin))).not.toBeNull();
+      }
+    }
   });
 });
