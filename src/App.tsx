@@ -513,7 +513,8 @@ function App() {
   const [assuranceHistoryLoadingBySlug,setAssuranceHistoryLoadingBySlug]=useState<Record<string,boolean>>({});
   const [assuranceHistoryErrorBySlug,setAssuranceHistoryErrorBySlug]=useState<Record<string,string>>({});
   const [fcpeHistoryByIsin,setFcpeHistoryByIsin]=useState<Record<string,FcpeHistoryResponse>>({});
-  const [fcpeHistoryLoadingIsin,setFcpeHistoryLoadingIsin]=useState<string|null>(null);
+  const [fcpeHistoryLoadingByIsin,setFcpeHistoryLoadingByIsin]=useState<Record<string,boolean>>({});
+  const salaryAutoLoadStarted=useRef(false);
   const [fcpeHistoryOpenIsin,setFcpeHistoryOpenIsin]=useState<string|null>(null);
   const [salarySearch,setSalarySearch]=useState("");
   const [salaryAssetFilter,setSalaryAssetFilter]=useState("Toutes");
@@ -677,7 +678,7 @@ function App() {
     if (!historyByIsin[product.isin]) void loadEtfHistory(product);
   };
   const loadFcpeHistory = async (isin: string) => {
-    setFcpeHistoryLoadingIsin(isin);
+    setFcpeHistoryLoadingByIsin(current=>({...current,[isin]:true}));
     try {
       const response = await fetch("/api/fcpe/history?isin=" + encodeURIComponent(isin), { headers: { Accept: "application/json" } });
       const data = await response.json() as FcpeHistoryResponse;
@@ -691,9 +692,26 @@ function App() {
         [isin]: { status: "source_unavailable", isin, message: error instanceof Error ? error.message : "Historique Amundi indisponible." }
       }));
     } finally {
-      setFcpeHistoryLoadingIsin(null);
+      setFcpeHistoryLoadingByIsin(current=>({...current,[isin]:false}));
     }
   };
+
+  useEffect(() => {
+    if(page!=="epargne-salariale" || salaryAutoLoadStarted.current) return;
+    salaryAutoLoadStarted.current=true;
+    let cancelled=false;
+    const queue=salarySeed.products.filter(fund=>!fcpeHistoryByIsin[fund.isin]);
+    let nextIndex=0;
+    const worker=async()=>{
+      while(!cancelled){
+        const fund=queue[nextIndex++];
+        if(!fund) return;
+        await loadFcpeHistory(fund.isin);
+      }
+    };
+    void Promise.all(Array.from({length:Math.min(4,queue.length)},()=>worker()));
+    return ()=>{cancelled=true;};
+  },[page]);
 
   const loadEsmaReference = async (isin: string) => {
     if (esmaReferenceByIsin[isin] || esmaReferenceLoadingByIsin[isin]) return;
@@ -1059,7 +1077,7 @@ function App() {
       {page==="epargne-salariale"&&<section className="catalog-page">
         <div className="catalog-intro"><div><span className="eyebrow">PEE · PER COLLECTIF · FCPE</span><h2>Un univers distinct des ETF et de l’assurance-vie.</h2><p>Référentiel Amundi et CIES, avec identification par ISIN et catégorie de part. Le catalogue est partiel : il ne prétend pas couvrir tous les supports de tous les teneurs de compte.</p></div><div className="catalog-count"><BriefcaseBusiness size={19}/><span><strong>{salarySeed.products.length} parts / ISIN référencés</strong><small>Sources publiques · couverture partielle</small></span></div></div>
         <div className="salary-intro-grid"><article><span className="eyebrow">DISPOSITIFS</span><strong>PEE / PEI</strong><p>Plans d’épargne entreprise et interentreprises.</p></article><article><span className="eyebrow">RETRAITE COLLECTIVE</span><strong>PERECO / PERCO</strong><p>Supports accessibles dans les plans collectifs.</p></article><article><span className="eyebrow">FORME DES FONDS</span><strong>FCPE et autres fonds</strong><p>Parts et catégories conservées séparément par ISIN.</p></article></div>
-        <div className="salary-source-note"><Database size={18}/><div><strong>Référentiel Amundi / CIES : couverture partielle</strong><p>{salarySeed.coverageNote} Les identités et catégories sont rapprochées du registre CIES 2024 et, pour certaines lignes, de la documentation produit Amundi. Les VL ne sont pas préchargées : utilisez « Charger la VL Amundi » pour interroger la source officielle par ISIN. La fraîcheur est affichée séparément ; une VL ancienne reste signalée comme telle. Les performances et frais restent non importés tant qu'ils ne sont pas vérifiés.</p><a href="https://www.amundi-ee.com/epargnant" target="_blank" rel="noreferrer">Amundi Épargne Salariale</a> · <a href="https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf" target="_blank" rel="noreferrer">Registre des fonds labellisés CIES 2024</a></div></div>
+        <div className="salary-source-note"><Database size={18}/><div><strong>Référentiel Amundi / CIES : couverture partielle</strong><p>{salarySeed.coverageNote} Les identités et catégories sont rapprochées du registre CIES 2024 et, pour certaines lignes, de la documentation produit Amundi. Les dernières VL sont chargées automatiquement depuis la source officielle Amundi à l’ouverture de cette page, par lots limités pour préserver la source. La fraîcheur est affichée séparément ; une VL ancienne reste signalée comme telle. Les performances et frais restent non importés tant qu'ils ne sont pas vérifiés.</p><a href="https://www.amundi-ee.com/epargnant" target="_blank" rel="noreferrer">Amundi Épargne Salariale</a> · <a href="https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf" target="_blank" rel="noreferrer">Registre des fonds labellisés CIES 2024</a></div></div>
         <div className="salary-kpi-grid">
           <article><span>Parts référencées</span><strong>{salarySeed.products.length}</strong><small>ISIN distincts · référentiel partiel</small></article>
           <article><span>Risque documenté</span><strong>{salaryKnownRiskCount}/{salarySeed.products.length}</strong><small>Échelle SRRI 1 à 7 · données manquantes signalées</small></article>
@@ -1077,8 +1095,8 @@ function App() {
         <div className="catalog-summary"><div><strong>{salarySeed.products.length} parts / ISIN référencés</strong><span> · Référentiel partiel, non exhaustif</span></div><span className="data-status warning"><i/>Catalogue partiel</span></div>
         <div className="salary-table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>Dernière VL Amundi</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{filteredSalaryFunds.map(fund=>{
           const history=fcpeHistoryByIsin[fund.isin];
-          const isLoading=fcpeHistoryLoadingIsin===fund.isin;
-          return <Fragment key={fund.isin}><tr><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? "Part " + fund.shareClass : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? fund.riskLevel + "/7" : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{history?.status==="ok" ? <><strong>{formatAmount(history.latestNav)} {history.currency}</strong><small>{history.latestNavDate} · {history.freshness==="fresh"?"VL récente":"VL ancienne"} · {history.latestNavAgeDays} j</small></> : fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non chargée"}<button className="text-button" type="button" disabled={fcpeHistoryLoadingIsin!==null} onClick={()=>void loadFcpeHistory(fund.isin)}>{isLoading?"Chargement…":history?.status==="ok"?"Actualiser la VL":"Charger la VL Amundi"}</button>{history?.status==="ok"&&<button className="text-button" type="button" onClick={()=>setFcpeHistoryOpenIsin(current=>current===fund.isin?null:fund.isin)}>{fcpeHistoryOpenIsin===fund.isin?"Masquer l'historique":"Voir l'historique"}</button>}{history&&history.status!=="ok"&&<small>{history.reason??history.message??history.status}</small>}</td><td>{history?.status==="ok"?<div className="salary-performance-grid">{([[ "1 an",history.performances?.oneYear ],[ "3 ans",history.performances?.threeYears ],[ "5 ans",history.performances?.fiveYears ]] as const).map(([label,value])=><span key={label}><b>{label}</b>{value?<><strong>{value.cumulativePct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % cumulés</strong><small>{value.annualizedPct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % / an</small></>:<small>n.c.</small>}</span>)}</div>:fund.performance??"Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>{fcpeHistoryOpenIsin===fund.isin&&history?.status==="ok"&&<tr><td colSpan={8}><FcpeHistoryChart history={history}/></td></tr>}</Fragment>;
+          const isLoading=fcpeHistoryLoadingByIsin[fund.isin]===true;
+          return <Fragment key={fund.isin}><tr><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? "Part " + fund.shareClass : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? fund.riskLevel + "/7" : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{history?.status==="ok" ? <><strong>{formatAmount(history.latestNav)} {history.currency}</strong><small>{history.latestNavDate} · {history.freshness==="fresh"?"VL récente":"VL ancienne"} · {history.latestNavAgeDays} j</small></> : fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non chargée"}<button className="text-button" type="button" disabled={isLoading} onClick={()=>void loadFcpeHistory(fund.isin)}>{isLoading?"Chargement…":history?.status==="ok"?"Actualiser la VL":"Charger la VL Amundi"}</button>{history?.status==="ok"&&<button className="text-button" type="button" onClick={()=>setFcpeHistoryOpenIsin(current=>current===fund.isin?null:fund.isin)}>{fcpeHistoryOpenIsin===fund.isin?"Masquer l'historique":"Voir l'historique"}</button>}{history&&history.status!=="ok"&&<small>{history.reason??history.message??history.status}</small>}</td><td>{history?.status==="ok"?<div className="salary-performance-grid">{([[ "1 an",history.performances?.oneYear ],[ "3 ans",history.performances?.threeYears ],[ "5 ans",history.performances?.fiveYears ]] as const).map(([label,value])=><span key={label}><b>{label}</b>{value?<><strong>{value.cumulativePct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % cumulés</strong><small>{value.annualizedPct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % / an</small></>:<small>n.c.</small>}</span>)}</div>:fund.performance??"Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>{fcpeHistoryOpenIsin===fund.isin&&history?.status==="ok"&&<tr><td colSpan={8}><FcpeHistoryChart history={history}/></td></tr>}</Fragment>;
         })}</tbody></table></div>
         <p className="catalog-footnote">Fraîcheur InvestPilot : une VL est signalée « récente » si elle date de 30 jours calendaires maximum à la collecte ; au-delà, l'historique reste consultable mais la VL est signalée ancienne. Ce seuil est une règle de prudence de l'application, pas une fréquence de publication garantie par Amundi.</p>
       </section>}
