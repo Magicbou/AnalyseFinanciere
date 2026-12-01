@@ -4,6 +4,8 @@ import type { ChangeEvent } from "react";
 import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight, CircleAlert, Database, FileSpreadsheet, FilterX, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
 import type { AmundiCatalogProduct, AmundiCatalogResponse, EtfRiskIndicator } from "./lib/catalog";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
+import assuranceVieSeed from "../data/assurance-vie-uc-risk-verified.json";
+import { filterByEligibility, getDocumentedAvIsins, type EligibilityFilter } from "./lib/etf-eligibility";
 
 type Page = "overview" | "etfs" | "epargne-salariale" | "assurance" | "portfolio" | "sources";
 type Filters = { currency: string; venue: string; sfdr: string; exposure: string };
@@ -126,6 +128,8 @@ function FixedHorizontalScrollbar() {
 function App() {
   const [page, setPage] = useState<Page>(() => { const candidate = window.location.hash.slice(1) as Page; return ["overview","etfs","epargne-salariale","assurance","portfolio","sources"].includes(candidate) ? candidate : "overview"; });
   const [search, setSearch] = useState("");
+  const [issuerFilter, setIssuerFilter] = useState<"Tous" | "Amundi">("Tous");
+  const [eligibilityFilter, setEligibilityFilter] = useState<EligibilityFilter>("all");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(true);
   const [grouped, setGrouped] = useState(false);
@@ -202,14 +206,17 @@ function App() {
   useEffect(() => { if (page === "etfs" && catalog === null && !loading && !catalogError) void loadCatalog(); if (page === "assurance" && assuranceData === null && !assuranceLoading && !assuranceError) void loadAssuranceVie(); }, [page]);
 
   const products = catalog?.products ?? [];
-  const filtered = useMemo(() => products.filter(p => {
+  const documentedAvIsins = useMemo(() => getDocumentedAvIsins(assuranceVieSeed), []);
+  // Aucun référentiel PEA officiel vérifié n’est encore intégré : on ne déduit donc aucune éligibilité.
+  const verifiedPeaIsins = useMemo(() => new Set<string>(), []);
+  const filtered = useMemo(() => filterByEligibility(products.filter(p => {
     const haystack = [p.name,p.isin,p.ticker,p.wkn,p.exposure].join(" ").toLowerCase();
     return (!search || haystack.includes(search.toLowerCase()))
       && (filters.currency === "Toutes" || p.currency === filters.currency)
       && (filters.venue === "Toutes" || exchangeFromTicker(p.ticker) === filters.venue)
       && (filters.sfdr === "Toutes" || p.sfdr === filters.sfdr)
       && (filters.exposure === "Toutes" || p.exposure === filters.exposure);
-  }), [products, search, filters]);
+  }), eligibilityFilter, documentedAvIsins, verifiedPeaIsins), [products, search, filters, eligibilityFilter, documentedAvIsins, verifiedPeaIsins]);
   const sortedFiltered = useMemo(() => [...filtered].sort((a,b) => {
     const av = parsePerformance(a[performanceSort]);
     const bv = parsePerformance(b[performanceSort]);
@@ -264,6 +271,9 @@ function App() {
       </>}
 
       {page==="etfs"&&<section className="catalog-page">
+        <div className="issuer-tabs" aria-label="Filtrer par émetteur"><span className="issuer-tabs-label">ÉMETTEUR</span><button type="button" className={issuerFilter==="Tous"?"active":""} onClick={()=>setIssuerFilter("Tous")}>Tous</button><button type="button" className={issuerFilter==="Amundi"?"active":""} onClick={()=>setIssuerFilter("Amundi")}>Amundi</button><span className="issuer-scope">Seul catalogue actuellement connecté : Amundi</span></div>
+        <div className="eligibility-tabs" aria-label="Filtrer par enveloppe"><span className="eligibility-tabs-label">ENVELOPPE / ÉLIGIBILITÉ</span><button type="button" className={eligibilityFilter==="all"?"active":""} onClick={()=>setEligibilityFilter("all")}>Tous les ETF</button><button type="button" className={eligibilityFilter==="assurance-vie"?"active":""} onClick={()=>setEligibilityFilter("assurance-vie")}>Assurance-vie documentée</button><button type="button" className={eligibilityFilter==="pea"?"active":""} onClick={()=>setEligibilityFilter("pea")}>PEA vérifié</button><button type="button" className={eligibilityFilter==="both"?"active":""} onClick={()=>setEligibilityFilter("both")}>Les deux</button></div>
+        {eligibilityFilter!=="all"&&<div className="eligibility-notice">{eligibilityFilter==="assurance-vie"?"Liste partielle des ETF explicitement identifiés dans le référentiel documentaire Lucya CNP / Fortuneo Vie. Cela ne vaut pas disponibilité dans tous les contrats.":eligibilityFilter==="pea"?"Aucun référentiel PEA officiel vérifié n’est encore intégré. Aucun ETF n’est donc classé PEA à ce stade.":"Intersection stricte entre les preuves assurance-vie documentées et les preuves PEA vérifiées. Aucune preuve PEA n’étant encore intégrée, aucun ETF ne peut être classé dans « Les deux »."}</div>}
         <div className="catalog-intro"><div><span className="eyebrow">AMUNDI · SOURCE OFFICIELLE</span><h2>Le catalogue, lisible à votre rythme.</h2><p>Recherche et filtres sur les données publiées par Amundi. Les lignes sont regroupées par ISIN ; dépliez un produit pour voir ses cotations disponibles dans la source.</p></div><div className="catalog-count"><Layers3 size={19}/><span><strong>{catalog?.sourceTotal??"—"} produits référencés</strong><small>{catalog?.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"Synchronisation non effectuée"}</small></span></div></div>
         <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><label className="filter-control sort-control"><span>Trier par rendement</span><select aria-label="Trier les ETF par rendement" value={performanceSort} onChange={e=>setPerformanceSort(e.target.value as "performance1y" | "performanceYtd")}><option value="performance1y">Performance 1 an (décroissant)</option><option value="performanceYtd">Performance depuis le début de l’année</option></select></label><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>void loadCatalog()} disabled={loading} title="Actualiser le catalogue"><RefreshCw size={16} className={loading?"spin":""}/></button></div>
         {showFilters&&<div className="filter-panel">
