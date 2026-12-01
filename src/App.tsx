@@ -49,6 +49,7 @@ type AssuranceHistoryResponse = { status:string; slug?:string; count?:number; ob
 type EuronextHistoryPoint = { date:string; close:number; rawClose:number|null; open:number|null; high:number|null; low:number|null; volume:number|null };
 type EuronextHistory = { status:string; source?:string; sourceName?:string; retrievedAt?:string; from?:string; to?:string; currency?:string|null; exchangeName?:string|null; adjusted?:boolean; adjustedFallbackReason?:string|null; points?:EuronextHistoryPoint[]; annualReturns?:{year:number;returnPct:number;fromDate:string;toDate:string;period:string}[]; methodology?:string; message?:string };
 type EsmaReferenceResponse = { status:string; isin:string; source:string; sourceName?:string; retrievedAt?:string; coverage?:string; referenceCount?:number; listingCount?:number; activeListingCount?:number; inactiveListingCount?:number; unknownStatusCount?:number; listings?:EsmaFirdsListing[]; methodology?:string; limitations?:string[]; message?:string };
+type FcpeHistoryResponse = { status:string; isin?:string; label?:string; currency?:string; latestNav?:number; latestNavDate?:string; latestNavAgeDays?:number; freshness?:"fresh"|"stale"; freshnessPolicy?:string; firstNavDate?:string; observationCount?:number; duplicateRowsRemoved?:number; performances?:{oneYear:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;threeYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;fiveYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null}; observations?:{date:string;value:number;currency:string}[]; source?:{provider?:string;url?:string;retrievedAt?:string;method?:string}; reason?:string; message?:string };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; annualRates?:AnnualRate[]; euroPerformance:Record<AssuranceSortPeriod,AssurancePerformance>; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; performanceEndYear?:number; contractCount?:number; sourceCoverage?:{feeRows:number;feeAssuranceVieRows:number;euroRows:number;euroAssuranceVieRows:number;coverageNotice:string}; contracts?:AssuranceContract[]; message?:string };
 const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Toutes", exposure: "Toutes" };
@@ -140,6 +141,22 @@ function EsmaReferencePanel({ reference }: { reference: EsmaReferenceResponse })
       </small>
     </article>
   );
+
+  const salaryAssetClasses = useMemo(() => [...new Set(salarySeed.products.map(fund => fund.assetClass || "Non renseigné"))].sort((a,b)=>a.localeCompare(b,"fr")), []);
+  const filteredSalaryFunds = useMemo(() => salarySeed.products.filter(fund => {
+    const query = salarySearch.trim().toLocaleLowerCase("fr");
+    const text = [fund.name,fund.isin,fund.assetClass,fund.shareClass,fund.amfCode].filter(Boolean).join(" ").toLocaleLowerCase("fr");
+    const riskMatches = salaryRiskFilter === "Tous" || String(fund.riskLevel ?? "") === salaryRiskFilter;
+    const solidarityMatches = salarySolidarityFilter === "Tous" || (salarySolidarityFilter === "Oui" && fund.solidarity === true) || (salarySolidarityFilter === "Non" && fund.solidarity === false) || (salarySolidarityFilter === "Non renseigné" && fund.solidarity == null);
+    return (!query || text.includes(query)) && (salaryAssetFilter === "Toutes" || (fund.assetClass || "Non renseigné") === salaryAssetFilter) && riskMatches && solidarityMatches;
+  }), [salarySearch,salaryAssetFilter,salaryRiskFilter,salarySolidarityFilter]);
+  const salaryAssetBreakdown = useMemo(() => {const counts=new Map<string,number>();for(const fund of salarySeed.products){const key=fund.assetClass||"Non renseigné";counts.set(key,(counts.get(key)??0)+1);}return [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"fr"));}, []);
+  const salaryKnownRiskCount = salarySeed.products.filter(fund => fund.riskLevel != null).length;
+  const salarySolidarityKnownCount = salarySeed.products.filter(fund => fund.solidarity != null).length;
+  const salarySolidarityCount = salarySeed.products.filter(fund => fund.solidarity === true).length;
+  const salaryLoadedHistoryCount = Object.values(fcpeHistoryByIsin).filter(history => history.status === "ok").length;
+  const salaryFreshHistoryCount = Object.values(fcpeHistoryByIsin).filter(history => history.status === "ok" && history.freshness === "fresh").length;
+  const salaryStaleHistoryCount = Object.values(fcpeHistoryByIsin).filter(history => history.status === "ok" && history.freshness === "stale").length;
 
   return (
     <section className="esma-reference-panel">
@@ -297,6 +314,35 @@ function AnnualRateChart({ title, rates, sourceUrl, checkedAt }: { title:string;
     </svg>
     <div className="history-chart-foot"><span>Source : {sourceUrl?<a href={sourceUrl} target="_blank" rel="noreferrer">jeu de données public</a>:"non renseignée"}</span><span>Relevé source : {checkedAt??"n.c."}</span></div>
     <p>Taux annuels nets des frais de gestion du contrat et bruts des prélèvements sociaux, selon la définition du jeu de données. Le graphique concerne le fonds euros, pas les unités de compte.</p>
+  </section>;
+}
+
+function FcpeHistoryChart({ history }: { history: FcpeHistoryResponse }) {
+  const [hoverIndex,setHoverIndex]=useState<number|null>(null);
+  const allPoints=history.observations??[];
+  if(!allPoints.length)return <div className="history-empty">Aucune observation de VL exploitable.</div>;
+  const stride=Math.max(1,Math.ceil(allPoints.length/600));
+  const points=allPoints.filter((_,index)=>index%stride===0||index===allPoints.length-1);
+  const values=points.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),range=max-min||Math.max(Math.abs(max)*0.01,0.01);
+  const coordinates=points.map((point,index)=>({x:54+(points.length===1?440:index/(points.length-1)*880),y:190-((point.value-min)/range)*142}));
+  const path=coordinates.map((point,index)=>(index===0?"M":"L")+point.x.toFixed(1)+" "+point.y.toFixed(1)).join(" ");
+  const first=allPoints[0],last=allPoints[allPoints.length-1],change=first.value?(last.value/first.value-1)*100:null;
+  const activeIndex=hoverIndex===null?null:Math.min(hoverIndex,points.length-1),active=activeIndex===null?null:points[activeIndex],activeCoord=activeIndex===null?null:coordinates[activeIndex];
+  const nearest=(event:PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*980;let best=0,distance=Infinity;coordinates.forEach((point,index)=>{const d=Math.abs(point.x-x);if(d<distance){distance=d;best=index;}});setHoverIndex(best);};
+  const currency=history.currency??last.currency??"";
+  return <section className="history-chart-panel">
+    <div className="history-chart-heading"><div><strong>{history.label??history.isin??"Historique FCPE"}</strong><small>Valeurs liquidatives officielles · {allPoints.length} observations · {history.firstNavDate??first.date} → {history.latestNavDate??last.date} · survoler pour le détail</small></div><div className="history-chart-current"><strong>{formatAmount(last.value)} {currency}</strong><small>{change===null?"":(change>=0?"+":"")+change.toLocaleString("fr-FR",{maximumFractionDigits:2})+" % depuis le début"}</small></div></div>
+    {history.performances&&<div className="history-annual-performance"><strong>Performances calculées à partir des VL officielles (non interpolées)</strong><div>{([["1 an",history.performances.oneYear],["3 ans",history.performances.threeYears],["5 ans",history.performances.fiveYears]] as const).map(([period,performance])=><span key={period}><b>{period}</b>{performance?<><strong>{(performance.cumulativePct>=0?"+":"")+performance.cumulativePct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % cumulés</strong><small>{(performance.annualizedPct>=0?"+":"")+performance.annualizedPct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % / an · {performance.startDate} → {performance.endDate}</small></>:<small>Historique insuffisant à la date anniversaire</small>}</span>)}</div></div>}
+    <svg className="history-line-chart" viewBox="0 0 980 240" role="img" aria-label={"Historique des valeurs liquidatives de "+(history.label??history.isin??"ce FCPE")+" ; dates en abscisse et VL en "+currency+" en ordonnée"} onPointerMove={nearest} onPointerLeave={()=>setHoverIndex(null)}>
+      <line x1="54" y1="48" x2="934" y2="48"/><line x1="54" y1="119" x2="934" y2="119"/><line x1="54" y1="190" x2="934" y2="190"/>
+      <text x="46" y="52" textAnchor="end">{formatAmount(max)}</text><text x="46" y="123" textAnchor="end">{formatAmount((max+min)/2)}</text><text x="46" y="194" textAnchor="end">{formatAmount(min)}</text>
+      <path d={path}/><circle cx={coordinates[coordinates.length-1].x} cy={coordinates[coordinates.length-1].y} r="4"/>
+      <text x="54" y="222">{first.date}</text><text x="494" y="222" textAnchor="middle">{points[Math.floor((points.length-1)/2)].date}</text><text x="934" y="222" textAnchor="end">{last.date}</text>
+      {active&&activeCoord&&<g className="chart-hover-detail" pointerEvents="none"><line x1={activeCoord.x} y1="40" x2={activeCoord.x} y2="190"/><circle cx={activeCoord.x} cy={activeCoord.y} r="6"/><rect x={Math.max(58,Math.min(770,activeCoord.x-86))} y={Math.max(4,activeCoord.y-48)} width="172" height="38" rx="6"/><text x={Math.max(144,Math.min(856,activeCoord.x))} y={Math.max(19,activeCoord.y-32)} textAnchor="middle">{active.date} · {formatAmount(active.value)} {currency}</text></g>}
+      <rect x="54" y="40" width="880" height="154" fill="transparent" style={{cursor:"crosshair"}}/>
+    </svg>
+    <div className="history-chart-foot"><span>Source : {history.source?.url?<a href={history.source.url} target="_blank" rel="noreferrer">{history.source.provider??"Amundi Épargne Salariale"}</a>:"Amundi Épargne Salariale"}</span></div>
+    <p>Les points affichés correspondent à des VL observées ; l'échantillonnage ne modifie pas les valeurs sources. La courbe représente une variation de VL, pas nécessairement la performance totale officielle.</p>
   </section>;
 }
 
@@ -482,6 +528,13 @@ function App() {
   const [assuranceHistoryBySlug,setAssuranceHistoryBySlug]=useState<Record<string,AssuranceHistoryResponse>>({});
   const [assuranceHistoryLoadingBySlug,setAssuranceHistoryLoadingBySlug]=useState<Record<string,boolean>>({});
   const [assuranceHistoryErrorBySlug,setAssuranceHistoryErrorBySlug]=useState<Record<string,string>>({});
+  const [fcpeHistoryByIsin,setFcpeHistoryByIsin]=useState<Record<string,FcpeHistoryResponse>>({});
+  const [fcpeHistoryLoadingIsin,setFcpeHistoryLoadingIsin]=useState<string|null>(null);
+  const [fcpeHistoryOpenIsin,setFcpeHistoryOpenIsin]=useState<string|null>(null);
+  const [salarySearch,setSalarySearch]=useState("");
+  const [salaryAssetFilter,setSalaryAssetFilter]=useState("Toutes");
+  const [salaryRiskFilter,setSalaryRiskFilter]=useState("Tous");
+  const [salarySolidarityFilter,setSalarySolidarityFilter]=useState("Tous");
   const loadFx = async () => { setFxLoading(true); setFxError(null); try { const response = await fetch("/api/market/fx", {headers:{Accept:"application/json"}}); const data = await response.json(); if (!response.ok) throw new Error("Source BCE indisponible"); setFxData(data); } catch (error) { setFxError(error instanceof Error ? error.message : "Source BCE indisponible"); } finally { setFxLoading(false); } };
   useEffect(() => { void refreshAll(); }, []);
   useEffect(() => { localStorage.setItem("investpilot.manualEtfs", JSON.stringify(manualProducts)); }, [manualProducts]);
@@ -639,6 +692,25 @@ function App() {
     setHistoryOpenIsin(product.isin);
     if (!historyByIsin[product.isin]) void loadEtfHistory(product);
   };
+  const loadFcpeHistory = async (isin: string) => {
+    setFcpeHistoryLoadingIsin(isin);
+    try {
+      const response = await fetch("/api/fcpe/history?isin=" + encodeURIComponent(isin), { headers: { Accept: "application/json" } });
+      const data = await response.json() as FcpeHistoryResponse;
+      setFcpeHistoryByIsin(current => ({
+        ...current,
+        [isin]: response.ok ? data : { ...data, status: data.status || "source_unavailable" }
+      }));
+    } catch (error) {
+      setFcpeHistoryByIsin(current => ({
+        ...current,
+        [isin]: { status: "source_unavailable", isin, message: error instanceof Error ? error.message : "Historique Amundi indisponible." }
+      }));
+    } finally {
+      setFcpeHistoryLoadingIsin(null);
+    }
+  };
+
   const loadEsmaReference = async (isin: string) => {
     if (esmaReferenceByIsin[isin] || esmaReferenceLoadingByIsin[isin]) return;
     setEsmaReferenceLoadingByIsin(current => ({ ...current, [isin]: true }));
@@ -987,9 +1059,28 @@ function App() {
       {page==="epargne-salariale"&&<section className="catalog-page">
         <div className="catalog-intro"><div><span className="eyebrow">PEE · PER COLLECTIF · FCPE</span><h2>Un univers distinct des ETF et de l’assurance-vie.</h2><p>Référentiel Amundi et CIES, avec identification par ISIN et catégorie de part. Le catalogue est partiel : il ne prétend pas couvrir tous les supports de tous les teneurs de compte.</p></div><div className="catalog-count"><BriefcaseBusiness size={19}/><span><strong>{salarySeed.products.length} parts / ISIN référencés</strong><small>Sources publiques · couverture partielle</small></span></div></div>
         <div className="salary-intro-grid"><article><span className="eyebrow">DISPOSITIFS</span><strong>PEE / PEI</strong><p>Plans d’épargne entreprise et interentreprises.</p></article><article><span className="eyebrow">RETRAITE COLLECTIVE</span><strong>PERECO / PERCO</strong><p>Supports accessibles dans les plans collectifs.</p></article><article><span className="eyebrow">FORME DES FONDS</span><strong>FCPE et autres fonds</strong><p>Parts et catégories conservées séparément par ISIN.</p></article></div>
-        <div className="salary-source-note"><Database size={18}/><div><strong>Référentiel Amundi / CIES : couverture partielle</strong><p>{salarySeed.coverageNote} Les identités et catégories sont rapprochées du registre CIES 2024 et, pour certaines lignes, de la documentation produit Amundi. VL, performances et frais ne sont pas importés sans valeur datée et vérifiable.</p><a href="https://www.amundi-ee.com/epargnant" target="_blank" rel="noreferrer">Amundi Épargne Salariale</a> · <a href="https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf" target="_blank" rel="noreferrer">Registre des fonds labellisés CIES 2024</a></div></div>
+        <div className="salary-source-note"><Database size={18}/><div><strong>Référentiel Amundi / CIES : couverture partielle</strong><p>{salarySeed.coverageNote} Les identités et catégories sont rapprochées du registre CIES 2024 et, pour certaines lignes, de la documentation produit Amundi. Les VL ne sont pas préchargées : utilisez « Charger la VL Amundi » pour interroger la source officielle par ISIN. La fraîcheur est affichée séparément ; une VL ancienne reste signalée comme telle. Les performances et frais restent non importés tant qu'ils ne sont pas vérifiés.</p><a href="https://www.amundi-ee.com/epargnant" target="_blank" rel="noreferrer">Amundi Épargne Salariale</a> · <a href="https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf" target="_blank" rel="noreferrer">Registre des fonds labellisés CIES 2024</a></div></div>
+        <div className="salary-kpi-grid">
+          <article><span>Parts référencées</span><strong>{salarySeed.products.length}</strong><small>ISIN distincts · référentiel partiel</small></article>
+          <article><span>Risque documenté</span><strong>{salaryKnownRiskCount}/{salarySeed.products.length}</strong><small>Échelle SRRI 1 à 7 · données manquantes signalées</small></article>
+          <article><span>Parts solidaires</span><strong>{salarySolidarityCount}</strong><small>Sur {salarySolidarityKnownCount} parts avec statut renseigné</small></article>
+          <article><span>Historiques vérifiés chargés</span><strong>{salaryLoadedHistoryCount}/{salarySeed.products.length}</strong><small>{salaryFreshHistoryCount} récents · {salaryStaleHistoryCount} anciens</small></article>
+        </div>
+        <section className="salary-allocation-panel"><strong>Répartition du référentiel par classe d’actifs</strong><div className="salary-allocation-grid">{salaryAssetBreakdown.map(([assetClass,count])=><div className="salary-allocation-item" key={assetClass}><div><span>{assetClass}</span><b>{count} fonds · {(count/salarySeed.products.length*100).toLocaleString("fr-FR",{maximumFractionDigits:1})} %</b></div><div className="salary-allocation-track"><i style={{width:(count/salarySeed.products.length*100)+"%"}}/></div></div>)}</div></section>
+        <div className="salary-controls">
+          <label><span>Recherche fonds / ISIN / code AMF</span><input type="search" value={salarySearch} onChange={event=>setSalarySearch(event.target.value)} placeholder="Rechercher…"/></label>
+          <label><span>Classe d’actifs</span><select value={salaryAssetFilter} onChange={event=>setSalaryAssetFilter(event.target.value)}><option value="Toutes">Toutes</option>{salaryAssetClasses.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+          <label><span>Risque SRRI</span><select value={salaryRiskFilter} onChange={event=>setSalaryRiskFilter(event.target.value)}><option value="Tous">Tous</option>{[1,2,3,4,5,6,7].map(value=><option key={value} value={String(value)}>{value}/7</option>)}</select></label>
+          <label><span>Solidaire</span><select value={salarySolidarityFilter} onChange={event=>setSalarySolidarityFilter(event.target.value)}><option value="Tous">Tous</option><option value="Oui">Oui</option><option value="Non">Non</option><option value="Non renseigné">Non renseigné</option></select></label>
+          <button type="button" className="secondary-button" onClick={()=>{setSalarySearch("");setSalaryAssetFilter("Toutes");setSalaryRiskFilter("Tous");setSalarySolidarityFilter("Tous");}}>Réinitialiser</button>
+        </div>
         <div className="catalog-summary"><div><strong>{salarySeed.products.length} parts / ISIN référencés</strong><span> · Référentiel partiel, non exhaustif</span></div><span className="data-status warning"><i/>Catalogue partiel</span></div>
-        <div className="salary-table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>VL</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{salarySeed.products.map(fund=><tr key={fund.isin}><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? `Part ${fund.shareClass}` : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? `${fund.riskLevel}/7` : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non importée"}</td><td>{fund.performance ?? "Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>)}</tbody></table></div>
+        <div className="salary-table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>Dernière VL Amundi</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{filteredSalaryFunds.map(fund=>{
+          const history=fcpeHistoryByIsin[fund.isin];
+          const isLoading=fcpeHistoryLoadingIsin===fund.isin;
+          return <Fragment key={fund.isin}><tr><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? "Part " + fund.shareClass : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? fund.riskLevel + "/7" : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{history?.status==="ok" ? <><strong>{formatAmount(history.latestNav)} {history.currency}</strong><small>{history.latestNavDate} · {history.freshness==="fresh"?"VL récente":"VL ancienne"} · {history.latestNavAgeDays} j</small></> : fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non chargée"}<button className="text-button" type="button" disabled={fcpeHistoryLoadingIsin!==null} onClick={()=>void loadFcpeHistory(fund.isin)}>{isLoading?"Chargement…":history?.status==="ok"?"Actualiser la VL":"Charger la VL Amundi"}</button>{history?.status==="ok"&&<button className="text-button" type="button" onClick={()=>setFcpeHistoryOpenIsin(current=>current===fund.isin?null:fund.isin)}>{fcpeHistoryOpenIsin===fund.isin?"Masquer l'historique":"Voir l'historique"}</button>}{history&&history.status!=="ok"&&<small>{history.reason??history.message??history.status}</small>}</td><td>{history?.status==="ok"?<div className="salary-performance-grid">{([[ "1 an",history.performances?.oneYear ],[ "3 ans",history.performances?.threeYears ],[ "5 ans",history.performances?.fiveYears ]] as const).map(([label,value])=><span key={label}><b>{label}</b>{value?<><strong>{value.cumulativePct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % cumulés</strong><small>{value.annualizedPct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % / an</small></>:<small>n.c.</small>}</span>)}</div>:fund.performance??"Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>{fcpeHistoryOpenIsin===fund.isin&&history?.status==="ok"&&<tr><td colSpan={8}><FcpeHistoryChart history={history}/></td></tr>}</Fragment>;
+        })}</tbody></table></div>
+        <p className="catalog-footnote">Fraîcheur InvestPilot : une VL est signalée « récente » si elle date de 30 jours calendaires maximum à la collecte ; au-delà, l'historique reste consultable mais la VL est signalée ancienne. Ce seuil est une règle de prudence de l'application, pas une fréquence de publication garantie par Amundi.</p>
       </section>}
 
       {page==="portfolio"&&<section className="portfolio-page">
