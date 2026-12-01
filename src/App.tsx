@@ -94,15 +94,15 @@ function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
 }
 
 function EtfExternalLinks({ product }: { product: Pick<AmundiCatalogProduct, "isin" | "name" | "ticker"> }) {
-  const search = encodeURIComponent([product.isin, product.ticker, product.name].filter(Boolean).join(" "));
+  const isin = product.isin.trim().toUpperCase();
   const links = [
-    { label: "Fortuneo", domain: "bourse.fortuneo.fr/trackers" },
-    { label: "Boursorama", domain: "boursorama.com/bourse/trackers" },
-    { label: "justETF", domain: "justetf.com" },
+    { label: "Fortuneo", href: "https://bourse.fortuneo.fr/trackers", title: "Ouvrir le catalogue ETF Fortuneo puis rechercher l’ISIN " + isin },
+    { label: "Boursorama", href: "https://www.boursorama.com/bourse/trackers/", title: "Ouvrir le catalogue ETF Boursorama puis rechercher l’ISIN " + isin },
+    { label: "justETF", href: `https://www.justetf.com/en/search.html?search=ETFS&isin=${encodeURIComponent(isin)}`, title: "Rechercher l’ISIN " + isin + " sur justETF" },
   ];
-  return <div className="etf-external-links" aria-label={"Rechercher " + product.name + " sur un site externe"}>
-    <span>Voir sur :</span>
-    {links.map(link => <a key={link.label} href={`https://www.google.com/search?q=${encodeURIComponent("site:" + link.domain)}+${search}`} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}>{link.label}</a>)}
+  return <div className="etf-external-links" aria-label={"Ouvrir les catalogues ETF pour " + product.name}>
+    <span>Consulter sur :</span>
+    {links.map(link => <a key={link.label} href={link.href} title={link.title} aria-label={link.title} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}>{link.label}</a>)}
   </div>;
 }
 
