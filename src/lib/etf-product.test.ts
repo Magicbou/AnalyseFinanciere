@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEtfListing, groupEtfListings, isValidIsin, type EtfSourceEvidence } from "./etf-product";
+import { createEtfListing, groupEtfListings, groupEtfListingsDetailed, isValidIsin, type EtfSourceEvidence } from "./etf-product";
 
 const evidence: EtfSourceEvidence = {
   sourceUrl: "https://issuer.example/fund",
@@ -7,13 +7,19 @@ const evidence: EtfSourceEvidence = {
   documentDate: "2026-11-30",
   evidenceType: "official_catalogue"
 };
+const secondEvidence: EtfSourceEvidence = {
+  sourceUrl: "https://issuer.example/factsheet",
+  retrievedAt: "2026-12-01T20:05:00Z",
+  documentDate: "2026-11-29",
+  evidenceType: "official_factsheet"
+};
 
 describe("canonical multi-issuer ETF model", () => {
-  it("validates ISIN shape without inventing identities", () => {
+  it("validates ISIN shape and ISO 6166 check digit", () => {
     expect(isValidIsin("LU1135865084")).toBe(true);
     expect(isValidIsin("not-an-isin")).toBe(false);
     expect(isValidIsin(" lu1135865084 ")).toBe(true);
-    expect(isValidIsin("LU1135865085")).toBe(false); // Correct shape, invalid ISO 6166 check digit.
+    expect(isValidIsin("LU1135865085")).toBe(false);
   });
 
   it("keeps listings on different exchanges and currencies distinct for one ISIN", () => {
@@ -45,13 +51,30 @@ describe("canonical multi-issuer ETF model", () => {
     expect(groupEtfListings([{ isin: "bad", issuer: "Amundi", name: "bad", listing, identityEvidence: evidence }])).toEqual([]);
   });
 
-  it("quarantines conflicting issuer attribution for an existing ISIN", () => {
-    const listing = createEtfListing({ ticker: "ABC", mic: "XPAR", tradingCurrency: "EUR", sourceEvidence: evidence })!;
-    const products = groupEtfListings([
-      { isin: "LU1135865084", issuer: "Amundi", name: "Fund", listing, identityEvidence: evidence },
-      { isin: "LU1135865084", issuer: "HSBC", name: "Fund", listing, identityEvidence: evidence }
+  it("retains all distinct evidence for a repeated listing and product identity", () => {
+    const listingOne = createEtfListing({ ticker: "ABC", mic: "XPAR", tradingCurrency: "EUR", sourceEvidence: evidence })!;
+    const listingTwo = createEtfListing({ ticker: "ABC", mic: "XPAR", tradingCurrency: "EUR", sourceEvidence: secondEvidence })!;
+    const result = groupEtfListingsDetailed([
+      { isin: "LU1135865084", issuer: "Amundi", name: "Fund", listing: listingOne, identityEvidence: evidence },
+      { isin: "LU1135865084", issuer: "Amundi", name: "Fund", listing: listingTwo, identityEvidence: secondEvidence }
     ]);
-    expect(products).toHaveLength(1);
-    expect(products[0].issuer).toBe("Amundi");
+    expect(result.products).toHaveLength(1);
+    expect(result.products[0].identityEvidence).toHaveLength(2);
+    expect(result.products[0].listings).toHaveLength(1);
+    expect(result.products[0].listings[0].sourceEvidence).toHaveLength(2);
+    expect(result.quarantinedRows).toHaveLength(0);
+  });
+
+  it("returns conflicting issuer attribution in an explicit quarantine", () => {
+    const listing = createEtfListing({ ticker: "ABC", mic: "XPAR", tradingCurrency: "EUR", sourceEvidence: evidence })!;
+    const result = groupEtfListingsDetailed([
+      { isin: "LU1135865084", issuer: "Amundi", name: "Fund", listing, identityEvidence: evidence },
+      { isin: "LU1135865084", issuer: "HSBC", name: "Fund", listing, identityEvidence: secondEvidence }
+    ]);
+    expect(result.products).toHaveLength(1);
+    expect(result.products[0].issuer).toBe("Amundi");
+    expect(result.quarantinedRows).toHaveLength(1);
+    expect(result.quarantinedRows[0].acceptedIssuer).toBe("Amundi");
+    expect(result.quarantinedRows[0].row.issuer).toBe("HSBC");
   });
 });
