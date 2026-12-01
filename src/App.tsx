@@ -234,7 +234,7 @@ function App() {
   const visibleEtfs = useMemo(() => sortedFiltered.slice(0, visibleEtfCount), [sortedFiltered, visibleEtfCount]);
   const resultCount = grouped ? groups.length : sortedFiltered.length;
   const visibleResultCount = grouped ? visibleGroups.length : visibleEtfs.length;
-  useEffect(() => { setVisibleEtfCount(30); }, [search, filters, performanceSort, grouped]);
+  useEffect(() => { setVisibleEtfCount(30); }, [search, filters, performanceSort, grouped, issuerFilter]);
   const currencies = unique(products.map(p=>p.currency));
   const venues = unique(products.map(p=>exchangeFromTicker(p.ticker)));
   const sfdrs = unique(products.map(p=>p.sfdr));
