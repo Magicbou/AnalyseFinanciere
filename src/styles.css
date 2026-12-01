@@ -95,3 +95,5 @@
 .issuer-scope{margin-left:auto;color:#89958b;font-size:9px}
 .eligibility-notice{margin:0 0 14px;padding:10px 13px;border-left:3px solid #a7b99b;background:#f7f9f5;color:#68766a;font-size:10px;line-height:1.55}
 @media(max-width:760px){.issuer-tabs,.eligibility-tabs{align-items:flex-start}.issuer-tabs-label,.eligibility-tabs-label{width:100%}.issuer-scope{width:100%;margin:2px 0 0}}
+
+.issuer-tabs button:disabled{opacity:.55;cursor:not-allowed;background:#f7f8f6;border-style:dashed;color:#929b92}.issuer-tabs button:disabled small{font-size:8px;font-weight:500;color:#9aa39b}.issuer-tabs button.not-connected{border-style:dashed}
