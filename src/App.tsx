@@ -220,7 +220,7 @@ function App() {
       && (filters.venue === "Toutes" || exchangeFromTicker(p.ticker) === filters.venue)
       && (filters.sfdr === "Toutes" || p.sfdr === filters.sfdr)
       && (filters.exposure === "Toutes" || p.exposure === filters.exposure);
-  }), eligibilityFilter, documentedAvIsins, verifiedPeaIsins), [products, search, filters, eligibilityFilter, documentedAvIsins, verifiedPeaIsins]);
+  }), eligibilityFilter, documentedAvIsins, verifiedPeaIsins), [issuerScopedProducts, search, filters, eligibilityFilter, documentedAvIsins, verifiedPeaIsins]);
   const sortedFiltered = useMemo(() => [...filtered].sort((a,b) => {
     const av = parsePerformance(a[performanceSort]);
     const bv = parsePerformance(b[performanceSort]);
