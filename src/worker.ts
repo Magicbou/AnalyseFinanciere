@@ -1,4 +1,6 @@
 import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, parseAmundiRows } from "./lib/amundi-parser";
+import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
+import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -191,7 +193,9 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       }
     }
     const rawRows = pages.flatMap(html => parseAmundiRows(html, AMUNDI_SOURCE));
-    const products = [...new Map(rawRows.map(row => [row.isin + "|" + row.ticker, row])).values()];
+    const riskRegistry = etfRiskRegistry.products as Record<string, unknown>;
+    const products = [...new Map(rawRows.map(row => [row.isin + "|" + row.ticker, row])).values()]
+      .map(row => ({ ...row, riskIndicator: getVerifiedEtfRiskIndicator(riskRegistry, row.isin) }));
     const sourceTotal = extractAmundiTotal(firstPage);
     const productCount = countUniqueAmundiProducts(products);
     const navMissingCount = products.filter(product => !product.nav).length;
