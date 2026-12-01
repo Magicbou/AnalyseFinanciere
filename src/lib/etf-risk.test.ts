@@ -27,7 +27,7 @@ describe("verified risk data registries", () => {
   it("contains only valid, dated issuer risk entries for ETF ISINs", () => {
     const products = etfRiskRegistry.products as Record<string, unknown>;
     expect(Object.keys(products).length).toBeGreaterThan(0);
-    for (const [isin, entry] of Object.entries(products)) {
+    for (const isin of Object.keys(products)) {
       expect(isin).toMatch(/^[A-Z]{2}[A-Z0-9]{10}$/);
       expect(getVerifiedEtfRiskIndicator(products, isin)).not.toBeNull();
       expect(getVerifiedEtfRiskIndicator(products, isin)?.documentDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
