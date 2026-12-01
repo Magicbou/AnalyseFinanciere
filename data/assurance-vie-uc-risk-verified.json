@@ -1,0 +1,4 @@
+{
+  "methodology": "Liste des supports par contrat, indexée par slug. Chaque ligne doit être rapprochée d'une liste officielle de supports du distributeur/assureur et du DIC officiel du fonds par ISIN. Le niveau SRI/SRRI est celui du support et non celui du contrat. Le fonds en euros est exclu. Ne pas compléter sans preuve.",
+  "contracts": {}
+}
