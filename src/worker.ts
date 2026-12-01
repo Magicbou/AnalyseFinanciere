@@ -1158,7 +1158,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       status: "no_history", source: sourceUrl, retrievedAt, points: [],
       message: payload.chart?.error?.description || "Yahoo Finance n'a retourné aucun cours historique exploitable pour cette cotation."
     }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=3600" });
-    let storage: { status: "stored" | "unavailable"; storedCount: number; totalCount: number; latestStoredDate: string | null } = { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
+    let storage: { status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null } = { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
     let displayedPoints = points;
     if (env.HISTORY_DB) {
       try {
