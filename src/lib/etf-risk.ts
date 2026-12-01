@@ -9,7 +9,7 @@ export function getVerifiedEtfRiskIndicator(registry: Record<string, unknown>, i
   const type = item.type;
   const sourceUrl = item.sourceUrl;
   const checkedAt = item.checkedAt;
-  if (!Number.isInteger(value) || Number(value) < 1 || Number(value) > 7) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 7) return null;
   if (type !== "SRI" && type !== "SRRI") return null;
   if (typeof sourceUrl !== "string") return null;
   try { if (new URL(sourceUrl).protocol !== "https:") return null; } catch { return null; }
