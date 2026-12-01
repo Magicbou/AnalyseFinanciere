@@ -201,6 +201,42 @@
         "sourceUrl": "https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT",
         "documentDate": "2026-06-14",
         "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0010527275",
+        "name": "Amundi MSCI Water UCITS ETF Dist",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010527275/FRA/FRA",
+        "documentDate": "2026-06-12",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0011475078",
+        "name": "Amundi Japan TOPIX II UCITS ETF EUR Hedged Dist",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0011475078/FRA/FRA",
+        "documentDate": "2026-04-28",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0010429068",
+        "name": "Amundi MSCI Emerging Markets Swap II UCITS ETF EUR Acc",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010429068/FRA/FRA",
+        "documentDate": "2026-06-12",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0010315770",
+        "name": "Amundi MSCI World Swap II UCITS ETF Dist",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010315770/FRA/FRA",
+        "documentDate": "2026-06-12",
+        "checkedAt": "2026-12-01"
       }
     ]
   }
