@@ -211,6 +211,8 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(body.adjusted).toBe(false);
     expect(body.points.map((point: any) => point.close)).toEqual([100, 101]);
     expect(body.storage.status).toBe("basis_mismatch");
+    expect(body.storage.archivedBasis).toBe("adjusted_close");
+    expect(body.storage.incomingBasis).toBe("close");
     expect(insertBindings).toHaveLength(0);
     expect(batches).toEqual([]);
   });
@@ -260,6 +262,8 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(body.adjusted).toBe(true);
     expect(body.points.map((point: any) => point.close)).toEqual([99, 100]);
     expect(body.storage.status).toBe("basis_mismatch");
+    expect(body.storage.archivedBasis).toBe("close");
+    expect(body.storage.incomingBasis).toBe("adjusted_close");
     expect(insertBindings).toHaveLength(0);
     expect(batches).toEqual([]);
   });
