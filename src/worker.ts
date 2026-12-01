@@ -1,6 +1,7 @@
 import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, parseAmundiRows } from "./lib/amundi-parser";
 import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
 import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
+import insuranceRiskRegistry from "../data/assurance-vie-uc-risk-verified.json";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -314,6 +315,7 @@ async function getAssuranceVieContracts(): Promise<Response> {
       euroResponse.text().then(parseCsvDocument)
     ]);
     const euroBySlug = new Map(euroRows.filter(row => row.slug && assuranceVieType(row.type ?? "")).map(row => [row.slug, row] as const));
+    const insuranceRegistry = insuranceRiskRegistry.contracts as Record<string, unknown>;
     const contracts = feeRows.filter(row => row.slug && assuranceVieType(row.type ?? "")).map(row => {
       const euro = euroBySlug.get(row.slug) ?? {};
       return {
@@ -338,7 +340,17 @@ async function getAssuranceVieContracts(): Promise<Response> {
         rateCheckedAt: euro.date_releve || null,
         contractSourceUrl: row.url_source_principale || null,
         rateSourceUrl: euro.url_source_principale || null,
-        detailUrl: row.url_fiche_savoirplacer || euro.url_fiche_savoirplacer || null
+        detailUrl: row.url_fiche_savoirplacer || euro.url_fiche_savoirplacer || null,
+        riskSupports: (() => {
+          const raw = insuranceRegistry[row.slug];
+          if (!Array.isArray(raw)) return [];
+          return raw.flatMap((entry): Array<{ isin: string; name: string; riskIndicator: ReturnType<typeof getVerifiedEtfRiskIndicator> }> => {
+            if (!entry || typeof entry !== "object") return [];
+            const support = entry as Record<string, unknown>;
+            if (typeof support.isin !== "string" || !/^[A-Z]{2}[A-Z0-9]{10}$/.test(support.isin) || typeof support.name !== "string" || !support.name.trim()) return [];
+            return [{ isin: support.isin, name: support.name, riskIndicator: getVerifiedEtfRiskIndicator({ [support.isin]: support }, support.isin) }];
+          });
+        })()
       };
     }).sort((a, b) => a.name.localeCompare(b.name, "fr"));
     if (!contracts.length) throw new Error("Aucun contrat d'assurance-vie reconnu dans les fichiers sources");
