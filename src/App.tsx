@@ -16,6 +16,17 @@ type AssuranceContract = { slug:string; name:string; insurer:string|null; distri
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; contractCount?:number; contracts?:AssuranceContract[]; message?:string };
 const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Toutes", exposure: "Toutes" };
 
+type IssuerFilter = "Tous" | "Amundi" | "BNP Paribas" | "HSBC" | "iShares" | "SPDR" | "Xtrackers";
+const issuerOptions: { label: IssuerFilter; connected: boolean }[] = [
+  { label: "Tous", connected: true },
+  { label: "Amundi", connected: true },
+  { label: "BNP Paribas", connected: false },
+  { label: "HSBC", connected: false },
+  { label: "iShares", connected: false },
+  { label: "SPDR", connected: false },
+  { label: "Xtrackers", connected: false },
+];
+
 function formatAmount(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   const raw = typeof value === "number" ? String(value) : value.trim();
@@ -128,7 +139,7 @@ function FixedHorizontalScrollbar() {
 function App() {
   const [page, setPage] = useState<Page>(() => { const candidate = window.location.hash.slice(1) as Page; return ["overview","etfs","epargne-salariale","assurance","portfolio","sources"].includes(candidate) ? candidate : "overview"; });
   const [search, setSearch] = useState("");
-  const [issuerFilter, setIssuerFilter] = useState<"Tous" | "Amundi">("Tous");
+  const [issuerFilter, setIssuerFilter] = useState<IssuerFilter>("Tous");
   const [eligibilityFilter, setEligibilityFilter] = useState<EligibilityFilter>("all");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(true);
@@ -275,7 +286,7 @@ function App() {
       </>}
 
       {page==="etfs"&&<section className="catalog-page">
-        <div className="issuer-tabs" aria-label="Filtrer par émetteur"><span className="issuer-tabs-label">ÉMETTEUR</span><button type="button" className={issuerFilter==="Tous"?"active":""} onClick={()=>setIssuerFilter("Tous")}>Tous</button><button type="button" className={issuerFilter==="Amundi"?"active":""} onClick={()=>setIssuerFilter("Amundi")}>Amundi</button><span className="issuer-scope">Seul catalogue actuellement connecté : Amundi</span></div>
+        <div className="issuer-tabs" aria-label="Filtrer par émetteur"><span className="issuer-tabs-label">ÉMETTEUR</span>{issuerOptions.map(option=><button key={option.label} type="button" className={`${issuerFilter===option.label?"active":""} ${!option.connected?"not-connected":""}`} onClick={()=>option.connected&&setIssuerFilter(option.label)} disabled={!option.connected} title={option.connected?"Afficher les ETF de cet émetteur":"Catalogue non connecté : aucune donnée affichée"} aria-label={option.connected?option.label:`${option.label}, catalogue non connecté`}>{option.label}{!option.connected&&<small> · à connecter</small>}</button>)}<span className="issuer-scope">Catalogue connecté : Amundi uniquement. « Tous » regroupe les données actuellement connectées, pas un univers exhaustif du marché.</span></div>
         <div className="eligibility-tabs" aria-label="Filtrer par enveloppe"><span className="eligibility-tabs-label">ENVELOPPE / ÉLIGIBILITÉ</span><button type="button" className={eligibilityFilter==="all"?"active":""} onClick={()=>setEligibilityFilter("all")}>Tous les ETF</button><button type="button" className={eligibilityFilter==="assurance-vie"?"active":""} onClick={()=>setEligibilityFilter("assurance-vie")}>Assurance-vie documentée</button><button type="button" className={eligibilityFilter==="pea"?"active":""} onClick={()=>setEligibilityFilter("pea")}>PEA vérifié</button><button type="button" className={eligibilityFilter==="both"?"active":""} onClick={()=>setEligibilityFilter("both")}>Les deux</button></div>
         {eligibilityFilter!=="all"&&<div className="eligibility-notice">{eligibilityFilter==="assurance-vie"?"Liste partielle des ETF explicitement identifiés dans le référentiel documentaire Lucya CNP / Fortuneo Vie. Cela ne vaut pas disponibilité dans tous les contrats.":eligibilityFilter==="pea"?"Aucun référentiel PEA officiel vérifié n’est encore intégré. Aucun ETF n’est donc classé PEA à ce stade.":"Intersection stricte entre les preuves assurance-vie documentées et les preuves PEA vérifiées. Aucune preuve PEA n’étant encore intégrée, aucun ETF ne peut être classé dans « Les deux »."}</div>}
         <div className="catalog-intro"><div><span className="eyebrow">AMUNDI · SOURCE OFFICIELLE</span><h2>Le catalogue, lisible à votre rythme.</h2><p>Recherche et filtres sur les données publiées par Amundi. Les lignes sont regroupées par ISIN ; dépliez un produit pour voir ses cotations disponibles dans la source.</p></div><div className="catalog-count"><Layers3 size={19}/><span><strong>{catalog?.sourceTotal??"—"} produits référencés</strong><small>{catalog?.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"Synchronisation non effectuée"}</small></span></div></div>
