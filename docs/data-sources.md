@@ -90,3 +90,21 @@ Les niveaux SRI sont rattachés au couple contrat + ISIN. Ils ne constituent jam
 ### Règle d'import
 
 Un support n'est ajouté que si son ISIN, son appartenance au contrat, son niveau SRI/SRRI, la date du document et une source officielle sont vérifiés. Les valeurs inconnues ou les supports non confirmés restent absents du référentiel ; elles ne sont jamais reconstituées à partir d'un autre contrat.
+
+
+## Élargissement du catalogue ETF — audit des sources émetteurs
+
+Le connecteur de catalogue en production de cette branche reste limité à Amundi. Les pages officielles suivantes ont été examinées comme pistes d'intégration gratuites ; leur existence ne signifie pas que les données sont déjà intégrées dans le catalogue.
+
+### State Street SPDR — source candidate, connecteur non implémenté
+
+- Recherche officielle : https://www.ssga.com/fr/fr/intermediary/fund-finder.
+- Bibliothèque officielle de documents : https://www.ssga.com/fr/fr/investor/prospectuses-etf-information.
+- Les pages produit individuelles peuvent publier l'ISIN, la devise de part, les frais, le domicile, le ticker et les places de cotation avec leurs tickers respectifs, ainsi que les documents KID et prospectus. Exemple contrôlé : https://www.ssga.com/fr/fr/intermediary/etfs/state-street-spdr-stoxx-europe-600-sri-ucits-etf-acc-zpdx-gy.
+- La page produit exemple distingue Deutsche Börse, Euronext Amsterdam, Borsa Italiana et SIX, ce qui confirme qu'un ticker seul ne suffit pas à identifier une ligne de cotation. Chaque association ticker/place devra être conservée séparément.
+- Le moteur de recherche officiel est rendu dynamiquement ; la page consultable ne fournit pas à elle seule une liste statique exploitable et exhaustive. Le connecteur ne doit donc pas supposer que les premiers résultats constituent tout l'univers.
+- Décision : source candidate prioritaire pour une intégration par produit/ISIN, mais aucun produit SPDR n'est ajouté au catalogue général dans cette passe. Il faut d'abord fiabiliser la découverte de l'univers complet, puis vérifier individuellement l'ISIN, la devise, les frais, le ticker, le MIC/place et les dates de publication. Le SRI/SRRI ne sera ajouté qu'après lecture du KID/DIC propre à la part et daté.
+
+### Règle commune aux futurs émetteurs
+
+Aucun connecteur multi-émetteurs ne doit normaliser silencieusement les tickers ou agréger plusieurs places sous un seul cours. Les champs non publiés ou non confirmés restent nuls/absents, avec l'état de couverture correspondant. Les sources payantes, abonnements et API commerciales sont exclus sans accord explicite.
