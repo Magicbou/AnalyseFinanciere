@@ -84,6 +84,13 @@
       "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU2197908721/FRA/FRA",
       "documentDate": "2026-04-28",
       "checkedAt": "2026-12-01"
+    },
+    "LU1829219127": {
+      "value": 2,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1829219127/FRA/FRA",
+      "documentDate": "2026-06-05",
+      "checkedAt": "2026-12-01"
     }
   },
   "insuranceVieMethodology": "Risque des supports d'unités de compte : données rattachées au contrat uniquement après vérification de la liste officielle des supports et du DIC correspondant à chaque ISIN. Le niveau d'un support ne constitue pas le niveau de risque du contrat. Le fonds en euros est suivi séparément."
