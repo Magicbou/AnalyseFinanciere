@@ -2,7 +2,7 @@ export type EligibilityFilter = "all" | "assurance-vie" | "pea" | "both";
 
 export type EtfIdentity = { isin: string };
 
-const VALID_ISIN = /^[A-Z]{2}[A-Z0-9]{10}$/;
+import { isValidIsin } from "./etf-product";
 
 export function getDocumentedAvIsins(registry: unknown): Set<string> {
   if (!registry || typeof registry !== "object" || !("contracts" in registry)) return new Set();
