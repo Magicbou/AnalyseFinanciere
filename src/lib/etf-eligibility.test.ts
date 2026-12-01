@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterByEligibility,
   getDocumentedAvIsins,
+  getAvContractEvidence,
   matchesEligibility
 } from "./etf-eligibility";
 
@@ -20,6 +21,18 @@ describe("ETF eligibility evidence", () => {
       "FR0013380607",
       "IE00B4L5Y983"
     ]);
+  });
+
+  it("keeps the exact contract evidence for each ISIN", () => {
+    const evidence = getAvContractEvidence({
+      contracts: {
+        "lucya-cnp": [{ isin: "FR0013380607" }],
+        "fortuneo-vie": [{ isin: "FR0013380607" }, { isin: "IE00B4L5Y983" }]
+      }
+    });
+    expect(evidence.get("FR0013380607")).toEqual(["lucya-cnp", "fortuneo-vie"]);
+    expect(evidence.get("IE00B4L5Y983")).toEqual(["fortuneo-vie"]);
+    expect(evidence.has("LU0000000000")).toBe(false);
   });
 
   it("fails closed when the registry is missing or malformed", () => {
