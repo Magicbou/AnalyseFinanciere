@@ -1,4 +1,4 @@
-export type EtfRiskIndicator = { value: number; type: "SRI" | "SRRI"; sourceUrl: string; checkedAt: string };
+export type EtfRiskIndicator = { value: number; type: "SRI" | "SRRI"; sourceUrl: string; documentDate: string; checkedAt: string };
 export type AmundiCatalogProduct = {
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   ongoingCharges: string | null; assetsUnderManagement: string | null; sfdr: string | null;
