@@ -142,22 +142,6 @@ function EsmaReferencePanel({ reference }: { reference: EsmaReferenceResponse })
     </article>
   );
 
-  const salaryAssetClasses = useMemo(() => [...new Set(salarySeed.products.map(fund => fund.assetClass || "Non renseigné"))].sort((a,b)=>a.localeCompare(b,"fr")), []);
-  const filteredSalaryFunds = useMemo(() => salarySeed.products.filter(fund => {
-    const query = salarySearch.trim().toLocaleLowerCase("fr");
-    const text = [fund.name,fund.isin,fund.assetClass,fund.shareClass,fund.amfCode].filter(Boolean).join(" ").toLocaleLowerCase("fr");
-    const riskMatches = salaryRiskFilter === "Tous" || String(fund.riskLevel ?? "") === salaryRiskFilter;
-    const solidarityMatches = salarySolidarityFilter === "Tous" || (salarySolidarityFilter === "Oui" && fund.solidarity === true) || (salarySolidarityFilter === "Non" && fund.solidarity === false) || (salarySolidarityFilter === "Non renseigné" && fund.solidarity == null);
-    return (!query || text.includes(query)) && (salaryAssetFilter === "Toutes" || (fund.assetClass || "Non renseigné") === salaryAssetFilter) && riskMatches && solidarityMatches;
-  }), [salarySearch,salaryAssetFilter,salaryRiskFilter,salarySolidarityFilter]);
-  const salaryAssetBreakdown = useMemo(() => {const counts=new Map<string,number>();for(const fund of salarySeed.products){const key=fund.assetClass||"Non renseigné";counts.set(key,(counts.get(key)??0)+1);}return [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"fr"));}, []);
-  const salaryKnownRiskCount = salarySeed.products.filter(fund => fund.riskLevel != null).length;
-  const salarySolidarityKnownCount = salarySeed.products.filter(fund => fund.solidarity != null).length;
-  const salarySolidarityCount = salarySeed.products.filter(fund => fund.solidarity === true).length;
-  const salaryLoadedHistoryCount = Object.values(fcpeHistoryByIsin).filter(history => history.status === "ok").length;
-  const salaryFreshHistoryCount = Object.values(fcpeHistoryByIsin).filter(history => history.status === "ok" && history.freshness === "fresh").length;
-  const salaryStaleHistoryCount = Object.values(fcpeHistoryByIsin).filter(history => history.status === "ok" && history.freshness === "stale").length;
-
   return (
     <section className="esma-reference-panel">
       <div className="esma-reference-heading">
@@ -913,6 +897,22 @@ function App() {
 
   const todayLabel = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
   const appVersion = "0.9.2";
+
+  const salaryAssetClasses = useMemo(() => [...new Set(salarySeed.products.map(fund => fund.assetClass || "Non renseigné"))].sort((a,b)=>a.localeCompare(b,"fr")), []);
+  const filteredSalaryFunds = useMemo(() => salarySeed.products.filter(fund => {
+    const query = salarySearch.trim().toLocaleLowerCase("fr");
+    const text = [fund.name,fund.isin,fund.assetClass,fund.shareClass,fund.amfCode].filter(Boolean).join(" ").toLocaleLowerCase("fr");
+    const riskMatches = salaryRiskFilter === "Tous" || String(fund.riskLevel ?? "") === salaryRiskFilter;
+    const solidarityMatches = salarySolidarityFilter === "Tous" || (salarySolidarityFilter === "Oui" && fund.solidarity === true) || (salarySolidarityFilter === "Non" && fund.solidarity === false) || (salarySolidarityFilter === "Non renseigné" && fund.solidarity == null);
+    return (!query || text.includes(query)) && (salaryAssetFilter === "Toutes" || (fund.assetClass || "Non renseigné") === salaryAssetFilter) && riskMatches && solidarityMatches;
+  }), [salarySearch,salaryAssetFilter,salaryRiskFilter,salarySolidarityFilter]);
+  const salaryAssetBreakdown = useMemo(() => {const counts=new Map<string,number>();for(const fund of salarySeed.products){const key=fund.assetClass||"Non renseigné";counts.set(key,(counts.get(key)??0)+1);}return [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"fr"));}, []);
+  const salaryKnownRiskCount = salarySeed.products.filter(fund => fund.riskLevel != null).length;
+  const salarySolidarityKnownCount = salarySeed.products.filter(fund => fund.solidarity != null).length;
+  const salarySolidarityCount = salarySeed.products.filter(fund => fund.solidarity === true).length;
+  const salaryLoadedHistoryCount = Object.values(fcpeHistoryByIsin).filter(history => history.status === "ok").length;
+  const salaryFreshHistoryCount = Object.values(fcpeHistoryByIsin).filter(history => history.status === "ok" && history.freshness === "fresh").length;
+  const salaryStaleHistoryCount = Object.values(fcpeHistoryByIsin).filter(history => history.status === "ok" && history.freshness === "stale").length;
 
   return <main className="app-shell">
     <aside className="sidebar">
