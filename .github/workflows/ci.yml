@@ -391,7 +391,7 @@ jobs:
             cat /tmp/investpilot-worker.log
             exit 1
           fi
-          node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-health.json","utf8")); if(data.status!=="ok" || data.version!=="0.8.1") { console.error(data); process.exit(1); }'
+          node -e 'const fs=require("fs"); const expected=JSON.parse(fs.readFileSync("package.json","utf8")).version; const data=JSON.parse(fs.readFileSync("/tmp/investpilot-health.json","utf8")); if(data.status!=="ok" || data.version!==expected) { console.error("Version Worker inattendue:", {expected, actual:data}); process.exit(1); }'
           npx --yes wrangler@4 d1 migrations apply investpilot-history --local --config wrangler.worker.toml
           npx --yes wrangler@4 d1 execute investpilot-history --local --config wrangler.worker.toml --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('instruments','listings','market_observations','etf_market_history','etf_market_history_refresh_state','assurance_euro_rates'); SELECT CASE WHEN EXISTS(SELECT 1 FROM etf_market_history_refresh_state WHERE id=1) THEN 'refresh_state_seeded' ELSE 'refresh_state_missing' END AS refresh_state;" > /tmp/investpilot-d1-tables.txt
           for table in instruments listings market_observations etf_market_history etf_market_history_refresh_state assurance_euro_rates refresh_state_seeded; do
