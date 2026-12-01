@@ -94,16 +94,26 @@ function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
   </span>;
 }
 
-function EtfExternalLinks({ product }: { product: Pick<AmundiCatalogProduct, "isin" | "name" | "ticker"> }) {
+function EtfExternalLinks({ product }: { product: Pick<AmundiCatalogProduct, "isin" | "name" | "ticker" | "exchangePlace"> }) {
   const isin = product.isin.trim().toUpperCase();
-  const links = [
-    { label: "Fortuneo", href: "https://bourse.fortuneo.fr/trackers", title: "Ouvrir le catalogue ETF Fortuneo puis rechercher l’ISIN " + isin },
-    { label: "Boursorama", href: "https://www.boursorama.com/bourse/trackers/", title: "Ouvrir le catalogue ETF Boursorama puis rechercher l’ISIN " + isin },
-    { label: "justETF", href: `https://www.justetf.com/en/search.html?search=ETFS&isin=${encodeURIComponent(isin)}`, title: "Rechercher l’ISIN " + isin + " sur justETF" },
-  ];
-  return <div className="etf-external-links" aria-label={"Ouvrir les catalogues ETF pour " + product.name}>
-    <span>Consulter sur :</span>
-    {links.map(link => <a key={link.label} href={link.href} title={link.title} aria-label={link.title} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}>{link.label}</a>)}
+  const tickerParts = product.ticker.trim().toUpperCase().split(/\s+/);
+  const symbol = tickerParts[0] ?? "";
+  const suffix = tickerParts[tickerParts.length - 1] ?? "";
+  // Boursorama's direct ETF quote route and Euronext's product route are
+  // only constructed for a confirmed Euronext Paris listing (ticker suffix FP).
+  const isParis = suffix === "FP"
+    && (!product.exchangePlace?.trim() || product.exchangePlace.toLocaleLowerCase("fr-FR").includes("euronext paris"));
+  const links = isParis ? [
+    { label: "Boursorama · cotation", href: `https://www.boursorama.com/bourse/trackers/cours/1rT${encodeURIComponent(symbol)}/`, title: "Ouvrir la cotation Boursorama de " + symbol + " · ISIN " + isin },
+    { label: "Euronext · cotation", href: `https://live.euronext.com/fr/product/etfs/${encodeURIComponent(isin)}-XPAR/market-information`, title: "Ouvrir la fiche de cotation Euronext Paris · ISIN " + isin },
+  ] : [];
+  return <div className="etf-external-links" aria-label={"Liens de cotation pour " + product.name}>
+    {links.length > 0 ? <>
+      <span>Cotation directe :</span>
+      {links.map(link => <a key={link.label} href={link.href} title={link.title} aria-label={link.title} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}>{link.label}</a>)}
+    </> : <span title={"Aucune URL de cotation directe n'est validée pour " + product.ticker + " (" + (product.exchangePlace || "place non confirmée") + ")"}>
+      Cotation directe non vérifiée pour cette place
+    </span>}
   </div>;
 }
 
@@ -1007,7 +1017,7 @@ function App() {
           <div className="catalog-table-head"><span>PRODUIT / COTATION</span><span>ISIN</span><span>DEVISE</span><span>FRAIS</span><span>VL AMUNDI / PART</span><span>DATE DE PUBLICATION</span><span>DERNIER COURS · EURONEXT PARIS</span><span>PERFORMANCES AMUNDI</span><span>RISQUE SRRI</span><span>ÉTAT</span></div>
           {grouped?visibleGroups.map(group=><div className="product-group" key={group.isin}>
             <button className="product-parent" onClick={()=>setExpanded(old=>{const next=new Set(old);next.has(group.isin)?next.delete(group.isin):next.add(group.isin);return next;})}><span className="product-name"><span className="expand-icon">{expanded.has(group.isin)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span><span><strong>{group.product.name||"Produit sans nom"}</strong><small>{group.listings.length} cotation(s) référencée(s) · {group.product.exposure||"Exposition non renseignée"}</small></span></span><span className="mono">{group.isin}</span><span>{group.product.currency||"—"}</span><span>{group.product.ongoingCharges||"—"}</span><span className="nav-value">{group.product.nav ? `${formatAmount(group.product.nav)} ${group.product.currency}` : "Indisponible"}</span><span className="nav-date">{group.product.navDate ? `VL du ${group.product.navDate}` : "Date non publiée"}</span><span className={`market-value ${isEuronextParisListing(group.product) && euronextTrades[group.isin]?.status==="trade_found"?"market-value-current":""}`}>{isEuronextParisListing(group.product) && euronextTrades[group.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[group.isin].price)} ${euronextTrades[group.isin].currency||"devise non confirmée"}` : isEuronextParisListing(group.product) && euronextLoading?"Chargement…":isEuronextParisListing(group.product)?"Indisponible":"Non coté à Paris"}<small>{isEuronextParisListing(group.product) ? (euronextTrades[group.isin]?.tradeTime?new Date(euronextTrades[group.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h") : "Flux Euronext Paris non applicable"}</small></span><span className="performance-value">{[["1 an",group.product.performance1y],["3 ans",group.product.performance3y],["5 ans",group.product.performance5y],["10 ans",group.product.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{group.product.srri&&/^[1-7]$/.test(group.product.srri)?<><strong>{group.product.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={group.product}/><span className={`source-tag ${group.product.sourceType==="manual"?"manual-source-tag":""}`}>{group.product.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}</span></span></button>
-            <EtfExternalLinks product={{ isin: group.product.isin, name: group.product.name, ticker: group.product.ticker }}/> 
+            <EtfExternalLinks product={{ isin: group.product.isin, name: group.product.name, ticker: group.product.ticker, exchangePlace: group.product.exchangePlace }}/> 
             <button className="history-toggle text-button" onClick={()=>toggleEtfHistory(group.product)}>{historyOpenIsin===group.isin?"Masquer le graphique":"Graphique historique"}</button>
             <button className="history-toggle text-button" onClick={()=>toggleEsmaReference(group.isin)}>{esmaReferenceLoadingByIsin[group.isin] ? "Consultation ESMA…" : esmaReferenceOpenIsin===group.isin ? "Masquer les références ESMA" : "Places déclarées (ESMA)"}</button>
             {esmaReferenceOpenIsin===group.isin&&<EsmaReferenceContent loading={Boolean(esmaReferenceLoadingByIsin[group.isin])} error={esmaReferenceErrorByIsin[group.isin]??null} reference={esmaReferenceByIsin[group.isin]}/>}
