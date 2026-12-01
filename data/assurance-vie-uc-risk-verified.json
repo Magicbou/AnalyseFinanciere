@@ -1,4 +1,142 @@
 {
-  "methodology": "Liste des supports par contrat, indexée par slug. Chaque ligne doit être rapprochée d'une liste officielle de supports du distributeur/assureur et du DIC officiel du fonds par ISIN. Le niveau SRI/SRRI est celui du support et non celui du contrat. Le fonds en euros est exclu. Ne pas compléter sans preuve.",
-  "contracts": {}
+  "methodology": "Référentiel par contrat et ISIN. Pour Lucya CNP, niveaux repris de l'annexe financière officielle de gestion libre en vigueur au 03/04/2026, tableau « Indicateur de risque (SRI) ». Couverture partielle du contrat : uniquement les ETF explicitement listés dans les tableaux ETF du document. La liste peut évoluer et doit être rafraîchie à partir de la dernière annexe officielle. Le niveau affiché est celui du support, jamais un score global du contrat.",
+  "contracts": {
+    "lucya-cnp": [
+      {
+        "isin": "FR0013380607",
+        "name": "AMUNDI CORE CAC 40 UCITS ETF CAP",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0011720911",
+        "name": "AMUNDI MSCI CHINA A UCITS ETF USD C",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "FR0014003N93",
+        "name": "AMUNDI MSCI WORLD SWAP II UCITS ETF EUR HEDGED C",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU1681044480",
+        "name": "AMUNDI MSCI EM ASIA UCITS ETF EUR C",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU0959211326",
+        "name": "AMUNDI CORE S&P 500 DAILY UCITS ETF EUR HEDGED C",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU0908500753",
+        "name": "AMUNDI CORE STOXX EUROPE 600 UCITS ETF EUR CAP",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU1681038599",
+        "name": "AMUNDI NASDAQ 100 UCITS ETF DAILY HEDGED EUR C",
+        "value": 5,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "LU0274211480",
+        "name": "XTRACKERS DAX UCITS ETF 1C EUR",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "IE000MWUQBJ0",
+        "name": "HSBC EURO STOXX 50 UCITS ETF EUR ACC",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "IE00BPRCH686",
+        "name": "INVESCO JPX-NIKKEI 400 UCITS ETF ACC",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "IE00B60SX402",
+        "name": "INVESCO RUSSELL 2000 UCITS ETF ACC",
+        "value": 5,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "IE000XZSV718",
+        "name": "STATE STREET SPDR S&P 500 UCITS ETF CAP USD",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "IE00BD4TXV59",
+        "name": "UBS CORE MSCI WORLD UCITS ETF C A USD",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "IE00SB4G4I4",
+        "name": "UBS NASDAQ-100 UCITS ETF USD ACC",
+        "value": 5,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "isin": "NL0010408704",
+        "name": "VANECK WORLD EQUAL WEIGHT SCREENED UCITS ETF",
+        "value": 4,
+        "type": "SRI",
+        "sourceUrl": "https://www.assurancevie.com/assets/files/web/documents/assurance_vie/CNP/LUCYA_Annexes_financie%CC%80res_Lucya_CNP_Gestion%20Libre_03-04-2026.pdf",
+        "documentDate": "2026-04-03",
+        "checkedAt": "2026-12-01"
+      }
+    ]
+  }
 }
