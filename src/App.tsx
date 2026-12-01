@@ -206,6 +206,10 @@ function App() {
   useEffect(() => { if (page === "etfs" && catalog === null && !loading && !catalogError) void loadCatalog(); if (page === "assurance" && assuranceData === null && !assuranceLoading && !assuranceError) void loadAssuranceVie(); }, [page]);
 
   const products = catalog?.products ?? [];
+  const issuerScopedProducts = useMemo(
+    () => issuerFilter === "Tous" ? products : products.filter(product => product.issuer === issuerFilter),
+    [products, issuerFilter]
+  );
   const documentedAvIsins = useMemo(() => getDocumentedAvIsins(assuranceVieSeed), []);
   // Aucun référentiel PEA officiel vérifié n’est encore intégré : on ne déduit donc aucune éligibilité.
   const verifiedPeaIsins = useMemo(() => new Set<string>(), []);
