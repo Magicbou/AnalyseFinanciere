@@ -1,8 +1,10 @@
+export type EtfRiskIndicator = { value: number; type: "SRI" | "SRRI"; sourceUrl: string; documentDate: string; checkedAt: string };
 export type AmundiCatalogProduct = {
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   ongoingCharges: string | null; assetsUnderManagement: string | null; sfdr: string | null;
   exposure: string | null; nav: string | null; navDate: string | null;
   performanceYtd: string | null; performance1y: string | null; sourceUrl: string;
+  riskIndicator?: EtfRiskIndicator | null;
 };
 export type AmundiCatalogResponse = {
   status: "ok" | "source_unavailable" | "unparsed_source";

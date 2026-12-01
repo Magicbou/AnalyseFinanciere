@@ -1,0 +1,146 @@
+{
+  "methodology": "Référentiel alimenté uniquement après vérification d'un DIC/KID/KIID officiel. Clé : ISIN. SRI (PRIIPs) et SRRI (UCITS) restent distingués. documentDate correspond à la date d'émission du document ; checkedAt à la date de contrôle InvestPilot. Aucun score n'est déduit des performances ou de la volatilité.",
+  "products": {
+    "FR001400S9V0": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR001400S9V0/FRA/FRA/20260605",
+      "documentDate": "2026-06-05",
+      "checkedAt": "2026-12-01"
+    },
+    "IE000BI8OT95": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/IE000BI8OT95/FRA/FRA/20250911",
+      "documentDate": "2025-09-11",
+      "checkedAt": "2026-12-01"
+    },
+    "FR0013380607": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0013380607/FRA/FRA/20260605",
+      "documentDate": "2026-06-05",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1135865084": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.com/pdfDocuments/kid-priips/LU1135865084/FRA/FRA/20260702",
+      "documentDate": "2026-07-02",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1681038672": {
+      "value": 5,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1681038672/FRA/FRA",
+      "documentDate": "2026-06-05",
+      "checkedAt": "2026-12-01"
+    },
+    "LU2037748774": {
+      "value": 2,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU2037748774/FRA/FRA/20260612",
+      "documentDate": "2026-06-12",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1285960032": {
+      "value": 3,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1285960032/FRA/FRA",
+      "documentDate": "2026-06-08",
+      "checkedAt": "2026-12-01"
+    },
+    "IE000KYX7IP4": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/IE000KYX7IP4/FRA/FRA",
+      "documentDate": "2026-06-08",
+      "checkedAt": "2026-12-01"
+    },
+    "IE000MYCJA42": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/IE000MYCJA42/FRA/FRA",
+      "documentDate": "2026-06-15",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1437015735": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1437015735/FRA/FRA",
+      "documentDate": "2026-06-05",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1829221024": {
+      "value": 5,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1829221024/FRA/FRA",
+      "documentDate": "2026-06-05",
+      "checkedAt": "2026-12-01"
+    },
+    "LU2197908721": {
+      "value": 5,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU2197908721/FRA/FRA",
+      "documentDate": "2026-04-28",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1829219127": {
+      "value": 2,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1829219127/FRA/FRA",
+      "documentDate": "2026-06-05",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1650488494": {
+      "value": 2,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1650488494/FRA/FRA",
+      "documentDate": "2026-04-28",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1829218749": {
+      "value": 5,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1829218749/FRA/FRA/20260918",
+      "documentDate": "2026-09-18",
+      "checkedAt": "2026-12-01"
+    },
+    "FR0010527275": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010527275/FRA/FRA",
+      "documentDate": "2026-06-12",
+      "checkedAt": "2026-12-01"
+    },
+    "FR0010429068": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010429068/FRA/FRA",
+      "documentDate": "2026-06-12",
+      "checkedAt": "2026-12-01"
+    },
+    "FR0011475078": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0011475078/FRA/FRA",
+      "documentDate": "2026-04-28",
+      "checkedAt": "2026-12-01"
+    },
+    "FR0010315770": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/FR0010315770/FRA/FRA",
+      "documentDate": "2026-06-12",
+      "checkedAt": "2026-12-01"
+    },
+    "LU1861137484": {
+      "value": 4,
+      "type": "SRI",
+      "sourceUrl": "https://www.amundietf.fr/pdfDocuments/kid-priips/LU1861137484/FRA/FRA",
+      "documentDate": "2026-04-28",
+      "checkedAt": "2026-12-01"
+    }
+  },
+  "insuranceVieMethodology": "Risque des supports d'unités de compte : données rattachées au contrat uniquement après vérification de la liste officielle des supports et du DIC correspondant à chaque ISIN. Le niveau d'un support ne constitue pas le niveau de risque du contrat. Le fonds en euros est suivi séparément."
+}

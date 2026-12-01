@@ -54,3 +54,57 @@ Le fournisseur annonce une couverture européenne via Cboe pour les données dif
 ### Décision
 
 Aucun fournisseur n'est retenu à ce stade. Le choix exige un test de couverture sur un échantillon représentatif d'ETF Amundi (ISIN, ticker, MIC), la vérification des horodatages et du type de prix, puis une confirmation écrite des droits d'affichage correspondant à l'usage réel d'InvestPilot. Aucun abonnement ne sera activé sans accord explicite.
+
+
+## Indicateurs de risque par contrat d'assurance-vie
+
+Les niveaux SRI sont rattachés au couple contrat + ISIN. Ils ne constituent jamais un score global du contrat et ne sont pas déduits d'un fonds similaire.
+
+### Fortuneo Vie
+
+- Source : [document officiel des supports Fortuneo Vie](https://mabanque.fortuneo.fr/document-assurance-vie/PERFSUPPORT).
+- Date de mise à jour lue sur le document : 22 juillet 2026.
+- Extraction InvestPilot vérifiée le 1er décembre 2026 : 24 ETF identifiés dans le tableau des supports, avec leur SRI publié.
+- Contrôle technique : 24 ISIN sur 24 passent la validation de clé ISIN.
+- Le référentiel est limité aux ETF identifiés dans le document ; il ne prétend pas couvrir toutes les unités de compte du contrat.
+
+### Lucya CNP
+
+- Source : annexe officielle de gestion libre du 3 avril 2026.
+- Référentiel actuel : 15 ETF explicitement listés dans les tableaux ETF.
+- Couverture partielle du contrat ; la date du document doit être rafraîchie dès qu'une nouvelle annexe est publiée.
+
+### Bourse Direct Vie — non intégré à ce stade
+
+- La page officielle annonce 46 ETF dans l'univers du contrat : https://www.boursedirect.fr/fr/assurance-vie/bourse-direct-vie.
+- La page de liste des supports est accessible ici : https://www.boursedirect.fr/fr/assurance-vie/liste-des-supports-bourse-direct-vie.
+- Le document précontractuel PDF (https://www.boursedirect.fr/pdf/Bourse_Direct_Vie_DIP.pdf) contient des ISIN et des SRI, mais précise que certains supports listés peuvent être réservés à des partenaires et ne pas être accessibles à tous les assurés. Son millésime de performances est 2024.
+- Aucun SRI n'est importé pour ce contrat tant que la liste courante des supports effectivement accessibles et les DIC correspondants n'ont pas été rapprochés par ISIN.
+
+### Yomoni Vie — non intégré à ce stade
+
+- Le tableau officiel détaillé des supports retrouvé est daté du 27 septembre 2023 : https://static.yomoni.fr/documents/yomonivie_tableau_UC_mandat.pdf. Il est trop ancien pour prouver l'univers de supports actuellement accessible.
+- Le DIC du contrat disponible est daté de novembre 2025 : https://static.yomoni.fr/documents/yomonivie-informations-cles.pdf. Il décrit le produit d'assurance-vie, mais ne remplace pas une liste à jour des ETF et leurs DIC individuels.
+- Aucun ancien support n'est repris comme disponible aujourd'hui sans confirmation documentaire récente.
+
+### Règle d'import
+
+Un support n'est ajouté que si son ISIN, son appartenance au contrat, son niveau SRI/SRRI, la date du document et une source officielle sont vérifiés. Les valeurs inconnues ou les supports non confirmés restent absents du référentiel ; elles ne sont jamais reconstituées à partir d'un autre contrat.
+
+
+## Élargissement du catalogue ETF — audit des sources émetteurs
+
+Le connecteur de catalogue en production de cette branche reste limité à Amundi. Les pages officielles suivantes ont été examinées comme pistes d'intégration gratuites ; leur existence ne signifie pas que les données sont déjà intégrées dans le catalogue.
+
+### State Street SPDR — source candidate, connecteur non implémenté
+
+- Recherche officielle : https://www.ssga.com/fr/fr/intermediary/fund-finder.
+- Bibliothèque officielle de documents : https://www.ssga.com/fr/fr/investor/prospectuses-etf-information.
+- Les pages produit individuelles peuvent publier l'ISIN, la devise de part, les frais, le domicile, le ticker et les places de cotation avec leurs tickers respectifs, ainsi que les documents KID et prospectus. Exemple contrôlé : https://www.ssga.com/fr/fr/intermediary/etfs/state-street-spdr-stoxx-europe-600-sri-ucits-etf-acc-zpdx-gy.
+- La page produit exemple distingue Deutsche Börse, Euronext Amsterdam, Borsa Italiana et SIX, ce qui confirme qu'un ticker seul ne suffit pas à identifier une ligne de cotation. Chaque association ticker/place devra être conservée séparément.
+- Le moteur de recherche officiel est rendu dynamiquement ; la page consultable ne fournit pas à elle seule une liste statique exploitable et exhaustive. Le connecteur ne doit donc pas supposer que les premiers résultats constituent tout l'univers.
+- Décision : source candidate prioritaire pour une intégration par produit/ISIN, mais aucun produit SPDR n'est ajouté au catalogue général dans cette passe. Il faut d'abord fiabiliser la découverte de l'univers complet, puis vérifier individuellement l'ISIN, la devise, les frais, le ticker, le MIC/place et les dates de publication. Le SRI/SRRI ne sera ajouté qu'après lecture du KID/DIC propre à la part et daté.
+
+### Règle commune aux futurs émetteurs
+
+Aucun connecteur multi-émetteurs ne doit normaliser silencieusement les tickers ou agréger plusieurs places sous un seul cours. Les champs non publiés ou non confirmés restent nuls/absents, avec l'état de couverture correspondant. Les sources payantes, abonnements et API commerciales sont exclus sans accord explicite.
