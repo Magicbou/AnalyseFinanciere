@@ -49,7 +49,7 @@ jobs:
         run: |
           set -o pipefail
           output=$(npx --yes wrangler@4 d1 migrations apply investpilot-history --remote --config wrangler.worker.toml 2>&1) || status=$?
-          printf '%s\\n' "$output"
+          printf '%s\n' "$output"
           if [ "${status:-0}" -eq 0 ]; then
             exit 0
           fi
