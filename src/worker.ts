@@ -748,7 +748,9 @@ async function persistEtfMarketHistory(env: Env, observation: {
       status: "basis_mismatch",
       storedCount: 0,
       totalCount: observation.points.length,
-      latestStoredDate: null
+      latestStoredDate: null,
+      archivedBasis: storedBases.size === 1 ? [...storedBases][0] : "mixed",
+      incomingBasis: expectedBasis
     };
   }
   const statements = observation.points.map(point => db.prepare(
@@ -1168,7 +1170,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       status: "no_history", source: sourceUrl, retrievedAt, points: [],
       message: payload.chart?.error?.description || "Yahoo Finance n'a retourné aucun cours historique exploitable pour cette cotation."
     }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=3600" });
-    let storage: { status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null } = { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
+    let storage: { status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null; archivedBasis?: string; incomingBasis?: string } = { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
     let displayedPoints = points;
     if (env.HISTORY_DB) {
       try {
