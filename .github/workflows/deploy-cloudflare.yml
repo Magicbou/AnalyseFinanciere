@@ -65,19 +65,24 @@ jobs:
       - name: Verify published Worker API
         shell: bash
         run: |
-          for attempt in $(seq 1 20); do
-            if curl --silent --fail https://analysefinanciere.boudas-pascal.workers.dev/api/health > /tmp/health.json; then break; fi
+          expected=$(node -p 'require("./package.json").version')
+          actual=""
+          for attempt in $(seq 1 40); do
+            if curl --silent --show-error --fail https://analysefinanciere.boudas-pascal.workers.dev/api/health > /tmp/health.json; then
+              actual=$(node -e 'try { const d = require("/tmp/health.json"); process.stdout.write(d.status === "ok" ? String(d.version || "") : ""); } catch { process.stdout.write(""); }')
+              if [ "$actual" = "$expected" ]; then
+                echo "Worker publié et version vérifiée : $actual"
+                break
+              fi
+              echo "Propagation Cloudflare en cours : version observée $actual, version attendue $expected (tentative $attempt/40)."
+            fi
             sleep 3
           done
-          node <<'NODE'
-          const fs = require("fs");
-          const d = JSON.parse(fs.readFileSync("/tmp/health.json", "utf8"));
-          const expected = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
-          if (d.status !== "ok" || d.version !== expected) {
-            console.error("Version Worker inattendue:", d);
-            process.exit(1);
-          }
-          NODE
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Le Worker ne sert toujours pas la version attendue après 120 secondes (attendue $expected, observée $actual)."
+            cat /tmp/health.json 2>/dev/null || true
+            exit 1
+          fi
           curl --silent --fail https://analysefinanciere.boudas-pascal.workers.dev/ | grep -q "InvestPilot"
           curl --silent --show-error --fail --max-time 120 https://analysefinanciere.boudas-pascal.workers.dev/api/catalog/amundi > /tmp/amundi-catalog.json
           node <<'NODE'
