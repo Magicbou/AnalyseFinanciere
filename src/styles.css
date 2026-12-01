@@ -333,3 +333,11 @@
 /* Badges de performance indépendants par horizon. */
 .quality-performance-list{display:flex;flex-wrap:wrap;align-items:flex-start;gap:3px;max-width:100%}
 .quality-performance-list .certification-label{font-size:8px;padding:3px 4px;max-width:100%}
+
+/* Interactive chart cursor and exact observed-value tooltip */
+.history-line-chart{touch-action:pan-y;cursor:crosshair}
+.history-line-chart .chart-hover-detail line{stroke:#315f45;stroke-width:1.2;stroke-dasharray:4 3}
+.history-line-chart .chart-hover-detail circle{fill:#fff;stroke:#237447;stroke-width:2.5}
+.history-line-chart .chart-hover-detail rect,.annual-bar-chart .chart-hover-detail rect{fill:#173d2a;stroke:#173d2a;stroke-width:1}
+.history-line-chart .chart-hover-detail text,.annual-bar-chart .chart-hover-detail text{fill:#fff;font-size:11px;font-weight:600}
+.annual-bar-chart g[onmouseenter]{cursor:crosshair}
