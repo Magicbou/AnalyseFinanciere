@@ -30,7 +30,7 @@ describe("verified risk data registries", () => {
     for (const [isin, entry] of Object.entries(products)) {
       expect(isin).toMatch(/^[A-Z]{2}[A-Z0-9]{10}$/);
       expect(getVerifiedEtfRiskIndicator(products, isin)).not.toBeNull();
-      expect(getVerifiedEtfRiskIndicator(products, isin)?.documentDate).toMatch(/^\\d{4}-\\d{2}-\\d{2}$/);
+      expect(getVerifiedEtfRiskIndicator(products, isin)?.documentDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
 
