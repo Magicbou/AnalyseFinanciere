@@ -36,7 +36,20 @@ const MIC_PATTERN = /^[A-Z0-9]{4}$/;
 const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 
 export function isValidIsin(value: unknown): value is string {
-  return typeof value === "string" && ISIN_PATTERN.test(value.trim().toUpperCase());
+  if (typeof value !== "string") return false;
+  const isin = value.trim().toUpperCase();
+  if (!ISIN_PATTERN.test(isin)) return false;
+  const expanded = [...isin].map(char => /[A-Z]/.test(char) ? String(char.charCodeAt(0) - 55) : char).join("");
+  let sum = 0;
+  for (let index = 0; index < expanded.length; index++) {
+    let digit = Number(expanded[expanded.length - 1 - index]);
+    if (index % 2 === 1) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+  }
+  return sum % 10 === 0;
 }
 
 /** Build a listing only when the source provides a ticker and explicit evidence.
