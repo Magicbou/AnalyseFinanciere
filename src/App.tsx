@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, PointerEvent } from "react";
 import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight, CircleAlert, Database, FileSpreadsheet, FilterX, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
 import { matchesAmundiFilters, matchesAmundiSearch, isEuronextParisListing, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
 import { getProductQualityReport } from "./lib/catalog-quality";
@@ -49,6 +49,7 @@ type AssuranceHistoryResponse = { status:string; slug?:string; count?:number; ob
 type EuronextHistoryPoint = { date:string; close:number; rawClose:number|null; open:number|null; high:number|null; low:number|null; volume:number|null };
 type EuronextHistory = { status:string; source?:string; sourceName?:string; retrievedAt?:string; from?:string; to?:string; currency?:string|null; exchangeName?:string|null; adjusted?:boolean; adjustedFallbackReason?:string|null; points?:EuronextHistoryPoint[]; annualReturns?:{year:number;returnPct:number;fromDate:string;toDate:string;period:string}[]; methodology?:string; message?:string };
 type EsmaReferenceResponse = { status:string; isin:string; source:string; sourceName?:string; retrievedAt?:string; coverage?:string; referenceCount?:number; listingCount?:number; activeListingCount?:number; inactiveListingCount?:number; unknownStatusCount?:number; listings?:EsmaFirdsListing[]; methodology?:string; limitations?:string[]; message?:string };
+type FcpeHistoryResponse = { status:string; isin?:string; label?:string; currency?:string; latestNav?:number; latestNavDate?:string; latestNavAgeDays?:number; freshness?:"fresh"|"stale"; freshnessPolicy?:string; firstNavDate?:string; observationCount?:number; duplicateRowsRemoved?:number; performances?:{oneYear:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;threeYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;fiveYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null}; observations?:{date:string;value:number;currency:string}[]; source?:{provider?:string;url?:string;retrievedAt?:string;method?:string}; reason?:string; message?:string };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; annualRates?:AnnualRate[]; euroPerformance:Record<AssuranceSortPeriod,AssurancePerformance>; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; performanceEndYear?:number; contractCount?:number; sourceCoverage?:{feeRows:number;feeAssuranceVieRows:number;euroRows:number;euroAssuranceVieRows:number;coverageNotice:string}; contracts?:AssuranceContract[]; message?:string };
 const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Toutes", exposure: "Toutes" };
@@ -201,92 +202,89 @@ function groupProducts(products: AmundiCatalogProduct[]) {
 type MarketPeriod = "week" | "month" | "year" | "all";
 
 function MarketHistoryChart({ title, history, period = "all", onPeriodChange }: { title:string; history:EuronextHistory; period?:MarketPeriod; onPeriodChange?:(period:MarketPeriod)=>void }) {
-  const allPoints = history.points ?? [];
-  const lastDate = allPoints.length ? Date.parse(allPoints[allPoints.length - 1].date + "T00:00:00Z") : 0;
-  const days = period === "week" ? 7 : period === "month" ? 30 : period === "year" ? 365 : 0;
-  const cutoff = days ? lastDate - days * 86400000 : 0;
-  const points = days ? allPoints.filter(point => Date.parse(point.date + "T00:00:00Z") >= cutoff) : allPoints;
-  if (!points.length) return <div className="history-empty">{history.message ?? "Aucun historique exploitable pour cette cotation."}</div>;
-  const values = points.map(point=>point.close);
-  const min = Math.min(...values), max = Math.max(...values);
-  const range = max-min || Math.max(Math.abs(max)*0.01,0.01);
-  const coordinates = points.map((point,index)=>({
-    x: 34 + (points.length===1 ? 460 : index/(points.length-1)*920),
-    y: 198 - ((point.close-min)/range)*156
-  }));
-  const path = coordinates.map((point,index)=>(index===0?"M":"L")+point.x.toFixed(1)+" "+point.y.toFixed(1)).join(" ");
-  const first = points[0], last = points[points.length-1];
-  const change = first.close ? (last.close/first.close-1)*100 : null;
+  const [hoverIndex,setHoverIndex]=useState<number|null>(null);
+  const allPoints=history.points??[];
+  const lastDate=allPoints.length?Date.parse(allPoints[allPoints.length-1].date+"T00:00:00Z"):0;
+  const days=period==="week"?7:period==="month"?30:period==="year"?365:0;
+  const cutoff=days?lastDate-days*86400000:0;
+  const points=days?allPoints.filter(point=>Date.parse(point.date+"T00:00:00Z")>=cutoff):allPoints;
+  if(!points.length)return <div className="history-empty">{history.message??"Aucun historique exploitable pour cette cotation."}</div>;
+  const values=points.map(point=>point.close),min=Math.min(...values),max=Math.max(...values),range=max-min||Math.max(Math.abs(max)*0.01,0.01);
+  const coordinates=points.map((point,index)=>({x:54+(points.length===1?440:index/(points.length-1)*880),y:190-((point.close-min)/range)*142}));
+  const path=coordinates.map((point,index)=>(index===0?"M":"L")+point.x.toFixed(1)+" "+point.y.toFixed(1)).join(" ");
+  const first=points[0],last=points[points.length-1],change=first.close?(last.close/first.close-1)*100:null;
+  const activeIndex=hoverIndex===null?null:Math.min(hoverIndex,points.length-1),active=activeIndex===null?null:points[activeIndex],activeCoord=activeIndex===null?null:coordinates[activeIndex];
+  const money=(value:number)=>value.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:4})+" "+(history.currency??"");
+  const nearest=(event:PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*980;let best=0,distance=Infinity;coordinates.forEach((point,index)=>{const d=Math.abs(point.x-x);if(d<distance){distance=d;best=index;}});setHoverIndex(best);};
   return <section className="history-chart-panel">
-    {onPeriodChange&&<div className="insurance-period-switch market-period-switch" aria-label="Période du graphique">{([{value:"week",label:"Semaine"},{value:"month",label:"Mois"},{value:"year",label:"Année"},{value:"all",label:"Tout"}] as const).map(item=><button type="button" key={item.value} className={period===item.value?"active":""} onClick={()=>onPeriodChange(item.value)}>{item.label}</button>)}</div>}
-    <div className="history-chart-heading"><div><strong>{title}</strong><small>{history.adjusted?"Clôtures ajustées":"Clôtures non ajustées"} · {points.length} observations</small></div><div className="history-chart-current"><strong>{last.close.toLocaleString("fr-FR",{maximumFractionDigits:4})}</strong><small>{change===null?"":(change>=0?"+":"")+change.toLocaleString("fr-FR",{maximumFractionDigits:2})+" % sur la période"}</small></div></div>
-    <svg className="history-line-chart" viewBox="0 0 980 240" role="img" aria-label={"Historique de cours de "+title}>
-      <line x1="34" y1="42" x2="954" y2="42" />
-      <line x1="34" y1="120" x2="954" y2="120" />
-      <line x1="34" y1="198" x2="954" y2="198" />
-      <path d={path} />
-      <circle cx={coordinates[coordinates.length-1].x} cy={coordinates[coordinates.length-1].y} r="4" />
-      <text x="34" y="225">{first.date}</text><text x="954" y="225" textAnchor="end">{last.date}</text>
-      <text x="34" y="28">{max.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text><text x="34" y="214">{min.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text>
+    {onPeriodChange&&<div className="insurance-period-switch market-period-switch" aria-label="Période du graphique">{([{value:"week",label:"Semaine"},{value:"month",label:"Mois"},{value:"year",label:"Année"},{value:"all",label:"Tout"}] as const).map(item=><button type="button" key={item.value} className={period===item.value?"active":""} onClick={()=>{setHoverIndex(null);onPeriodChange(item.value);}}>{item.label}</button>)}</div>}
+    <div className="history-chart-heading"><div><strong>{title}</strong><small>{history.adjusted?"Clôtures ajustées":"Clôtures non ajustées"} · {points.length} observations · survoler pour le détail</small></div><div className="history-chart-current"><strong>{money(last.close)}</strong><small>{change===null?"":(change>=0?"+":"")+change.toLocaleString("fr-FR",{maximumFractionDigits:2})+" % sur la période"}</small></div></div>
+    <svg className="history-line-chart" viewBox="0 0 980 240" role="img" aria-label={"Historique de cours de "+title+" ; dates en abscisse et cours en "+(history.currency??"devise inconnue")+" en ordonnée"} onPointerMove={nearest} onPointerLeave={()=>setHoverIndex(null)}>
+      <line x1="54" y1="48" x2="934" y2="48"/><line x1="54" y1="119" x2="934" y2="119"/><line x1="54" y1="190" x2="934" y2="190"/>
+      <text x="46" y="52" textAnchor="end">{max.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text><text x="46" y="123" textAnchor="end">{((max+min)/2).toLocaleString("fr-FR",{maximumFractionDigits:3})}</text><text x="46" y="194" textAnchor="end">{min.toLocaleString("fr-FR",{maximumFractionDigits:3})}</text>
+      <path d={path}/><circle cx={coordinates[coordinates.length-1].x} cy={coordinates[coordinates.length-1].y} r="4"/>
+      <text x="54" y="222">{first.date}</text><text x="494" y="222" textAnchor="middle">{points[Math.floor((points.length-1)/2)].date}</text><text x="934" y="222" textAnchor="end">{last.date}</text>
+      {active&&activeCoord&&<g className="chart-hover-detail" pointerEvents="none"><line x1={activeCoord.x} y1="40" x2={activeCoord.x} y2="190"/><circle cx={activeCoord.x} cy={activeCoord.y} r="6"/><rect x={Math.max(58,Math.min(770,activeCoord.x-86))} y={Math.max(4,activeCoord.y-48)} width="172" height="38" rx="6"/><text x={Math.max(144,Math.min(856,activeCoord.x))} y={Math.max(19,activeCoord.y-32)} textAnchor="middle">{active.date} · {money(active.close)}</text></g>}
+      <rect x="54" y="40" width="880" height="154" fill="transparent" style={{cursor:"crosshair"}}/>
     </svg>
     {history.annualReturns?.length?<div className="history-annual-performance"><strong>Performance par année, calculée sur les clôtures {history.adjusted?"ajustées":"non ajustées"}</strong><div>{history.annualReturns.map(item=><span key={item.year}><b>{item.period==="year_to_date"?item.year+" à date":item.year}</b><strong>{(item.returnPct>=0?"+":"")+item.returnPct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} %</strong><small>{item.fromDate} → {item.toDate}</small></span>)}</div></div>:null}
     <div className="history-chart-foot"><span>Source : <a href={history.source} target="_blank" rel="noreferrer">{history.sourceName??"Yahoo Finance"}</a></span><span>Collecte : {history.retrievedAt?new Date(history.retrievedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
-    <p>{history.methodology ?? "Historique publié par Euronext. Cours ajustés ; la série n'est pas un flux temps réel."}</p>
+    <p>{history.methodology??"Historique publié par Euronext. Cours ajustés ; la série n'est pas un flux temps réel."}</p>
   </section>;
 }
 
-function AnnualRateChart({ title, rates, sourceUrl, checkedAt }: { title:string; rates:AnnualRate[]; sourceUrl:string|null; checkedAt:string|null }) {
-  const available = rates.filter(item=>item.ratePct!==null);
-  if (!available.length) return <div className="history-empty">Aucun taux annuel publié pour ce fonds euros dans la source.</div>;
-  const values = available.map(item=>item.ratePct as number);
-  const min = Math.min(0,...values), max = Math.max(0,...values);
-  const range = max-min || 1;
-  const baseline = 22 + (max/range)*112;
-  const slot = 900/Math.max(rates.length,1);
-  return <section className="history-chart-panel annual-history-panel">
-    <div className="history-chart-heading"><div><strong>{title}</strong><small>Rendements annuels publiés du fonds euros · valeurs non interpolées</small></div><div className="history-chart-current"><strong>{available.length} années</strong><small>{available[0].year}–{available[available.length-1].year}</small></div></div>
-    <svg className="annual-bar-chart" viewBox="0 0 980 190" role="img" aria-label={"Rendements annuels du fonds euros "+title}>
-      <line x1="34" y1={baseline} x2="954" y2={baseline}/>
-      {rates.map((item,index)=>{
-        const x=38+index*slot+slot*.15;
-        const width=Math.max(8,slot*.68);
-        if(item.ratePct===null) return <g key={item.year}><text x={x+width/2} y={baseline-7} textAnchor="middle">n.c.</text><text x={x+width/2} y="184" textAnchor="middle">{item.year}</text></g>;
-        const value=item.ratePct;
-        const height=Math.abs(value)/range*112;
-        const y=value>=0?baseline-height:baseline;
-        return <g key={item.year}><rect x={x} y={y} width={width} height={Math.max(1,height)} rx="3"/><text x={x+width/2} y={value>=0?Math.max(12,y-5):Math.min(174,y+height+14)} textAnchor="middle">{value.toLocaleString("fr-FR",{maximumFractionDigits:2})} %</text><text x={x+width/2} y="184" textAnchor="middle">{item.year}</text></g>;
-      })}
+function FcpeHistoryChart({ history }: { history: FcpeHistoryResponse }) {
+  const [hoverIndex,setHoverIndex]=useState<number|null>(null);
+  const allPoints=history.observations??[];
+  if(!allPoints.length)return <div className="history-empty">Aucune observation de VL exploitable.</div>;
+  const stride=Math.max(1,Math.ceil(allPoints.length/600));
+  const points=allPoints.filter((_,index)=>index%stride===0||index===allPoints.length-1);
+  const values=points.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),range=max-min||Math.max(Math.abs(max)*0.01,0.01);
+  const coordinates=points.map((point,index)=>({x:54+(points.length===1?440:index/(points.length-1)*880),y:190-((point.value-min)/range)*142}));
+  const path=coordinates.map((point,index)=>(index===0?"M":"L")+point.x.toFixed(1)+" "+point.y.toFixed(1)).join(" ");
+  const first=allPoints[0],last=allPoints[allPoints.length-1],change=first.value?(last.value/first.value-1)*100:null;
+  const activeIndex=hoverIndex===null?null:Math.min(hoverIndex,points.length-1),active=activeIndex===null?null:points[activeIndex],activeCoord=activeIndex===null?null:coordinates[activeIndex];
+  const nearest=(event:PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*980;let best=0,distance=Infinity;coordinates.forEach((point,index)=>{const d=Math.abs(point.x-x);if(d<distance){distance=d;best=index;}});setHoverIndex(best);};
+  const currency=history.currency??last.currency??"";
+  return <section className="history-chart-panel">
+    <div className="history-chart-heading"><div><strong>{history.label??history.isin??"Historique FCPE"}</strong><small>Valeurs liquidatives officielles · {allPoints.length} observations · {history.firstNavDate??first.date} → {history.latestNavDate??last.date} · survoler pour le détail</small></div><div className="history-chart-current"><strong>{formatAmount(last.value)} {currency}</strong><small>{change===null?"":(change>=0?"+":"")+change.toLocaleString("fr-FR",{maximumFractionDigits:2})+" % depuis le début"}</small></div></div>
+    {history.performances&&<div className="history-annual-performance"><strong>Performances calculées à partir des VL officielles (non interpolées)</strong><div>{([["1 an",history.performances.oneYear],["3 ans",history.performances.threeYears],["5 ans",history.performances.fiveYears]] as const).map(([period,performance])=><span key={period}><b>{period}</b>{performance?<><strong>{(performance.cumulativePct>=0?"+":"")+performance.cumulativePct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % cumulés</strong><small>{(performance.annualizedPct>=0?"+":"")+performance.annualizedPct.toLocaleString("fr-FR",{maximumFractionDigits:2})} % / an · {performance.startDate} → {performance.endDate}</small></>:<small>Historique insuffisant à la date anniversaire</small>}</span>)}</div></div>}
+    <svg className="history-line-chart" viewBox="0 0 980 240" role="img" aria-label={"Historique des valeurs liquidatives de "+(history.label??history.isin??"ce FCPE")+" ; dates en abscisse et VL en "+currency+" en ordonnée"} onPointerMove={nearest} onPointerLeave={()=>setHoverIndex(null)}>
+      <line x1="54" y1="48" x2="934" y2="48"/><line x1="54" y1="119" x2="934" y2="119"/><line x1="54" y1="190" x2="934" y2="190"/>
+      <text x="46" y="52" textAnchor="end">{formatAmount(max)}</text><text x="46" y="123" textAnchor="end">{formatAmount((max+min)/2)}</text><text x="46" y="194" textAnchor="end">{formatAmount(min)}</text>
+      <path d={path}/><circle cx={coordinates[coordinates.length-1].x} cy={coordinates[coordinates.length-1].y} r="4"/>
+      <text x="54" y="222">{first.date}</text><text x="494" y="222" textAnchor="middle">{points[Math.floor((points.length-1)/2)].date}</text><text x="934" y="222" textAnchor="end">{last.date}</text>
+      {active&&activeCoord&&<g className="chart-hover-detail" pointerEvents="none"><line x1={activeCoord.x} y1="40" x2={activeCoord.x} y2="190"/><circle cx={activeCoord.x} cy={activeCoord.y} r="6"/><rect x={Math.max(58,Math.min(770,activeCoord.x-86))} y={Math.max(4,activeCoord.y-48)} width="172" height="38" rx="6"/><text x={Math.max(144,Math.min(856,activeCoord.x))} y={Math.max(19,activeCoord.y-32)} textAnchor="middle">{active.date} · {formatAmount(active.value)} {currency}</text></g>}
+      <rect x="54" y="40" width="880" height="154" fill="transparent" style={{cursor:"crosshair"}}/>
     </svg>
-    <div className="history-chart-foot"><span>Source : {sourceUrl?<a href={sourceUrl} target="_blank" rel="noreferrer">jeu de données public</a>:"non renseignée"}</span><span>Relevé source : {checkedAt??"n.c."}</span></div>
-    <p>Taux annuels nets des frais de gestion du contrat et bruts des prélèvements sociaux, selon la définition du jeu de données. Le graphique concerne le fonds euros, pas les unités de compte.</p>
+    <div className="history-chart-foot"><span>Source : {history.source?.url?<a href={history.source.url} target="_blank" rel="noreferrer">{history.source.provider??"Amundi Épargne Salariale"}</a>:"Amundi Épargne Salariale"}</span></div>
+    <p>Les points affichés correspondent à des VL observées ; l'échantillonnage ne modifie pas les valeurs sources. La courbe représente une variation de VL, pas nécessairement la performance totale officielle.</p>
   </section>;
 }
 
 function AssuranceSnapshotChart({ title, history }: { title:string; history:AssuranceHistoryResponse }) {
-  const [windowDays, setWindowDays] = useState<7|30|365>(30);
-  const years = [...new Set((history.observations??[]).map(item=>item.year))].sort((a,b)=>a-b);
-  const [selectedYear,setSelectedYear] = useState<number|null>(null);
-  const year = selectedYear!==null && years.includes(selectedYear) ? selectedYear : (years[years.length-1]??null);
-  const cutoff = Date.now()-windowDays*86400000;
-  const points = (history.observations??[])
-    .filter(item=>item.year===year && Date.parse(item.collectedAt)>=cutoff)
-    .sort((a,b)=>a.collectedAt.localeCompare(b.collectedAt));
-  if (!history.observations?.length) return <div className="history-empty">{history.message??"Aucune collecte historique enregistrée pour ce contrat. La première apparaîtra après activation de la base D1."}</div>;
-  const values=points.map(item=>item.ratePct);
-  const min=Math.min(...values), max=Math.max(...values), range=max-min||Math.max(Math.abs(max)*0.01,0.01);
-  const coords=points.map((item,index)=>({x:34+(points.length===1?460:index/(points.length-1)*920),y:184-((item.ratePct-min)/range)*142}));
-  const path=coords.map((p,index)=>(index===0?"M":"L")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ");
-  const last=points[points.length-1];
+  const [windowDays,setWindowDays]=useState<7|30|365>(30);
+  const years=[...new Set((history.observations??[]).map(item=>item.year))].sort((a,b)=>a-b);
+  const [selectedYear,setSelectedYear]=useState<number|null>(null),[hoverIndex,setHoverIndex]=useState<number|null>(null);
+  const year=selectedYear!==null&&years.includes(selectedYear)?selectedYear:(years[years.length-1]??null);
+  const cutoff=Date.now()-windowDays*86400000;
+  const points=(history.observations??[]).filter(item=>item.year===year&&Date.parse(item.collectedAt)>=cutoff).sort((a,b)=>a.collectedAt.localeCompare(b.collectedAt));
+  if(!history.observations?.length)return <div className="history-empty">{history.message??"Aucune collecte historique enregistrée pour ce contrat. La première apparaîtra après activation de la base D1."}</div>;
+  const values=points.map(item=>item.ratePct),min=values.length?Math.min(...values):0,max=values.length?Math.max(...values):1,range=max-min||Math.max(Math.abs(max)*0.01,0.01);
+  const coords=points.map((item,index)=>({x:54+(points.length===1?440:index/(points.length-1)*880),y:184-((item.ratePct-min)/range)*132}));
+  const path=coords.map((p,index)=>(index===0?"M":"L")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" "),last=points[points.length-1];
+  const activeIndex=hoverIndex===null?null:Math.min(hoverIndex,points.length-1),active=activeIndex===null?null:points[activeIndex],activeCoord=activeIndex===null?null:coords[activeIndex];
+  const nearest=(event:PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*980;let best=0,distance=Infinity;coords.forEach((point,index)=>{const d=Math.abs(point.x-x);if(d<distance){distance=d;best=index;}});setHoverIndex(best);};
   return <section className="history-chart-panel">
-    <div className="history-chart-heading"><div><strong>{title} · archives InvestPilot</strong><small>{points.length} collecte(s) sur {windowDays===7?"7 jours":windowDays===30?"30 jours":"365 jours"} · taux source de {year??"—"}</small></div><div className="history-chart-current"><strong>{last?last.ratePct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</strong><small>{last?"Dernière valeur archivée":"Aucune observation sur cette période"}</small></div></div>
-    <div className="insurance-period-switch" aria-label="Période de l'historique">{([7,30,365] as const).map(days=><button key={days} className={windowDays===days?"active":""} onClick={()=>setWindowDays(days)}>{days===7?"Semaine":days===30?"Mois":"Année"}</button>)}
-      <select aria-label="Année de rendement archivée" value={year??""} onChange={event=>setSelectedYear(Number(event.target.value))}>{years.map(item=><option key={item} value={item}>{item}</option>)}</select>
-    </div>
-    {points.length>0?<svg className="history-line-chart" viewBox="0 0 980 220" role="img" aria-label={"Historique des collectes du taux "+year+" pour "+title}>
-      <line x1="34" y1="42" x2="954" y2="42"/><line x1="34" y1="113" x2="954" y2="113"/><line x1="34" y1="184" x2="954" y2="184"/>
-      <path d={path}/><circle cx={coords[coords.length-1].x} cy={coords[coords.length-1].y} r="4"/>
-      <text x="34" y="207">{points[0].collectedDate}</text><text x="954" y="207" textAnchor="end">{last.collectedDate}</text>
-      <text x="34" y="28">{max.toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text><text x="34" y="200">{min.toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text>
+    <div className="history-chart-heading"><div><strong>{title} · archives InvestPilot</strong><small>{points.length} collecte(s) sur {windowDays===7?"7 jours":windowDays===30?"30 jours":"365 jours"} · taux source de {year??"—"} · survoler pour le détail</small></div><div className="history-chart-current"><strong>{last?last.ratePct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</strong><small>{last?"Dernière valeur archivée":"Aucune observation sur cette période"}</small></div></div>
+    <div className="insurance-period-switch" aria-label="Période de l'historique">{([7,30,365] as const).map(days=><button key={days} className={windowDays===days?"active":""} onClick={()=>{setHoverIndex(null);setWindowDays(days);}}>{days===7?"Semaine":days===30?"Mois":"Année"}</button>)}<select aria-label="Année de rendement archivée" value={year??""} onChange={event=>{setHoverIndex(null);setSelectedYear(Number(event.target.value));}}>{years.map(item=><option key={item} value={item}>{item}</option>)}</select></div>
+    {points.length>0?<svg className="history-line-chart" viewBox="0 0 980 220" role="img" aria-label={"Historique des collectes du taux "+year+" pour "+title+" ; dates en abscisse et taux en pourcentage en ordonnée"} onPointerMove={nearest} onPointerLeave={()=>setHoverIndex(null)}>
+      <line x1="54" y1="42" x2="934" y2="42"/><line x1="54" y1="113" x2="934" y2="113"/><line x1="54" y1="184" x2="934" y2="184"/>
+      <text x="46" y="46" textAnchor="end">{max.toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text><text x="46" y="117" textAnchor="end">{((max+min)/2).toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text><text x="46" y="188" textAnchor="end">{min.toLocaleString("fr-FR",{maximumFractionDigits:3})} %</text>
+      <path d={path}/><circle cx={coords[coords.length-1]?.x??54} cy={coords[coords.length-1]?.y??184} r="4"/>
+      {points.length>0&&<><text x="54" y="207">{points[0].collectedDate}</text><text x="494" y="207" textAnchor="middle">{points[Math.floor((points.length-1)/2)].collectedDate}</text><text x="934" y="207" textAnchor="end">{last.collectedDate}</text></>}
+      {active&&activeCoord&&<g className="chart-hover-detail" pointerEvents="none"><line x1={activeCoord.x} y1="35" x2={activeCoord.x} y2="184"/><circle cx={activeCoord.x} cy={activeCoord.y} r="6"/><rect x={Math.max(58,Math.min(770,activeCoord.x-86))} y={Math.max(2,activeCoord.y-45)} width="172" height="36" rx="6"/><text x={Math.max(144,Math.min(856,activeCoord.x))} y={Math.max(17,activeCoord.y-30)} textAnchor="middle">{active.collectedDate} · {active.ratePct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} %</text></g>}
+      <rect x="54" y="35" width="880" height="154" fill="transparent" style={{cursor:"crosshair"}}/>
     </svg>:<div className="history-empty">Aucune collecte sur cette période. Élargis l'horizon ou attends les prochaines collectes quotidiennes.</div>}
     <div className="history-chart-foot"><span>Source : {last?.sourceUrl?<a href={last.sourceUrl} target="_blank" rel="noreferrer">source du taux publié</a>:"non renseignée"}</span><span>Dernière collecte : {last?new Date(last.collectedAt).toLocaleString("fr-FR"):"n.c."}</span></div>
     <p>{history.methodology??"Snapshots des taux annuels publiés, archivés à chaque collecte. Une ligne stable signifie que le taux annuel publié n'a pas changé ; ce graphique n'est pas un rendement quotidien du placement."}</p>
@@ -441,6 +439,9 @@ function App() {
   const [assuranceHistoryBySlug,setAssuranceHistoryBySlug]=useState<Record<string,AssuranceHistoryResponse>>({});
   const [assuranceHistoryLoadingBySlug,setAssuranceHistoryLoadingBySlug]=useState<Record<string,boolean>>({});
   const [assuranceHistoryErrorBySlug,setAssuranceHistoryErrorBySlug]=useState<Record<string,string>>({});
+  const [fcpeHistoryByIsin,setFcpeHistoryByIsin]=useState<Record<string,FcpeHistoryResponse>>({});
+  const [fcpeHistoryLoadingIsin,setFcpeHistoryLoadingIsin]=useState<string|null>(null);
+  const [fcpeHistoryOpenIsin,setFcpeHistoryOpenIsin]=useState<string|null>(null);
   const loadFx = async () => { setFxLoading(true); setFxError(null); try { const response = await fetch("/api/market/fx", {headers:{Accept:"application/json"}}); const data = await response.json(); if (!response.ok) throw new Error("Source BCE indisponible"); setFxData(data); } catch (error) { setFxError(error instanceof Error ? error.message : "Source BCE indisponible"); } finally { setFxLoading(false); } };
   useEffect(() => { void refreshAll(); }, []);
   useEffect(() => { localStorage.setItem("investpilot.manualEtfs", JSON.stringify(manualProducts)); }, [manualProducts]);
@@ -598,6 +599,25 @@ function App() {
     setHistoryOpenIsin(product.isin);
     if (!historyByIsin[product.isin]) void loadEtfHistory(product);
   };
+  const loadFcpeHistory = async (isin: string) => {
+    setFcpeHistoryLoadingIsin(isin);
+    try {
+      const response = await fetch("/api/fcpe/history?isin=" + encodeURIComponent(isin), { headers: { Accept: "application/json" } });
+      const data = await response.json() as FcpeHistoryResponse;
+      setFcpeHistoryByIsin(current => ({
+        ...current,
+        [isin]: response.ok ? data : { ...data, status: data.status || "source_unavailable" }
+      }));
+    } catch (error) {
+      setFcpeHistoryByIsin(current => ({
+        ...current,
+        [isin]: { status: "source_unavailable", isin, message: error instanceof Error ? error.message : "Historique Amundi indisponible." }
+      }));
+    } finally {
+      setFcpeHistoryLoadingIsin(null);
+    }
+  };
+
   const loadEsmaReference = async (isin: string) => {
     if (esmaReferenceByIsin[isin] || esmaReferenceLoadingByIsin[isin]) return;
     setEsmaReferenceLoadingByIsin(current => ({ ...current, [isin]: true }));
@@ -946,9 +966,14 @@ function App() {
       {page==="epargne-salariale"&&<section className="catalog-page">
         <div className="catalog-intro"><div><span className="eyebrow">PEE · PER COLLECTIF · FCPE</span><h2>Un univers distinct des ETF et de l’assurance-vie.</h2><p>Référentiel Amundi et CIES, avec identification par ISIN et catégorie de part. Le catalogue est partiel : il ne prétend pas couvrir tous les supports de tous les teneurs de compte.</p></div><div className="catalog-count"><BriefcaseBusiness size={19}/><span><strong>{salarySeed.products.length} parts / ISIN référencés</strong><small>Sources publiques · couverture partielle</small></span></div></div>
         <div className="salary-intro-grid"><article><span className="eyebrow">DISPOSITIFS</span><strong>PEE / PEI</strong><p>Plans d’épargne entreprise et interentreprises.</p></article><article><span className="eyebrow">RETRAITE COLLECTIVE</span><strong>PERECO / PERCO</strong><p>Supports accessibles dans les plans collectifs.</p></article><article><span className="eyebrow">FORME DES FONDS</span><strong>FCPE et autres fonds</strong><p>Parts et catégories conservées séparément par ISIN.</p></article></div>
-        <div className="salary-source-note"><Database size={18}/><div><strong>Référentiel Amundi / CIES : couverture partielle</strong><p>{salarySeed.coverageNote} Les identités et catégories sont rapprochées du registre CIES 2024 et, pour certaines lignes, de la documentation produit Amundi. VL, performances et frais ne sont pas importés sans valeur datée et vérifiable.</p><a href="https://www.amundi-ee.com/epargnant" target="_blank" rel="noreferrer">Amundi Épargne Salariale</a> · <a href="https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf" target="_blank" rel="noreferrer">Registre des fonds labellisés CIES 2024</a></div></div>
+        <div className="salary-source-note"><Database size={18}/><div><strong>Référentiel Amundi / CIES : couverture partielle</strong><p>{salarySeed.coverageNote} Les identités et catégories sont rapprochées du registre CIES 2024 et, pour certaines lignes, de la documentation produit Amundi. Les VL ne sont pas préchargées : utilisez « Charger la VL Amundi » pour interroger la source officielle par ISIN. La fraîcheur est affichée séparément ; une VL ancienne reste signalée comme telle. Les performances et frais restent non importés tant qu'ils ne sont pas vérifiés.</p><a href="https://www.amundi-ee.com/epargnant" target="_blank" rel="noreferrer">Amundi Épargne Salariale</a> · <a href="https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf" target="_blank" rel="noreferrer">Registre des fonds labellisés CIES 2024</a></div></div>
         <div className="catalog-summary"><div><strong>{salarySeed.products.length} parts / ISIN référencés</strong><span> · Référentiel partiel, non exhaustif</span></div><span className="data-status warning"><i/>Catalogue partiel</span></div>
-        <div className="salary-table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>VL</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{salarySeed.products.map(fund=><tr key={fund.isin}><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? `Part ${fund.shareClass}` : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? `${fund.riskLevel}/7` : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non importée"}</td><td>{fund.performance ?? "Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>)}</tbody></table></div>
+        <div className="salary-table-wrap"><table className="data-table"><thead><tr><th>Fonds / part</th><th>ISIN</th><th>Classe d’actifs</th><th>Risque</th><th>Solidaire</th><th>Dernière VL Amundi</th><th>Performance</th><th>Sources</th></tr></thead><tbody>{salarySeed.products.map(fund=>{
+          const history=fcpeHistoryByIsin[fund.isin];
+          const isLoading=fcpeHistoryLoadingIsin===fund.isin;
+          return <Fragment key={fund.isin}><tr><td><strong>{fund.name}</strong><small>{fund.legalForm} · {fund.shareClass ? "Part " + fund.shareClass : "Catégorie à confirmer"} · Amundi</small></td><td>{fund.isin}</td><td>{fund.assetClass}</td><td>{fund.riskLevel != null ? fund.riskLevel + "/7" : "Non communiqué"}</td><td>{fund.solidarity === true ? "Oui" : fund.solidarity === false ? "Non" : "Non précisé"}</td><td>{history?.status==="ok" ? <><strong>{formatAmount(history.latestNav)} {history.currency}</strong><small>{history.latestNavDate} · {history.freshness==="fresh"?"VL récente":"VL ancienne"} · {history.latestNavAgeDays} j</small></> : fund.nav !== null && fund.nav !== undefined ? formatAmount(fund.nav) : "Non chargée"}<button className="text-button" type="button" disabled={fcpeHistoryLoadingIsin!==null} onClick={()=>void loadFcpeHistory(fund.isin)}>{isLoading?"Chargement…":history?.status==="ok"?"Actualiser la VL":"Charger la VL Amundi"}</button>{history?.status==="ok"&&<button className="text-button" type="button" onClick={()=>setFcpeHistoryOpenIsin(current=>current===fund.isin?null:fund.isin)}>{fcpeHistoryOpenIsin===fund.isin?"Masquer l'historique":"Voir l'historique"}</button>}{history&&history.status!=="ok"&&<small>{history.reason??history.message??history.status}</small>}</td><td>{history?.status==="ok" && history.performances?.oneYear ? <><strong>{history.performances.oneYear.cumulativePct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} % / 1 an</strong><small>Du {history.performances.oneYear.startDate} au {history.performances.oneYear.endDate} · calcul InvestPilot</small></> : fund.performance ?? "Non importée"}</td><td>{fund.source.productPage && <><a href={fund.source.productPage} target="_blank" rel="noreferrer">Fiche Amundi</a> · </>}{fund.source.factsheet && <><a href={fund.source.factsheet} target="_blank" rel="noreferrer">Reporting</a> · </>}{fund.source.keyInformationDocument && <><a href={fund.source.keyInformationDocument} target="_blank" rel="noreferrer">DIC</a> · </>}{fund.source.identityEvidence && <a href={fund.source.identityEvidence} target="_blank" rel="noreferrer">Preuve identité</a>}</td></tr>{fcpeHistoryOpenIsin===fund.isin&&history?.status==="ok"&&<tr><td colSpan={8}><FcpeHistoryChart history={history}/></td></tr>}</Fragment>;
+        })}</tbody></table></div>
+        <p className="catalog-footnote">Fraîcheur InvestPilot : une VL est signalée « récente » si elle date de 30 jours calendaires maximum à la collecte ; au-delà, l'historique reste consultable mais la VL est signalée ancienne. Ce seuil est une règle de prudence de l'application, pas une fréquence de publication garantie par Amundi.</p>
       </section>}
 
       {page==="portfolio"&&<section className="portfolio-page">

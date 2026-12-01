@@ -1,0 +1,3131 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-30T19:41:15.330Z",
+  "provider": "Amundi Épargne Salariale",
+  "source": "https://funds.amundi-ee.com/product-services/fdr/share/v3/isin/{ISIN}",
+  "sourcePortals": [
+    "amundi-ee.com",
+    "ca-els.com"
+  ],
+  "freshnessRule": "VL récente si la date de la dernière observation est à 30 jours ou moins de la date de collecte ; sinon historique vérifié mais VL ancienne.",
+  "total": 68,
+  "coverage": {
+    "verified": 63,
+    "fresh": 60,
+    "stale": 3,
+    "unavailable": 0,
+    "unverified": 5
+  },
+  "products": [
+    {
+      "isin": "QS0009206960",
+      "status": "verified",
+      "label": "Amundi Actions Duo ESR - F (C)",
+      "shareCode": "212659",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 109.35,
+      "latestNavDate": "2026-11-25",
+      "latestNavAgeDays": 5,
+      "freshness": "fresh",
+      "firstNavDate": "2025-12-16",
+      "observationCount": 233,
+      "duplicateRowsRemoved": 0,
+      "performances": {
+        "oneYear": null,
+        "threeYears": null,
+        "fiveYears": null
+      }
+    },
+    {
+      "isin": "QS0009046184",
+      "status": "verified",
+      "label": "AMUNDI ACTIONS FRANCE ESR - F (C)",
+      "shareCode": "2209",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 36.82,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 12,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 3.77677565,
+          "annualizedPct": 3.77933171,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 21.43799472,
+          "annualizedPct": 6.68692669,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 36.67409057,
+          "annualizedPct": 6.44506744,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009051192",
+      "status": "verified",
+      "label": "AMUNDI ACTIONS IMMOBILIER MONDE ESR - F (C)",
+      "shareCode": "2761",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 12.64,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 8,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 3.26797386,
+          "annualizedPct": 3.27018016,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 12.35555556,
+          "annualizedPct": 3.95865628,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": -13.23448655,
+          "annualizedPct": -2.79810246,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0000109767",
+      "status": "verified",
+      "label": "AMUNDI ACTIONS INTERNATIONALES ESR - E (C)",
+      "shareCode": "34930",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 40.2,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2500,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 14.04255319,
+          "annualizedPct": 14.05250965,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 56.29860031,
+          "annualizedPct": 16.04745535,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 43.41776668,
+          "annualizedPct": 7.47491017,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009080175",
+      "status": "verified",
+      "label": "AMUNDI ACTIONS INTERNATIONALES ESR - F (C)",
+      "shareCode": "6776",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 39.64,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2500,
+      "duplicateRowsRemoved": 3,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 13.90804598,
+          "annualizedPct": 13.91790138,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 55.81761006,
+          "annualizedPct": 15.92832192,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 42.64123786,
+          "annualizedPct": 7.35832396,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009121664",
+      "status": "verified",
+      "label": "AMUNDI ACTIONS INTERNATIONALES ESR - P (C)",
+      "shareCode": "66909",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 19.02,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2019-08-01",
+      "observationCount": 1835,
+      "duplicateRowsRemoved": 3,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 12.74451689,
+          "annualizedPct": 12.75350249,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 51.19236884,
+          "annualizedPct": 14.77000791,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 35.66333809,
+          "annualizedPct": 6.28722798,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001B73",
+      "status": "verified",
+      "label": "AMUNDI ACTIONS INTERNATIONALES ESR - PER (C)",
+      "shareCode": "74051",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 39.68,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-21",
+      "observationCount": 1466,
+      "duplicateRowsRemoved": 4,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 13.92477749,
+          "annualizedPct": 13.93464545,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 55.85231736,
+          "annualizedPct": 15.93692655,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 42.73381295,
+          "annualizedPct": 7.37224959,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001B81",
+      "status": "unverified",
+      "expectedName": "AMUNDI ACTIONS INTERNATIONALES ESR - PER CA",
+      "expectedShareClass": "PER CA",
+      "reason": "ISIN absent de la réponse Amundi.",
+      "label": null,
+      "fallbackPortalAttempted": "ca-els.com",
+      "fallbackReason": "ISIN absent de la réponse Amundi."
+    },
+    {
+      "isin": "QS0009116219",
+      "status": "verified",
+      "label": "AMUNDI CONVICTIONS ESR - F (C)",
+      "shareCode": "47121",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 223.25,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-02",
+      "observationCount": 757,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 6.99736401,
+          "annualizedPct": 7.00217203,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-24",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1099,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 3,
+          "cumulativePct": 34.05187943,
+          "annualizedPct": 10.22953498,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 21.34471138,
+          "annualizedPct": 3.94340213,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001AJ3",
+      "status": "verified",
+      "label": "AMUNDI EQUILIBRE GLOBAL SOLIDAIRE ESR - PER (C)",
+      "shareCode": "74053",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 137.2,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-21",
+      "observationCount": 1467,
+      "duplicateRowsRemoved": 5,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 4.96519012,
+          "annualizedPct": 4.96856953,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 27.34360497,
+          "annualizedPct": 8.38861824,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 19.80440098,
+          "annualizedPct": 3.67828138,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001CZ5",
+      "status": "verified",
+      "label": "AMUNDI HARMONIE ESR - PER (C)",
+      "shareCode": "74583",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 16.8,
+      "latestNavDate": "2026-11-26",
+      "latestNavAgeDays": 4,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-28",
+      "observationCount": 1461,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-26",
+          "endDate": "2026-11-26",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-26",
+          "targetGapDays": 0,
+          "cumulativePct": 1.02224895,
+          "annualizedPct": 1.02293157,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-24",
+          "endDate": "2026-11-26",
+          "elapsedDays": 1098,
+          "targetDate": "2023-11-26",
+          "targetGapDays": 2,
+          "cumulativePct": 16.26297578,
+          "annualizedPct": 5.14016739,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-26",
+          "elapsedDays": 1826,
+          "targetDate": "2021-11-26",
+          "targetGapDays": 0,
+          "cumulativePct": 5.32915361,
+          "annualizedPct": 1.04393334,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001D06",
+      "status": "verified",
+      "label": "AMUNDI HARMONIE ESR - RP ASS (C)",
+      "shareCode": "74584",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 98.97,
+      "latestNavDate": "2026-11-26",
+      "latestNavAgeDays": 4,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-28",
+      "observationCount": 881,
+      "duplicateRowsRemoved": 0,
+      "performances": {
+        "oneYear": null,
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-24",
+          "endDate": "2026-11-26",
+          "elapsedDays": 1098,
+          "targetDate": "2023-11-26",
+          "targetGapDays": 2,
+          "cumulativePct": 585.86278586,
+          "annualizedPct": 89.74434182,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-26",
+          "elapsedDays": 1826,
+          "targetDate": "2021-11-26",
+          "targetGapDays": 0,
+          "cumulativePct": 520.5015674,
+          "annualizedPct": 44.06783427,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009123918",
+      "status": "verified",
+      "label": "AMUNDI HORIZON LONG TERME ESR - E (C)",
+      "shareCode": "71127",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 98.65,
+      "latestNavDate": "2026-11-26",
+      "latestNavAgeDays": 4,
+      "freshness": "fresh",
+      "firstNavDate": "2021-12-03",
+      "observationCount": 453,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-21",
+          "endDate": "2026-11-26",
+          "elapsedDays": 370,
+          "targetDate": "2025-11-26",
+          "targetGapDays": 5,
+          "cumulativePct": -0.04053096,
+          "annualizedPct": -0.04000991,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-24",
+          "endDate": "2026-11-26",
+          "elapsedDays": 1098,
+          "targetDate": "2023-11-26",
+          "targetGapDays": 2,
+          "cumulativePct": 11.98773981,
+          "annualizedPct": 3.83798157,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": null
+      }
+    },
+    {
+      "isin": "QS0009123926",
+      "status": "verified",
+      "label": "AMUNDI HORIZON LONG TERME ESR - F (C)",
+      "shareCode": "71128",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 99.77,
+      "latestNavDate": "2026-11-26",
+      "latestNavAgeDays": 4,
+      "freshness": "fresh",
+      "firstNavDate": "2020-08-21",
+      "observationCount": 518,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-21",
+          "endDate": "2026-11-26",
+          "elapsedDays": 370,
+          "targetDate": "2025-11-26",
+          "targetGapDays": 5,
+          "cumulativePct": -0.4887293,
+          "annualizedPct": -0.48246035,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-24",
+          "endDate": "2026-11-26",
+          "elapsedDays": 1098,
+          "targetDate": "2023-11-26",
+          "targetGapDays": 2,
+          "cumulativePct": 10.6097561,
+          "annualizedPct": 3.41120502,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-26",
+          "elapsedDays": 1826,
+          "targetDate": "2021-11-26",
+          "targetGapDays": 0,
+          "cumulativePct": -3.33301037,
+          "annualizedPct": -0.67574959,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009109305",
+      "status": "verified",
+      "label": "AMUNDI LABEL ACTIONS EUROLAND ESR - E2",
+      "shareCode": "33150",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 341.34,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 3,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 9.74504067,
+          "annualizedPct": 9.75182102,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 49.46142394,
+          "annualizedPct": 14.33044856,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 56.62108837,
+          "annualizedPct": 9.3838613,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009084227",
+      "status": "verified",
+      "label": "AMUNDI LABEL ACTIONS EUROLAND ESR - F (C)",
+      "shareCode": "3865",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 392.63,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 9,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 9.63643471,
+          "annualizedPct": 9.64313623,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 49.01134768,
+          "annualizedPct": 14.21559984,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 55.83647549,
+          "annualizedPct": 9.27409391,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001DY6",
+      "status": "verified",
+      "label": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - ASSUREUR (C)",
+      "shareCode": "74225",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 309.05,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 8.60626933,
+          "annualizedPct": 8.61222663,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 42.78783959,
+          "annualizedPct": 12.60324872,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 47.46158985,
+          "annualizedPct": 8.07400382,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009106004",
+      "status": "verified",
+      "label": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - E",
+      "shareCode": "25306",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 318.42,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 3,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 9.14138817,
+          "annualizedPct": 9.14773125,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 44.09448819,
+          "annualizedPct": 12.9455977,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 49.64049062,
+          "annualizedPct": 8.39137717,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009081488",
+      "status": "verified",
+      "label": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - F",
+      "shareCode": "6895",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 312.42,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 8,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 9.03189782,
+          "annualizedPct": 9.03816182,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 43.66119465,
+          "annualizedPct": 12.83230269,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 48.89196016,
+          "annualizedPct": 8.28276745,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001DW0",
+      "status": "verified",
+      "label": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - PER (C)",
+      "shareCode": "74223",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 311.62,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1450,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 8.07380176,
+          "annualizedPct": 8.07937695,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 42.82702356,
+          "annualizedPct": 12.61354544,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 48.34809102,
+          "annualizedPct": 8.20357919,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001DX8",
+      "status": "unverified",
+      "expectedName": "AMUNDI LABEL ACTIONS SOLIDAIRE ESR - PER CA",
+      "expectedShareClass": "PER CA",
+      "reason": "ISIN absent de la réponse Amundi.",
+      "label": null,
+      "fallbackPortalAttempted": "ca-els.com",
+      "fallbackReason": "ISIN absent de la réponse Amundi."
+    },
+    {
+      "isin": "FR0014001CC4",
+      "status": "verified",
+      "label": "AMUNDI LABEL DYNAMIQUE ESR - ASSUREUR (C)",
+      "shareCode": "74153",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 379.85,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 7.61232931,
+          "annualizedPct": 7.61757474,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 37.79656098,
+          "annualizedPct": 11.2759353,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 31.11839834,
+          "annualizedPct": 5.56563968,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009109313",
+      "status": "verified",
+      "label": "AMUNDI LABEL DYNAMIQUE ESR - E2",
+      "shareCode": "33131",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 320.09,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 5,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 8.58606418,
+          "annualizedPct": 8.59200696,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 41.5763634,
+          "annualizedPct": 12.28396424,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 37.64351752,
+          "annualizedPct": 6.59557849,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009080753",
+      "status": "verified",
+      "label": "AMUNDI LABEL DYNAMIQUE ESR - F",
+      "shareCode": "6891",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 388.73,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 4,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 7.9355824,
+          "annualizedPct": 7.94105867,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 39.05065102,
+          "annualizedPct": 11.61240759,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 33.57960208,
+          "annualizedPct": 5.9588386,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001CD2",
+      "status": "verified",
+      "label": "AMUNDI LABEL DYNAMIQUE ESR - PER (C)",
+      "shareCode": "74088",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 389.97,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 0,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 7.93224655,
+          "annualizedPct": 7.93772044,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 39.04656636,
+          "annualizedPct": 11.61131497,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 33.58796931,
+          "annualizedPct": 5.96016542,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001BC6",
+      "status": "verified",
+      "label": "AMUNDI LABEL EQUILIBRE ESR - ASSUREUR (C)",
+      "shareCode": "74152",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 320.06,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 3,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 4.49232778,
+          "annualizedPct": 4.49537851,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 27.60545411,
+          "annualizedPct": 8.46283995,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 17.31974634,
+          "annualizedPct": 3.24481319,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009109321",
+      "status": "verified",
+      "label": "AMUNDI LABEL EQUILIBRE ESR - E2",
+      "shareCode": "33130",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 241.96,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 5.12230091,
+          "annualizedPct": 5.12578985,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 29.92536111,
+          "annualizedPct": 9.11602959,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 20.30628481,
+          "annualizedPct": 3.76496447,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009080746",
+      "status": "verified",
+      "label": "AMUNDI LABEL EQUILIBRE ESR - F",
+      "shareCode": "6892",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 320.32,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2500,
+      "duplicateRowsRemoved": 4,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 4.64895946,
+          "annualizedPct": 4.6521189,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 28.18440114,
+          "annualizedPct": 8.62658403,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 17.62632197,
+          "annualizedPct": 3.29869274,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001BB8",
+      "status": "verified",
+      "label": "AMUNDI LABEL EQUILIBRE ESR - PER (C)",
+      "shareCode": "74087",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 322.39,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 4,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 4.64829422,
+          "annualizedPct": 4.65145321,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 28.25317261,
+          "annualizedPct": 8.64600193,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 18.16948904,
+          "annualizedPct": 3.39387713,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001A58",
+      "status": "verified",
+      "label": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - ASSUREUR (C)",
+      "shareCode": "74222",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 186.17,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 2.97013274,
+          "annualizedPct": 2.97213509,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 22.25505647,
+          "annualizedPct": 6.92560374,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 14.71440015,
+          "annualizedPct": 2.78232754,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009106038",
+      "status": "verified",
+      "label": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - E",
+      "shareCode": "25303",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 194.14,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 3.4806247,
+          "annualizedPct": 3.48297698,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 24.09869599,
+          "annualizedPct": 7.46028008,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 17.61071061,
+          "annualizedPct": 3.29595182,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009079318",
+      "status": "verified",
+      "label": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - F",
+      "shareCode": "3119",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 190.49,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 6,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 3.38109194,
+          "annualizedPct": 3.38337586,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 23.72694206,
+          "annualizedPct": 7.35289566,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 17.03016526,
+          "annualizedPct": 3.19381681,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001A66",
+      "status": "verified",
+      "label": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - PER (C)",
+      "shareCode": "74086",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 190.57,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 0,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 3.37962461,
+          "annualizedPct": 3.38190752,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 23.73068433,
+          "annualizedPct": 7.35397772,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 17.02898551,
+          "annualizedPct": 3.19360884,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001A74",
+      "status": "unverified",
+      "expectedName": "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - PER CA",
+      "expectedShareClass": "PER CA",
+      "reason": "ISIN absent de la réponse Amundi.",
+      "label": null,
+      "fallbackPortalAttempted": "ca-els.com",
+      "fallbackReason": "ISIN absent de la réponse Amundi."
+    },
+    {
+      "isin": "FR0014001AL9",
+      "status": "verified",
+      "label": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - ASSUREUR  (C)",
+      "shareCode": "74206",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 14.5,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 0.90466249,
+          "annualizedPct": 0.90526625,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 9.35143288,
+          "annualizedPct": 3.02396852,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 4.39164867,
+          "annualizedPct": 0.86292122,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009102326",
+      "status": "verified",
+      "label": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - E (C)",
+      "shareCode": "22213",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 14.85,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 0,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 1.43442623,
+          "annualizedPct": 1.43538605,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 11.06955871,
+          "annualizedPct": 3.56060288,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 6.10705022,
+          "annualizedPct": 1.1921047,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009102334",
+      "status": "verified",
+      "label": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - F (C)",
+      "shareCode": "22210",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 14.58,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 3,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 1.32036136,
+          "annualizedPct": 1.32124436,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 10.70615034,
+          "annualizedPct": 3.44756096,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 5.55503269,
+          "annualizedPct": 1.08664082,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001AM7",
+      "status": "verified",
+      "label": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - PER (C)",
+      "shareCode": "74052",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 14.66,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 0,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 1.24309392,
+          "annualizedPct": 1.24392493,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 10.64150943,
+          "annualizedPct": 3.42742783,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 5.61959654,
+          "annualizedPct": 1.09899861,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001AN5",
+      "status": "unverified",
+      "expectedName": "AMUNDI LABEL HARMONIE SOLIDAIRE ESR - PER CA",
+      "expectedShareClass": "PER CA",
+      "reason": "ISIN absent de la réponse Amundi.",
+      "label": null,
+      "fallbackPortalAttempted": "ca-els.com",
+      "fallbackReason": "ISIN absent de la réponse Amundi."
+    },
+    {
+      "isin": "FR0014001D71",
+      "status": "verified",
+      "label": "AMUNDI LABEL MODERATO ESR - ASSUREUR (C)",
+      "shareCode": "74313",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 228.09,
+      "latestNavDate": "2026-02-24",
+      "latestNavAgeDays": 279,
+      "freshness": "stale",
+      "firstNavDate": "2021-01-26",
+      "observationCount": 1274,
+      "duplicateRowsRemoved": 3,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-02-24",
+          "endDate": "2026-02-24",
+          "elapsedDays": 365,
+          "targetDate": "2025-02-24",
+          "targetGapDays": 0,
+          "cumulativePct": 2.62305408,
+          "annualizedPct": 2.62481947,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-02-24",
+          "endDate": "2026-02-24",
+          "elapsedDays": 1096,
+          "targetDate": "2023-02-24",
+          "targetGapDays": 0,
+          "cumulativePct": 10.42312161,
+          "annualizedPct": 3.35935045,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-02-24",
+          "endDate": "2026-02-24",
+          "elapsedDays": 1826,
+          "targetDate": "2021-02-24",
+          "targetGapDays": 0,
+          "cumulativePct": 6.12786153,
+          "annualizedPct": 1.19673107,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009067370",
+      "status": "verified",
+      "label": "AMUNDI LABEL MODERATO ESR - F (C)",
+      "shareCode": "2872",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 231.02,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 11,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 1.0718817,
+          "annualizedPct": 1.07259765,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 10.72661043,
+          "annualizedPct": 3.45393185,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 7.71167475,
+          "annualizedPct": 1.49619808,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001D55",
+      "status": "verified",
+      "label": "AMUNDI LABEL MODERATO ESR - PER (C)",
+      "shareCode": "74311",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 231.43,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-26",
+      "observationCount": 1464,
+      "duplicateRowsRemoved": 4,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 1.06996244,
+          "annualizedPct": 1.0706771,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 10.72675949,
+          "annualizedPct": 3.45397826,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 7.80733218,
+          "annualizedPct": 1.51421142,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001D63",
+      "status": "unverified",
+      "expectedName": "AMUNDI LABEL MODERATO ESR - PER CA",
+      "expectedShareClass": "PER CA",
+      "reason": "ISIN absent de la réponse Amundi.",
+      "label": null,
+      "fallbackPortalAttempted": "ca-els.com",
+      "fallbackReason": "ISIN absent de la réponse Amundi."
+    },
+    {
+      "isin": "QS0009106012",
+      "status": "verified",
+      "label": "AMUNDI LABEL MONETAIRE ESR - E",
+      "shareCode": "25269",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 1343.2002,
+      "latestNavDate": "2026-11-30",
+      "latestNavAgeDays": 0,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2502,
+      "duplicateRowsRemoved": 4,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-28",
+          "endDate": "2026-11-30",
+          "elapsedDays": 367,
+          "targetDate": "2025-11-30",
+          "targetGapDays": 2,
+          "cumulativePct": 2.20355457,
+          "annualizedPct": 2.19288726,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-30",
+          "endDate": "2026-11-30",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-30",
+          "targetGapDays": 0,
+          "cumulativePct": 8.70325981,
+          "annualizedPct": 2.82005985,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-30",
+          "endDate": "2026-11-30",
+          "elapsedDays": 1826,
+          "targetDate": "2021-11-30",
+          "targetGapDays": 0,
+          "cumulativePct": 11.83801741,
+          "annualizedPct": 2.26311626,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009109602",
+      "status": "verified",
+      "label": "AMUNDI LABEL MONETAIRE ESR - E2",
+      "shareCode": "34070",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 1104.9182,
+      "latestNavDate": "2026-11-30",
+      "latestNavAgeDays": 0,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2502,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-28",
+          "endDate": "2026-11-30",
+          "elapsedDays": 367,
+          "targetDate": "2025-11-30",
+          "targetGapDays": 2,
+          "cumulativePct": 2.20396742,
+          "annualizedPct": 2.19329809,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-30",
+          "endDate": "2026-11-30",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-30",
+          "targetGapDays": 0,
+          "cumulativePct": 8.70153828,
+          "annualizedPct": 2.81951719,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-30",
+          "endDate": "2026-11-30",
+          "elapsedDays": 1826,
+          "targetDate": "2021-11-30",
+          "targetGapDays": 0,
+          "cumulativePct": 11.83631619,
+          "annualizedPct": 2.26280511,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009080720",
+      "status": "verified",
+      "label": "AMUNDI LABEL MONETAIRE ESR - F",
+      "shareCode": "6731",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 1322.2004,
+      "latestNavDate": "2026-11-30",
+      "latestNavAgeDays": 0,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2502,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-28",
+          "endDate": "2026-11-30",
+          "elapsedDays": 367,
+          "targetDate": "2025-11-30",
+          "targetGapDays": 2,
+          "cumulativePct": 2.10133945,
+          "annualizedPct": 2.09117201,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-30",
+          "endDate": "2026-11-30",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-30",
+          "targetGapDays": 0,
+          "cumulativePct": 8.37840561,
+          "annualizedPct": 2.71755894,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-30",
+          "endDate": "2026-11-30",
+          "elapsedDays": 1826,
+          "targetDate": "2021-11-30",
+          "targetGapDays": 0,
+          "cumulativePct": 11.28133321,
+          "annualizedPct": 2.16109624,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009109339",
+      "status": "verified",
+      "label": "AMUNDI LABEL OBLIGATAIRE ESR - E2",
+      "shareCode": "33110",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 116.87,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 5,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": -1.94647202,
+          "annualizedPct": -1.94775255,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 7.18085106,
+          "annualizedPct": 2.33791653,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": -11.12547529,
+          "annualizedPct": -2.33029545,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009084201",
+      "status": "verified",
+      "label": "AMUNDI LABEL OBLIGATAIRE ESR - F",
+      "shareCode": "3864",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 150.57,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 5,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": -2.04918033,
+          "annualizedPct": -2.05052771,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 6.84785694,
+          "annualizedPct": 2.23185032,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": -11.57505285,
+          "annualizedPct": -2.42926705,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001CP6",
+      "status": "verified",
+      "label": "AMUNDI LABEL PRUDENCE ESR - ASSUREUR (C)",
+      "shareCode": "74221",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 237.46,
+      "latestNavDate": "2026-02-24",
+      "latestNavAgeDays": 279,
+      "freshness": "stale",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1275,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-02-24",
+          "endDate": "2026-02-24",
+          "elapsedDays": 365,
+          "targetDate": "2025-02-24",
+          "targetGapDays": 0,
+          "cumulativePct": 6.21757023,
+          "annualizedPct": 6.221827,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-02-24",
+          "endDate": "2026-02-24",
+          "elapsedDays": 1096,
+          "targetDate": "2023-02-24",
+          "targetGapDays": 0,
+          "cumulativePct": 19.99595735,
+          "annualizedPct": 6.2630582,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-02-24",
+          "endDate": "2026-02-24",
+          "elapsedDays": 1826,
+          "targetDate": "2021-02-24",
+          "targetGapDays": 0,
+          "cumulativePct": 9.89956958,
+          "annualizedPct": 1.90609326,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009106020",
+      "status": "verified",
+      "label": "AMUNDI LABEL PRUDENCE ESR - E",
+      "shareCode": "25292",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 247.69,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2500,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 1.81691125,
+          "annualizedPct": 1.81812928,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 18.89880952,
+          "annualizedPct": 5.93828506,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 4.62532736,
+          "annualizedPct": 0.90801734,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009109610",
+      "status": "verified",
+      "label": "AMUNDI LABEL PRUDENCE ESR - E2",
+      "shareCode": "34090",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 176.84,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 1.81943805,
+          "annualizedPct": 1.82065779,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 18.90002017,
+          "annualizedPct": 5.93864453,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 4.6266714,
+          "annualizedPct": 0.90827648,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009080738",
+      "status": "verified",
+      "label": "AMUNDI LABEL PRUDENCE ESR - F",
+      "shareCode": "6893",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 233.43,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 4,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 1.43837998,
+          "annualizedPct": 1.43934246,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 17.57328498,
+          "annualizedPct": 5.54323231,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 2.67880707,
+          "annualizedPct": 0.52988208,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR0014001CQ4",
+      "status": "verified",
+      "label": "AMUNDI LABEL PRUDENCE ESR - PER (C)",
+      "shareCode": "74220",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 233.75,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-25",
+      "observationCount": 1465,
+      "duplicateRowsRemoved": 0,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 1.43638257,
+          "annualizedPct": 1.43734371,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 17.56865506,
+          "annualizedPct": 5.54184724,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 2.69759677,
+          "annualizedPct": 0.53355952,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009119239",
+      "status": "verified",
+      "label": "AMUNDI LABEL TRESORERIE ESR - E (C)",
+      "shareCode": "51340",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 11.0834,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2017-07-04",
+      "observationCount": 2355,
+      "duplicateRowsRemoved": 4,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 2.16810162,
+          "annualizedPct": 2.16955759,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 9.29620243,
+          "annualizedPct": 3.00662504,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 12.54582195,
+          "annualizedPct": 2.39092125,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009083336",
+      "status": "verified",
+      "label": "AMUNDI LABEL TRESORERIE ESR - F (C)",
+      "shareCode": "6890",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 1338.7527,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 7,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 2.06615017,
+          "annualizedPct": 2.06753698,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 8.969372,
+          "annualizedPct": 2.90387387,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 11.98427112,
+          "annualizedPct": 2.28858429,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009130087",
+      "status": "verified",
+      "label": "AMUNDI IMPACT OBLIG VERTES ESR - F (C)",
+      "shareCode": "76612",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 92.3,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2022-03-22",
+      "observationCount": 1171,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": -2.6371308,
+          "annualizedPct": -2.63885954,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 5.99448783,
+          "annualizedPct": 1.95902289,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": null
+      }
+    },
+    {
+      "isin": "FR0014001A90",
+      "status": "verified",
+      "label": "AMUNDI OBLIGATAIRE DIVERSIFIE ESR - PER (C)",
+      "shareCode": "74023",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 150.99,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-26",
+      "observationCount": 1464,
+      "duplicateRowsRemoved": 3,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": -1.76317502,
+          "annualizedPct": -1.76433605,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 6.98646638,
+          "annualizedPct": 2.27602732,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": -9.59765298,
+          "annualizedPct": -1.99692135,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009200773",
+      "status": "verified",
+      "label": "AMUNDI OBLIGATAIRE DIVERSIFIE ESR - RP (C)",
+      "shareCode": "92703",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 98.27,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2025-06-24",
+      "observationCount": 360,
+      "duplicateRowsRemoved": 1,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": -2.20917504,
+          "annualizedPct": -2.21062644,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": null,
+        "fiveYears": null
+      }
+    },
+    {
+      "isin": "FR0014001AA2",
+      "status": "verified",
+      "label": "AMUNDI OBLIGATAIRE DIVERSIFIE ESR - RP ASS (C)",
+      "shareCode": "74137",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 145.34,
+      "latestNavDate": "2024-07-04",
+      "latestNavAgeDays": 879,
+      "freshness": "stale",
+      "firstNavDate": "2021-01-26",
+      "observationCount": 864,
+      "duplicateRowsRemoved": 0,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2023-07-04",
+          "endDate": "2024-07-04",
+          "elapsedDays": 366,
+          "targetDate": "2023-07-04",
+          "targetGapDays": 0,
+          "cumulativePct": 3.20977134,
+          "annualizedPct": 3.20302289,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2021-07-02",
+          "endDate": "2024-07-04",
+          "elapsedDays": 1098,
+          "targetDate": "2021-07-04",
+          "targetGapDays": 2,
+          "cumulativePct": -12.68773279,
+          "annualizedPct": -4.41294674,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": null
+      }
+    },
+    {
+      "isin": "QS0009110675",
+      "status": "verified",
+      "label": "AMUNDI OBLIGATERME 2028 ESR - F (C)",
+      "shareCode": "37130",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 127.36,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 4,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 0.75152282,
+          "annualizedPct": 0.75202399,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 12.2906013,
+          "annualizedPct": 3.9386241,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 14.33701409,
+          "annualizedPct": 2.71464114,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009108166",
+      "status": "verified",
+      "label": "AMUNDI OPPORTUNITES ESR - E (C)",
+      "shareCode": "30669",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 55.96,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 8.07261491,
+          "annualizedPct": 8.07818924,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 36.42125792,
+          "annualizedPct": 10.90458591,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 26.23505527,
+          "annualizedPct": 4.76766688,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009084177",
+      "status": "verified",
+      "label": "AMUNDI OPPORTUNITES ESR - F (C)",
+      "shareCode": "6888",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 55.8,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 2,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 7.84692694,
+          "annualizedPct": 7.85233984,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 35.86559533,
+          "annualizedPct": 10.75384191,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 25.47785024,
+          "annualizedPct": 4.64173137,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "FR00140019Y1",
+      "status": "verified",
+      "label": "AMUNDI OPPORTUNITES ESR - PER (C)",
+      "shareCode": "74057",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 55.67,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2021-01-28",
+      "observationCount": 1462,
+      "duplicateRowsRemoved": 0,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 7.8457962,
+          "annualizedPct": 7.8512083,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 35.15416363,
+          "annualizedPct": 10.56023853,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 25.04492363,
+          "annualizedPct": 4.5694552,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009099829",
+      "status": "verified",
+      "label": "AMUNDI PROTECT 90 ESR - F (C)",
+      "shareCode": "14532",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 119.37,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 10,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": -0.37556335,
+          "annualizedPct": -0.37581239,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 8.33106452,
+          "annualizedPct": 2.70260436,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 4.28059754,
+          "annualizedPct": 0.84146188,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009083344",
+      "status": "verified",
+      "label": "PACTEO ACTIONS FRANCE (C)",
+      "shareCode": "6887",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 41.06,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 12,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 3.32159034,
+          "annualizedPct": 3.32383342,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 19.9182243,
+          "annualizedPct": 6.24011331,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 33.78950798,
+          "annualizedPct": 5.99210391,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009080167",
+      "status": "verified",
+      "label": "PACTEO HARMONIE (C)",
+      "shareCode": "6697",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 17.68,
+      "latestNavDate": "2026-11-26",
+      "latestNavAgeDays": 4,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2500,
+      "duplicateRowsRemoved": 13,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-26",
+          "endDate": "2026-11-26",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-26",
+          "targetGapDays": 0,
+          "cumulativePct": 0.6833713,
+          "annualizedPct": 0.68382687,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-24",
+          "endDate": "2026-11-26",
+          "elapsedDays": 1098,
+          "targetDate": "2023-11-26",
+          "targetGapDays": 2,
+          "cumulativePct": 15.02927781,
+          "annualizedPct": 4.76772495,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-26",
+          "elapsedDays": 1826,
+          "targetDate": "2021-11-26",
+          "targetGapDays": 0,
+          "cumulativePct": 3.33138515,
+          "annualizedPct": 0.65764873,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009041896",
+      "status": "verified",
+      "label": "PACTEO OBLIGATAIRE DIVERSIFIE (C)",
+      "shareCode": "6418",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 60.42,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 19,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": -2.15384615,
+          "annualizedPct": -2.1552616,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 5.72178478,
+          "annualizedPct": 1.87152935,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": -11.42061281,
+          "annualizedPct": -2.39522277,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    },
+    {
+      "isin": "QS0009080118",
+      "status": "verified",
+      "label": "PACTEO OPPORTUNITES (C)",
+      "shareCode": "6510",
+      "sourcePortal": "amundi-ee.com",
+      "currency": "EUR",
+      "latestNav": 20.24,
+      "latestNavDate": "2026-11-27",
+      "latestNavAgeDays": 3,
+      "freshness": "fresh",
+      "firstNavDate": "2016-12-01",
+      "observationCount": 2501,
+      "duplicateRowsRemoved": 11,
+      "performances": {
+        "oneYear": {
+          "years": 1,
+          "startDate": "2025-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 365,
+          "targetDate": "2025-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 7.48805098,
+          "annualizedPct": 7.49320782,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "threeYears": {
+          "years": 3,
+          "startDate": "2023-11-27",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1096,
+          "targetDate": "2023-11-27",
+          "targetGapDays": 0,
+          "cumulativePct": 34.39575033,
+          "annualizedPct": 10.35310021,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        },
+        "fiveYears": {
+          "years": 5,
+          "startDate": "2021-11-26",
+          "endDate": "2026-11-27",
+          "elapsedDays": 1827,
+          "targetDate": "2021-11-27",
+          "targetGapDays": 1,
+          "cumulativePct": 23.18928789,
+          "annualizedPct": 4.25737378,
+          "method": "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+        }
+      }
+    }
+  ]
+}
