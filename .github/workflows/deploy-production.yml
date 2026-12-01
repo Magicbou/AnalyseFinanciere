@@ -81,6 +81,6 @@ jobs:
             fi
             sleep 5
           done
-          node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/health.json","utf8")); if(data.status!=="ok" || data.version!=="0.8.1") { console.error("Health check invalide:",data); process.exit(1); } console.log("Health check production OK:",JSON.stringify(data));'
+          node -e 'const fs=require("fs"); const expected=JSON.parse(fs.readFileSync("package.json","utf8")).version; const data=JSON.parse(fs.readFileSync("/tmp/health.json","utf8")); if(data.status!=="ok" || data.version!==expected) { console.error("Health check invalide:",{expected,actual:data}); process.exit(1); } console.log("Health check production OK:",JSON.stringify(data));'
           curl --silent --show-error --fail --max-time 20 "$WORKER_URL/" | grep -qi "InvestPilot"
           echo "Production smoke tests passed for $WORKER_URL"
