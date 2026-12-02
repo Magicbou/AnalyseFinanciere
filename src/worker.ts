@@ -4,6 +4,7 @@ import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-pari
 import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
 import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers";
 import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
+import type { AmundiCatalogProduct } from "./lib/catalog";
 import { buildAmundiPageUrls, countUniqueAmundiProducts, extractAmundiTotal, parseAmundiRows } from "./lib/amundi-parser";
 import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 import insuranceRiskRegistry from "../data/assurance-vie-uc-risk-verified.json";
