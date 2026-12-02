@@ -13,7 +13,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     }
     const html = await response.text();
     const products = parseXtrackersPublicProducts(html, SOURCE_URL);
-    if (!products.length) console.error("CATALOG_SOURCE_DIAGNOSTIC", "Xtrackers", { htmlLength: html.length, trCount: (html.match(/<tr\b/gi) ?? []).length, tableCount: (html.match(/<table\b/gi) ?? []).length, preview: html.slice(0, 900) });
+    const debug = new URL(_context.request.url).searchParams.get("debug") === "1";
     return Response.json({
       status: products.length ? "ok" : "unparsed_source",
       source: SOURCE_URL,
@@ -21,7 +21,8 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
       productCount: products.length,
       completeness: "partial",
       notice: "Catalogue public Xtrackers. La page de recherche consultée n'expose qu'une partie des résultats dans le HTML récupéré ; le fichier XLSX officiel est proposé par l'émetteur mais n'est pas encore intégré. Aucune cotation, place ou devise de négociation n'est déduite.",
-      products
+      products,
+      ...(debug ? { diagnostics: { htmlLength: html.length, trCount: (html.match(/<tr\\b/gi) ?? []).length, tableCount: (html.match(/<table\\b/gi) ?? []).length, preview: html.slice(0, 1200) } } : {})
     }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900", "X-Content-Type-Options": "nosniff" } });
   } catch {
     return Response.json({ status: "source_unavailable", source: SOURCE_URL, products: [] }, { status: 502 });
