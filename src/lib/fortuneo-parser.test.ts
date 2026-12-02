@@ -11,6 +11,7 @@ describe("Fortuneo official ETF selection parser", () => {
       issuer: "Fortuneo",
       name: "Amundi MSCI World II UCITS ETF DIST",
       isin: "FR0010315770",
+      instrumentType: "ETF",
       provider: "Amundi",
       assetClass: "ACTIONS Monde",
       description: "Cet ETF permet d’investir sur les marchés actions mondiaux.",
@@ -27,7 +28,13 @@ describe("Fortuneo official ETF selection parser", () => {
     </table>`;
     const products = parseFortuneoEtfPage(html, source);
     expect(products).toHaveLength(1);
-    expect(products[0]).toMatchObject({ isin: "FR0010315770", provider: "Amundi" });
+    expect(products[0]).toMatchObject({ isin: "FR0010315770", instrumentType: "ETF", provider: "Amundi" });
+  });
+
+
+  it("marks an explicitly named ETC as an ETP instead of calling it an ETF", () => {
+    const html = `<table><tr><td>Xtrackers Physical Gold EUR Hedged ETC DE000A1EK0G3</td><td>DWS</td><td>Matière première</td><td></td><td>Exposition à l'or.</td></tr></table>`;
+    expect(parseFortuneoEtfPage(html, source)[0]).toMatchObject({ isin: "DE000A1EK0G3", instrumentType: "ETP" });
   });
 
   it("returns an empty result for a changed page instead of inventing a catalogue", () => {
