@@ -1,4 +1,6 @@
 import { normalizeEsmaFirdsListings } from "./lib/esma-firds";
+import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
+import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 import { onRequestGet as getAmundiPea } from "../functions/api/catalog/amundi-pea";
 import { onRequestGet as getAmundiAv } from "../functions/api/catalog/amundi-av";
 import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-paribas";
