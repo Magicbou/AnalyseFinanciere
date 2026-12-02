@@ -12,6 +12,9 @@ interface Env {
 }
 
 const AMUNDI_SOURCE = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+// Référence observée sur le finder officiel Amundi le 2 décembre 2026.
+// Elle sert uniquement au contrôle de complétude, jamais à fabriquer des produits.
+const AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT = 654;
 const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers } });
 
@@ -221,7 +224,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         characteristics,
         metrics,
         context,
-        productType: "PRODUCT",
+        productType: "ALL",
         historics: [],
         url: true,
         filters: []
@@ -299,12 +302,30 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       return null;
     };
     const formatDate = (value: unknown): string | null => {
-      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
-      const date = new Date(value);
-      if (!Number.isFinite(date.getTime())) return null;
+      if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+        // Amundi peut fournir un timestamp en secondes ou en millisecondes.
+        const milliseconds = value < 100_000_000_000 ? value * 1000 : value;
+        const date = new Date(milliseconds);
+        if (!Number.isFinite(date.getTime())) return null;
+        return new Intl.DateTimeFormat("fr-FR", {
+          timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric"
+        }).format(date);
+      }
+      if (typeof value !== "string") return null;
+      const raw = value.trim();
+      if (!raw) return null;
+      const frenchDate = raw.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);
+      if (frenchDate) {
+        const [, day, month, year] = frenchDate;
+        const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+        return date.getUTCDate() === Number(day) && date.getUTCMonth() === Number(month) - 1
+          && date.getUTCFullYear() === Number(year) ? raw : null;
+      }
+      const parsed = Date.parse(raw);
+      if (!Number.isFinite(parsed)) return null;
       return new Intl.DateTimeFormat("fr-FR", {
         timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric"
-      }).format(date);
+      }).format(new Date(parsed));
     };
 
     const exchangeBySuffix: Record<string, string> = {
@@ -438,7 +459,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     }).length;
     const duplicateIsinCount = mapped.length - uniqueProducts.length;
     const missingNameCount = visibleProducts.filter(product => !asText(product.characteristics?.SHARE_MARKETING_NAME)).length;
-    const complete = uniqueProducts.length > 500
+    const complete = uniqueProducts.length === AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT
       && uniqueProducts.length === visibleProducts.length
       && missingIsinCount === 0
       && missingNameCount === 0
@@ -452,11 +473,13 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       : uniqueProducts;
 
     return json({
-      status: complete ? "ok" : "unparsed_source",
+      // Une réponse partielle reste affichable avec un avertissement : ne pas masquer
+      // tous les ETF valides simplement parce que le contrôle d’exhaustivité échoue.
+      status: uniqueProducts.length > 0 ? "ok" : "unparsed_source",
       source: AMUNDI_SOURCE,
       apiSource: apiUrl,
       retrievedAt,
-      sourceTotal: uniqueProducts.length,
+      sourceTotal: AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT,
       productCount: uniqueProducts.length,
       listingCount: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
       returnedCount: filtered.length,
@@ -465,7 +488,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       paginationTruncated: false,
       completeness: complete ? "complete" : "partial",
       audit: {
-        publicFinderReference: { productCount: 654, checkedAt: "2026-12-02", difference: uniqueProducts.length - 654, status: uniqueProducts.length === 654 ? "count_matches" : "count_mismatch_unresolved" },
+        publicFinderReference: { productCount: AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT, checkedAt: "2026-12-02", difference: uniqueProducts.length - AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT, status: uniqueProducts.length === AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT ? "count_matches" : "count_mismatch_unresolved" },
         apiProductRecords: allProducts.length,
         activeProductRecords: activeProducts.length,
         excludedByFranceRetailVisibility: activeProducts.length - franceRetailVisibleProducts.length,
