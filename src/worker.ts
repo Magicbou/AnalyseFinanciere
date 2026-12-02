@@ -11,7 +11,7 @@ import { fetchWithRetry } from "./lib/retry-fetch";
 import { APP_VERSION } from "./lib/app-version";
 import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
-import { normalizeOfficialPerformancePct } from "./lib/official-performance";
+import { extractOfficialPerformancePct } from "./lib/official-performance";
 
 
 
@@ -406,36 +406,9 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       const orderedListingRows = primaryListing
         ? [primaryListing, ...listingRows.filter(listing => listing.ticker !== ticker)]
         : listingRows;
-      const productMetrics = Array.isArray(product.metrics) ? product.metrics : [];
-      const normalizeMetricKey = (value: unknown): string => String(value ?? "")
-        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-        .toUpperCase().replace(/[^A-Z0-9]/g, "");
       const performance = (period: string) => {
-        // Issuer APIs have used several equivalent period spellings. Normalize
-        // punctuation/plurals, but never infer a period from the metric value.
-        const aliases: Record<string, string[]> = {
-          YEAR_TO_DATE: ["YEARTODATE", "YTD", "YTD PERFORMANCE"],
-          ONE_YEAR: ["ONEYEAR", "1YEAR", "1Y", "ONEYEARPERFORMANCE"],
-          THREE_YEARS: ["THREEYEARS", "THREEYEAR", "3YEARS", "3YEAR", "3Y", "THREEYEARSPERFORMANCE"],
-          FIVE_YEARS: ["FIVEYEARS", "FIVEYEAR", "5YEARS", "5YEAR", "5Y", "FIVEYEARSPERFORMANCE"],
-          TEN_YEARS: ["TENYEARS", "TENYEAR", "10YEARS", "10YEAR", "10Y", "TENYEARSPERFORMANCE"]
-        };
-        const acceptedPeriods = new Set((aliases[period] ?? [period]).map(normalizeMetricKey));
-        const metric = productMetrics.find(item =>
-          ["SHARECUMULATIVEPERFORMANCE", "CUMULATIVEPERFORMANCE", "PERFORMANCE"].includes(normalizeMetricKey(item.indicator))
-          && acceptedPeriods.has(normalizeMetricKey(item.period))
-        ) as Record<string, unknown> | undefined;
-        if (!metric) return null;
-        const rawValue = metric.value ?? metric.values ?? metric.performance ?? metric.result;
-        const valueRecord = rawValue && typeof rawValue === "object" && !Array.isArray(rawValue)
-          ? rawValue as Record<string, unknown> : null;
-        const metricValue = valueRecord
-          ? valueRecord.value ?? valueRecord.amount ?? valueRecord.numericValue ?? valueRecord.formattedValue
-          : rawValue;
-        const unit = metric.unit ?? metric.units ?? metric.measureUnit ?? metric.unitOfMeasure
-          ?? valueRecord?.unit ?? valueRecord?.units;
-        const normalized = normalizeOfficialPerformancePct(metricValue, unit);
-        return normalized === null ? null : String(normalized);
+        const value = extractOfficialPerformancePct(product.metrics, period);
+        return value === null ? null : String(value);
       };
       const exposure = asText(data.INVESTMENT_ZONE)
         || asText(data.ETF_CLASSIFICATION2)
