@@ -298,7 +298,7 @@ function App() {
   const bnpMappedProducts = useMemo<AmundiCatalogProduct[]>(() => (bnpData?.products ?? []).map(item => ({
     issuer: "BNP Paribas", ticker: "", wkn: "", name: item.name, isin: item.isin,
     currency: "", ongoingCharges: null, assetsUnderManagement: null, sfdr: null, exposure: null,
-    nav: null, navDate: null, performanceYtd: null, performance1y: null, sourceUrl: item.productUrl, riskIndicator: null
+    nav: null, navDate: null, performanceYtd: null, performance1y: null, sourceUrl: item.sourceUrl, riskIndicator: null
   })), [bnpData]);
   const isharesMappedProducts = useMemo<AmundiCatalogProduct[]>(() => (isharesData?.products ?? []).map(item => ({
     issuer: "iShares", ticker: item.ticker ?? "", wkn: "", name: item.name, isin: item.isin,
