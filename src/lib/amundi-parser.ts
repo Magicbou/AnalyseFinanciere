@@ -1,4 +1,5 @@
 export type AmundiCatalogRow = {
+  issuer: "Amundi";
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   ongoingCharges: string | null; assetsUnderManagement: string | null; sfdr: string | null;
   exposure: string | null; nav: string | null; navDate: string | null;
@@ -24,6 +25,7 @@ export function parseAmundiRows(html: string, sourceUrl: string): AmundiCatalogR
     if (!ticker || !isinMatch) continue;
     const navMatch = (cells[9] ?? "").match(/^([\d.,-]+)\s+(\d{2}\/\d{2}\/\d{4})$/);
     output.push({
+      issuer: "Amundi",
       ticker, wkn: cells[1] ?? "",
       name: productLabel.replace(/\s+Code\s+ISIN.*$/i, "").replace(/\s+ISIN(?:\s+code)?\s+[A-Z]{2}[A-Z0-9]{10}/i, "").trim(),
       isin: isinMatch[1].toUpperCase(), currency: cells[3] ?? "", ongoingCharges: cells[4] || null,
@@ -51,5 +53,5 @@ export function discoverAmundiPaginationLinks(html: string, sourceUrl: string): 
       if (candidate.origin === base.origin && candidate.pathname === base.pathname && /(?:[?&])page=\d+/i.test(candidate.search)) links.add(candidate.toString());
     } catch { /* Ignore malformed links. */ }
   }
-  return [...links].slice(0, 20);
+  return [...links];
 }

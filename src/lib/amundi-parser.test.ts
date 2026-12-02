@@ -9,7 +9,7 @@ const row = "<div>ETF_FINDER_SUMMARY</div><table><tbody><tr>" +
 describe("Amundi public catalogue parser", () => {
   it("extracts a product row and keeps NAV date distinct", () => {
     const [product] = parseAmundiRows(row, source);
-    expect(product).toMatchObject({ ticker: "SP5C FP", isin: "LU1135865084", currency: "USD", nav: "5.2362", navDate: "25/11/2026", ongoingCharges: "0,05 %" });
+    expect(product).toMatchObject({ issuer: "Amundi", ticker: "SP5C FP", isin: "LU1135865084", currency: "USD", nav: "5.2362", navDate: "25/11/2026", ongoingCharges: "0,05 %" });
     expect(product.name).toContain("S&P 500");
   });
   it("recognizes the official result count format", () => expect(extractAmundiTotal("<span>654 produit(s)trouvé(s)</span>")).toBe(654));
@@ -17,6 +17,10 @@ describe("Amundi public catalogue parser", () => {
     expect(countUniqueAmundiProducts([
       { isin: "LU1135865084" }, { isin: "lu1135865084" }, { isin: "IE000BI8OT95" }, { isin: "" }
     ])).toBe(2);
+  });
+  it("does not silently truncate official pagination beyond twenty pages", () => {
+    const html = Array.from({ length: 25 }, (_, page) => `<a href="?page=${page + 1}">${page + 1}</a>`).join("");
+    expect(discoverAmundiPaginationLinks(html, source)).toHaveLength(25);
   });
   it("only follows pagination links on the official catalogue path", () => {
     const html = '<a href="?page=1">1</a><a href="https://evil.example/?page=2">x</a><a href="/other?page=3">y</a>';

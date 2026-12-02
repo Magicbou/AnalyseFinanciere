@@ -1,0 +1,28 @@
+import { parseXtrackersPublicProducts } from "../../../src/lib/xtrackers-parser";
+
+type PagesContext = { request: Request };
+const SOURCE_URL = "https://etf.deutsche-am.com/fr-fr/rechercher-des-produits/";
+
+export async function onRequestGet(_context: PagesContext): Promise<Response> {
+  try {
+    const response = await fetch(SOURCE_URL, {
+      headers: { Accept: "text/html", "User-Agent": "InvestPilot/0.1 (+catalogue source attribution)" }
+    });
+    if (!response.ok) {
+      return Response.json({ status: "source_unavailable", source: SOURCE_URL, upstreamStatus: response.status, products: [] }, { status: 502 });
+    }
+    const html = await response.text();
+    const products = parseXtrackersPublicProducts(html, SOURCE_URL);
+    return Response.json({
+      status: products.length ? "ok" : "unparsed_source",
+      source: SOURCE_URL,
+      retrievedAt: new Date().toISOString(),
+      productCount: products.length,
+      completeness: "partial",
+      notice: "Catalogue public Xtrackers. La page de recherche consultée n'expose qu'une partie des résultats dans le HTML récupéré ; le fichier XLSX officiel est proposé par l'émetteur mais n'est pas encore intégré. Aucune cotation, place ou devise de négociation n'est déduite.",
+      products
+    }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900", "X-Content-Type-Options": "nosniff" } });
+  } catch {
+    return Response.json({ status: "source_unavailable", source: SOURCE_URL, products: [] }, { status: 502 });
+  }
+}
