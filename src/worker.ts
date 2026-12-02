@@ -11,6 +11,7 @@ import { fetchWithRetry } from "./lib/retry-fetch";
 import { APP_VERSION } from "./lib/app-version";
 import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
+import { normalizeOfficialPerformancePct } from "./lib/official-performance";
 
 
 
@@ -419,21 +420,11 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
           ["SHARECUMULATIVEPERFORMANCE", "PERFORMANCE"].includes(String(item.indicator ?? "").toUpperCase())
           && acceptedPeriods.includes(String(item.period ?? "").toUpperCase())
         ) as Record<string, unknown> | undefined;
-        const metricValue = metric?.value ?? metric?.values ?? metric?.performance ?? metric?.result;
-        const directValue = asNumberText(metricValue);
-        if (directValue !== null) {
-          const alreadyPercent = typeof metricValue === "string" && metricValue.includes("%");
-          return alreadyPercent ? directValue : String(Number(directValue) * 100);
-        }
-        const characteristicKeys = [
-          `PERFORMANCE_${period}`, `PERF_${period}`, period,
-          ...acceptedPeriods.map(alias => `PERFORMANCE_${alias}`)
-        ];
-        for (const key of characteristicKeys) {
-          const parsed = asNumberText(data[key]);
-          if (parsed !== null) return String(Number(parsed) * 100);
-        }
-        return null;
+        if (!metric) return null;
+        const metricValue = metric.value ?? metric.values ?? metric.performance ?? metric.result;
+        const unit = metric.unit ?? metric.units ?? metric.measureUnit ?? metric.unitOfMeasure;
+        const normalized = normalizeOfficialPerformancePct(metricValue, unit);
+        return normalized === null ? null : String(normalized);
       };
       const exposure = asText(data.INVESTMENT_ZONE)
         || asText(data.ETF_CLASSIFICATION2)
