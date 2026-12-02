@@ -2,7 +2,7 @@ import type { AmundiCatalogProduct } from "./catalog";
 
 export type IssuerCatalogRecord =
   | { issuer: "BNP Paribas"; name: string; isin: string; sourceUrl: string; productUrl: string }
-  | { issuer: "iShares"; name: string; ticker: string | null; isin: string; shareCurrency: string | null; assetsUnderManagement: string | null; sourceUrl: string }
+  | { issuer: "iShares"; name: string; ticker: string | null; isin: string; baseCurrency: string | null; terPct: number | null; assetsUnderManagement: string | null; aumDate: string | null; sourceUrl: string; productUrl: string | null }
   | { issuer: "Xtrackers"; name: string; isin: string; assetClass: string | null; terPct: number | null; shareCurrency: string | null; assetsUnderManagement: string | null; sourceUrl: string };
 
 function baseProduct(input: {
@@ -54,8 +54,10 @@ export function mapIssuerCatalogRecords(records: readonly IssuerCatalogRecord[])
     if (record.issuer === "iShares") {
       return baseProduct({
         issuer: record.issuer, name: record.name, isin: record.isin,
-        ticker: record.ticker, currency: record.shareCurrency,
-        assetsUnderManagement: record.assetsUnderManagement, sourceUrl: record.sourceUrl
+        ticker: record.ticker, currency: record.baseCurrency,
+        ongoingCharges: record.terPct === null ? null : record.terPct.toLocaleString("fr-FR") + " %",
+        assetsUnderManagement: record.assetsUnderManagement, sourceUrl: record.sourceUrl,
+        officialProductUrl: record.productUrl
       });
     }
     return baseProduct({
