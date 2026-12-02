@@ -182,6 +182,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
   const context = {
     countryName: "France",
     countryCode: "FRA",
+    googleCountryCode: "FR",
+    domainName: "www.amundietf.fr",
     languageName: "French",
     languageCode: "fr",
     userProfileName: "RETAIL",
