@@ -52,7 +52,7 @@ export function parseXtrackersPublicProducts(html: string, sourceUrl: string): X
     if (href) {
       try {
         const candidate = new URL(href, sourceUrl);
-        if (candidate.protocol === "https:" && candidate.hostname === "etf.deutsche-am.com"
+        if (candidate.protocol === "https:" && ["etf.deutsche-am.com", "etf.dws.com"].includes(candidate.hostname)
           && candidate.pathname.toLowerCase().includes(isin.toLowerCase())) {
           productUrl = candidate.toString();
         }
