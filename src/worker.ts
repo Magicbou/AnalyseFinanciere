@@ -4,7 +4,6 @@ import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-pari
 import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
 import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers";
 import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
-import type { AmundiCatalogProduct } from "./lib/catalog";
 import { buildAmundiPageUrls, countUniqueAmundiProducts, extractAmundiTotal, parseAmundiRows } from "./lib/amundi-parser";
 import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 import insuranceRiskRegistry from "../data/assurance-vie-uc-risk-verified.json";
@@ -464,7 +463,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     let htmlPagesFetched = 0;
     let failedHtmlPages = 0;
     let paginationTruncated = false;
-    const htmlProducts: AmundiCatalogProduct[] = [];
+    const htmlProducts: Array<(typeof mapped)[number]> = [];
     try {
       const firstHtmlResponse = await fetch(AMUNDI_SOURCE, { headers: htmlHeaders });
       if (firstHtmlResponse.ok) {
@@ -504,17 +503,22 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
           htmlProducts.push({
             issuer: "Amundi", ticker: row.ticker, wkn: row.wkn, name: row.name,
             isin: row.isin, currency: row.currency, ongoingCharges: row.ongoingCharges,
+            exchangePlace: exchangeBySuffix[row.ticker.trim().split(/\s+/).pop()?.toUpperCase() ?? ""] ?? "Non identifiée",
             listings: [{
               ticker: row.ticker,
-              exchangePlace: exchangeBySuffix[row.ticker.trim().split(/\s+/).pop()?.toUpperCase() ?? ""] ?? null,
+              exchangePlace: exchangeBySuffix[row.ticker.trim().split(/\s+/).pop()?.toUpperCase() ?? ""] ?? "Non identifiée",
               countryCodes: ["FRA"]
             }],
+            declaredListingPlaces: [],
+            listingPlaceMismatch: false,
             assetsUnderManagement: row.assetsUnderManagement, sfdr: row.sfdr,
             exposure: row.exposure, nav: row.nav, navDate: row.navDate,
             performanceYtd: row.performanceYtd, performance1y: row.performance1y,
             performance3y: null, performance5y: null, performance10y: null,
+            srri: null,
             riskIndicator: getVerifiedEtfRiskIndicator(riskRegistry, row.isin),
-            sourceUrl: AMUNDI_SOURCE
+            sourceUrl: AMUNDI_SOURCE,
+            sourceType: "amundi" as const
           });
         }
       } else {
