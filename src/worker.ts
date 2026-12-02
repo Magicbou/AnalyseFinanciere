@@ -1,4 +1,9 @@
 import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, parseAmundiRows } from "./lib/amundi-parser";
+import { onRequestGet as getAmundiPea } from "../functions/api/catalog/amundi-pea";
+import { onRequestGet as getAmundiAv } from "../functions/api/catalog/amundi-av";
+import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-paribas";
+import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
+import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers";
 import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
 import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 import insuranceRiskRegistry from "../data/assurance-vie-uc-risk-verified.json";
@@ -383,9 +388,14 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       if (request.method !== "GET") return json({ status: "method_not_allowed" }, 405, { Allow: "GET" });
       if (url.pathname === "/api/health") {
-        return json({ status: "ok", service: "investpilot-api", version: "0.9.7", timestamp: new Date().toISOString() });
+        return json({ status: "ok", service: "investpilot-api", version: "0.9.8", timestamp: new Date().toISOString() });
       }
       if (url.pathname === "/api/catalog/amundi") return getAmundiCatalog(request);
+      if (url.pathname === "/api/catalog/amundi-pea") return getAmundiPea({ request });
+      if (url.pathname === "/api/catalog/amundi-av") return getAmundiAv({ request });
+      if (url.pathname === "/api/catalog/bnp-paribas") return getBnpParibas({ request });
+      if (url.pathname === "/api/catalog/ishares") return getIshares({ request });
+      if (url.pathname === "/api/catalog/xtrackers") return getXtrackers({ request });
       if (url.pathname === "/api/market/fx") return getEcbFx();
       if (url.pathname === "/api/assurance-vie/contracts") return getAssuranceVieContracts();
       if (url.pathname === "/api/market/euronext") return getEuronextTrades(request);
