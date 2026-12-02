@@ -12,7 +12,7 @@ interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
-const AMUNDI_SOURCE = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+const AMUNDI_SOURCE = "https://www.amundietf.fr/fr/professionnels/produits-etf/recherche";
 const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers } });
 
@@ -180,7 +180,7 @@ async function getEuronextTrades(request: Request): Promise<Response> {
 async function getAmundiCatalog(request: Request): Promise<Response> {
   const search = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase();
   try {
-    const headers = { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" };
+    const headers = { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Cache-Control": "no-cache" };
     const firstResponse = await fetch(AMUNDI_SOURCE, { headers });
     if (!firstResponse.ok) {
       return json({ status: "source_unavailable", source: AMUNDI_SOURCE, upstreamStatus: firstResponse.status, products: [] }, 502);
