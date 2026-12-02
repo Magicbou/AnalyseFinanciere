@@ -5,6 +5,7 @@ export type AmundiCatalogProduct = {
   officialProductUrl?: string | null;
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   instrumentType?: "ETF" | "ETP";
+  dividendDistribution?: "yes" | "no" | "unverified";
   ongoingCharges: string | null; assetsUnderManagement: string | null; sfdr: string | null;
   exposure: string | null; nav: string | null; navDate: string | null;
   performanceYtd: string | null; performance1y: string | null; sourceUrl: string;
