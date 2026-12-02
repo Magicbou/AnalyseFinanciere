@@ -20,12 +20,14 @@ describe("multi-issuer catalogue adapters", () => {
   it("preserves only fields explicitly published by iShares", () => {
     const [product] = mapIssuerCatalogRecords([{
       issuer: "iShares", name: "iShares Core S&P 500 UCITS ETF",
-      ticker: "CSPX", isin: "IE00B5BMR087", shareCurrency: "USD",
-      assetsUnderManagement: "157 792,21", sourceUrl: "https://example.com/ishares"
+      ticker: "CSPX", isin: "IE00B5BMR087", baseCurrency: "Euro",
+      terPct: 0.07, assetsUnderManagement: "157 792,21 M", aumDate: "01-déc-2026",
+      sourceUrl: "https://example.com/ishares", productUrl: "https://example.com/fund"
     }]);
     expect(product).toMatchObject({
-      issuer: "iShares", ticker: "CSPX", currency: "USD",
-      assetsUnderManagement: "157 792,21", ongoingCharges: null,
+      issuer: "iShares", ticker: "CSPX", currency: "Euro",
+      officialProductUrl: "https://example.com/fund",
+      assetsUnderManagement: "157 792,21 M", ongoingCharges: "0,07 %",
       nav: null, performance1y: null
     });
   });
