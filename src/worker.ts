@@ -484,6 +484,16 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         },
         missingIsinCount,
         duplicateIsinCount,
+        productTypeCounts: Object.fromEntries([...new Set(allProducts.map(product => asText(product.productType)))].map(type => [type, allProducts.filter(product => asText(product.productType) === type).length])),
+        specialCharacteristicCounts: Object.fromEntries(["IS_BEING_ABSORBED", "IS_BEING_ABSORBED_BY", "SHARE_TYPE", "SHARE_CLASS_TYPE", "FUND_TYPE", "ETF_CLASSIFICATION2", "FUND_ISSUER"].map(key => [key, visibleProducts.filter(product => {
+          const value = product.characteristics?.[key];
+          return value !== undefined && value !== null && value !== "" && value !== false;
+        }).length])),
+        productsWithVisibilityExceptions: activeProducts.filter(product => Array.isArray(product.characteristics?.VISIBILITY_EXCEPTIONS) && (product.characteristics?.VISIBILITY_EXCEPTIONS as unknown[]).length > 0).map(product => ({
+          isin: asText(product.characteristics?.ISIN),
+          name: asText(product.characteristics?.SHARE_MARKETING_NAME),
+          exceptions: product.characteristics?.VISIBILITY_EXCEPTIONS
+        })),
         country: context.countryName,
         countryCode: context.countryCode,
         profile: context.userProfileName,
