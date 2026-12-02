@@ -319,19 +319,19 @@ describe("ETF historical prices from Yahoo Finance", () => {
     };
     const db = {
       prepare(sql: string) {
-        return {
+        const statement: any = {
           bind(...values: unknown[]) {
             if (sql.startsWith("INSERT INTO etf_market_history")) insertBindings.push(values);
-            return {
-              all: async () => {
-                if (sql.includes("SELECT last_key AS lastKey")) return { results: [{ lastKey: "" }] };
-                if (sql.includes("SELECT isin, ticker, yahoo_symbol AS yahooSymbol")) return { results: [candidate] };
-                if (sql.includes("SELECT DISTINCT price_basis")) return { results: [] };
-                return { results: [] };
-              }
-            };
+            return statement;
+          },
+          all: async () => {
+            if (sql.includes("SELECT last_key AS lastKey")) return { results: [{ lastKey: "" }] };
+            if (sql.includes("SELECT isin, ticker, yahoo_symbol AS yahooSymbol")) return { results: [candidate] };
+            if (sql.includes("SELECT DISTINCT price_basis")) return { results: [] };
+            return { results: [] };
           }
         };
+        return statement;
       },
       batch: async (statements: unknown[]) => { batchSizes.push(statements.length); return []; }
     };
