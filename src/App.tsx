@@ -14,6 +14,8 @@ type EuronextResponse = { status:string; source?:string; sourceName?:string; ret
 type AssuranceRiskSupport = { isin:string; name:string; riskIndicator:EtfRiskIndicator|null };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null; riskSupports:AssuranceRiskSupport[] };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; contractCount?:number; contracts?:AssuranceContract[]; message?:string };
+type XtrackersProduct = { issuer:"Xtrackers"; name:string; isin:string; assetClass:string|null; terPct:number|null; shareCurrency:string|null; assetsUnderManagement:string|null; currencyExposure:string|null; distributionPolicy:string|null; launchDate:string|null; sourceUrl:string };
+type XtrackersResponse = { status:string; source:string; retrievedAt?:string; productCount?:number; completeness?:"partial"|"complete"; notice?:string; products:XtrackersProduct[] };
 const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Toutes", exposure: "Toutes" };
 
 type IssuerFilter = "Tous" | "Amundi" | "BNP Paribas" | "HSBC" | "iShares" | "SPDR" | "Xtrackers";
@@ -24,7 +26,7 @@ const issuerOptions: { label: IssuerFilter; connected: boolean }[] = [
   { label: "HSBC", connected: false },
   { label: "iShares", connected: false },
   { label: "SPDR", connected: false },
-  { label: "Xtrackers", connected: false },
+  { label: "Xtrackers", connected: true },
 ];
 
 function formatAmount(value: string | number | null | undefined): string {
@@ -141,6 +143,11 @@ function App() {
   const [search, setSearch] = useState("");
   const [issuerFilter, setIssuerFilter] = useState<IssuerFilter>("Tous");
   const [eligibilityFilter, setEligibilityFilter] = useState<EligibilityFilter>("all");
+  const [xtrackersData, setXtrackersData] = useState<XtrackersResponse|null>(null);
+  const [xtrackersLoading, setXtrackersLoading] = useState(false);
+  const [xtrackersError, setXtrackersError] = useState<string|null>(null);
+  const [verifiedPeaIsins, setVerifiedPeaIsins] = useState<Set<string>>(new Set());
+  const [peaEvidenceStatus, setPeaEvidenceStatus] = useState("non chargé");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(true);
   const [grouped, setGrouped] = useState(false);
@@ -183,6 +190,28 @@ function App() {
     } finally { setEuronextLoading(false); }
   };
 
+  const loadXtrackersCatalog = async () => {
+    setXtrackersLoading(true); setXtrackersError(null);
+    try {
+      const response = await fetch("/api/catalog/xtrackers", {headers:{Accept:"application/json"}});
+      const data = await response.json() as XtrackersResponse;
+      if (!response.ok || data.status !== "ok") throw new Error("Catalogue public Xtrackers indisponible ou format modifié.");
+      setXtrackersData(data);
+    } catch(error) {
+      setXtrackersError(error instanceof Error ? error.message : "Erreur de lecture du catalogue Xtrackers.");
+    } finally { setXtrackersLoading(false); }
+  };
+  const loadPeaEligibility = async () => {
+    try {
+      const response = await fetch("/api/catalog/amundi-pea", {headers:{Accept:"application/json"}});
+      const data = await response.json() as {status:string;isins?:string[];completeness?:string};
+      if (!response.ok || data.status !== "ok" || !Array.isArray(data.isins)) throw new Error("Référentiel PEA Amundi indisponible.");
+      setVerifiedPeaIsins(new Set(data.isins));
+      setPeaEvidenceStatus(data.completeness === "source_pages_fetched" ? "pages source récupérées" : "partiel");
+    } catch {
+      setPeaEvidenceStatus("indisponible");
+    }
+  };
   const loadCatalog = async () => {
     setLoading(true); setCatalogError(null);
     try {
@@ -191,6 +220,7 @@ function App() {
       if (!response.ok || data.status !== "ok") throw new Error(data.status === "unparsed_source" ? "La page Amundi a changé de format. Aucune donnée n'a été importée." : "La source Amundi est momentanément indisponible.");
       setCatalog(data);
       await loadEuronext(data.products);
+      void loadPeaEligibility();
     } catch (error) {
       setCatalogError(error instanceof Error ? error.message : "Erreur inconnue lors du chargement.");
     } finally { setLoading(false); }
@@ -217,9 +247,17 @@ function App() {
   useEffect(() => { if (page === "etfs" && catalog === null && !loading && !catalogError) void loadCatalog(); if (page === "assurance" && assuranceData === null && !assuranceLoading && !assuranceError) void loadAssuranceVie(); }, [page]);
 
   const products = catalog?.products ?? [];
+  const xtrackersMappedProducts = useMemo<AmundiCatalogProduct[]>(() => (xtrackersData?.products ?? []).map(item => ({
+    issuer: "Xtrackers", ticker: "", wkn: "", name: item.name, isin: item.isin,
+    currency: item.shareCurrency ?? "",
+    ongoingCharges: item.terPct === null ? null : item.terPct.toLocaleString("fr-FR") + " %",
+    assetsUnderManagement: item.assetsUnderManagement, sfdr: null, exposure: item.assetClass,
+    nav: null, navDate: null, performanceYtd: null, performance1y: null,
+    sourceUrl: item.sourceUrl, riskIndicator: null
+  })), [xtrackersData]);
   const issuerScopedProducts = useMemo(
-    () => issuerFilter === "Tous" ? products : products.filter(product => product.issuer === issuerFilter),
-    [products, issuerFilter]
+    () => issuerFilter === "Xtrackers" ? xtrackersMappedProducts : issuerFilter === "Tous" ? products : products.filter(product => product.issuer === issuerFilter),
+    [products, xtrackersMappedProducts, issuerFilter]
   );
   const documentedAvIsins = useMemo(() => getDocumentedAvIsins(assuranceVieSeed), []);
   const avContractEvidence = useMemo(() => getAvContractEvidence(assuranceVieSeed), []);
@@ -228,8 +266,7 @@ function App() {
     const contracts = avContractEvidence.get(isin) ?? [];
     return contracts.length ? `AV documentée : ${contracts.map(contract => avContractLabels[contract] ?? contract).join(" · ")}` : "";
   };
-  // Aucun référentiel PEA officiel vérifié n’est encore intégré : on ne déduit donc aucune éligibilité.
-  const verifiedPeaIsins = useMemo(() => new Set<string>(), []);
+  // Le référentiel PEA connecté est le filtre public officiel Amundi ; il ne prouve pas l'éligibilité des autres émetteurs.
   const filtered = useMemo(() => filterByEligibility(issuerScopedProducts.filter(p => {
     const haystack = [p.name,p.isin,p.ticker,p.wkn,p.exposure].join(" ").toLowerCase();
     return (!search || haystack.includes(search.toLowerCase()))
