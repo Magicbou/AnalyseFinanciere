@@ -25,6 +25,7 @@ jobs:
         run: |
           test -s dist/index.html
           test -s dist/_worker.js
+          test -f dist/.assetsignore
           setsid npx --yes wrangler@4 dev --local --ip 127.0.0.1 --port 8788 --log-level error > /tmp/investpilot-worker.log 2>&1 &
           server_pid=$!
           trap 'kill -- -"$server_pid" 2>/dev/null || true' EXIT
