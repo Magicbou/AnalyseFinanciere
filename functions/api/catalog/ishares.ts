@@ -25,6 +25,13 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
       } catch (error) {
         screenerDiagnostics = { ...screenerDiagnostics, parseError: error instanceof Error ? error.message : "JSON parse error" };
       }
+      const appScriptUrl = [...html.matchAll(/<script[^>]+src=["']([^"']+)/gi)].map(m => m[1]).find(url => url.includes("/main."));
+      if (appScriptUrl) {
+        const appScriptResponse = await fetch(appScriptUrl, { headers: { Accept: "application/javascript,*/*;q=0.8", Referer: SOURCE_URL, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } });
+        const appScriptText = await appScriptResponse.text();
+        const matches = [...appScriptText.matchAll(/.{0,140}(?:product-screener-v3\\.1|productScreener|screener.{0,40}\\.jsn|\\.jsn).{0,180}/gi)].slice(0, 25).map(m => m[0]);
+        screenerDiagnostics = { ...screenerDiagnostics, appScript: { httpStatus: appScriptResponse.status, url: appScriptUrl, length: appScriptText.length, matches } };
+      }
     }
     return Response.json({
       status: products.length ? "ok" : "unparsed_source",
