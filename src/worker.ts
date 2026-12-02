@@ -1,20 +1,46 @@
+import { normalizeEsmaFirdsListings } from "./lib/esma-firds";
+import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
+import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 import { onRequestGet as getAmundiPea } from "../functions/api/catalog/amundi-pea";
 import { onRequestGet as getAmundiAv } from "../functions/api/catalog/amundi-av";
 import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-paribas";
 import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
 import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers";
-import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
+import salarySeed from "../data/amundi-epargne-salariale-verified.json";
+import { fetchWithRetry } from "./lib/retry-fetch";
 
-import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
-import insuranceRiskRegistry from "../data/assurance-vie-uc-risk-verified.json";
+const APP_VERSION = "0.11.3";
 
+interface D1PreparedStatement { bind(...values: unknown[]): D1PreparedStatement; all<T = Record<string, unknown>>(): Promise<{ results: T[] }>; }
+interface D1Database { prepare(query: string): D1PreparedStatement; batch<T = unknown>(statements: D1PreparedStatement[]): Promise<T[]>; }
+function logD1BatchUsage(operation: string, results: unknown[], statementCount: number): void {
+  const writtenCounts = results.map(result => {
+    if (!result || typeof result !== "object") return null;
+    const meta = (result as { meta?: { rows_written?: unknown } }).meta;
+    const value = Number(meta?.rows_written);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  });
+  const hasMetrics = writtenCounts.some(value => value !== null);
+  console.info("InvestPilot D1 batch", {
+    operation,
+    statementCount,
+    rowsWritten: hasMetrics ? writtenCounts.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null
+  });
+}
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  HISTORY_DB?: D1Database;
 }
 
 const AMUNDI_SOURCE = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+};
 const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers } });
+  Response.json(body, { status, headers: { "Cache-Control": "no-store", ...SECURITY_HEADERS, ...headers } });
 
 
 const ECB_CURRENCIES = ["USD", "GBP", "CHF", "JPY"] as const;
@@ -552,6 +578,711 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
 
 
 
+
+
+function normalizeFcpeLabel(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+}
+
+function findAmundiFcpeMatches(value: unknown, isin: string, matches: Record<string, unknown>[] = [], seen = new Set<object>()): Record<string, unknown>[] {
+  if (!value || typeof value !== "object" || seen.has(value as object)) return matches;
+  seen.add(value as object);
+  if (!Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    const isinEntry = Object.entries(record).find(([key]) => key.toLowerCase() === "isin");
+    if (String(isinEntry?.[1] ?? "").toUpperCase() === isin) matches.push(record);
+  }
+  for (const child of Object.values(value as Record<string, unknown>)) {
+    findAmundiFcpeMatches(child, isin, matches, seen);
+  }
+  return matches;
+}
+
+function calculateFcpePerformance(observations: Array<{ date: string; value: number; currency: string }>, years: number) {
+  if (observations.length < 2) return null;
+  const end = observations[observations.length - 1];
+  const target = new Date(end.date + "T00:00:00.000Z");
+  target.setUTCFullYear(target.getUTCFullYear() - years);
+  const targetDate = target.toISOString().slice(0, 10);
+  let start: typeof end | null = null;
+  for (const point of observations) {
+    if (point.date <= targetDate) start = point;
+    else break;
+  }
+  if (!start) return null;
+  const dayMs = 86400000;
+  const targetGapDays = Math.round((Date.parse(targetDate + "T00:00:00.000Z") - Date.parse(start.date + "T00:00:00.000Z")) / dayMs);
+  if (targetGapDays < 0 || targetGapDays > 10) return null;
+  const elapsedDays = Math.round((Date.parse(end.date + "T00:00:00.000Z") - Date.parse(start.date + "T00:00:00.000Z")) / dayMs);
+  if (elapsedDays <= 0 || start.value <= 0 || end.value <= 0) return null;
+  const ratio = end.value / start.value;
+  return {
+    years,
+    startDate: start.date,
+    endDate: end.date,
+    elapsedDays,
+    targetDate,
+    targetGapDays,
+    cumulativePct: Number(((ratio - 1) * 100).toFixed(8)),
+    annualizedPct: Number(((Math.pow(ratio, 365.2425 / elapsedDays) - 1) * 100).toFixed(8)),
+    method: "Variation calculée sur les deux VL officielles observées ; point de départ antérieur ou égal à l'anniversaire, écart maximal 10 jours ; aucune interpolation."
+  };
+}
+
+async function getAmundiFcpeHistory(request: Request): Promise<Response> {
+  const isin = (new URL(request.url).searchParams.get("isin") || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{12}$/.test(isin)) return json({ status: "invalid_isin", isin: isin || null }, 400);
+
+  const expected = salarySeed.products.find(product => product.isin === isin);
+  if (!expected) return json({ status: "not_in_fcpe_catalog", isin }, 404);
+
+  const sourceUrl = "https://funds.amundi-ee.com/product-services/fdr/share/v3/isin/" + encodeURIComponent(isin);
+  const retrievedAt = new Date().toISOString();
+  try {
+    const requestPortal = async (referer: string) => {
+      const response = await fetch(sourceUrl, {
+        method: "POST",
+        headers: {
+          Accept: "application/json, text/plain, */*",
+          "Content-Type": "application/json",
+          Origin: new URL(referer).origin,
+          Referer: referer,
+          "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.8; public FCPE history)"
+        },
+        body: JSON.stringify({ fields: ["label", "isin", "shareCode", "navHistory"] }),
+        signal: AbortSignal.timeout(25000)
+      });
+      return { response, payload: response.ok ? await response.json() as unknown : null };
+    };
+
+    let sourcePortal = "amundi-ee.com";
+    let resolved = await requestPortal("https://www.amundi-ee.com/epargnant/product/view/" + isin);
+    if (!resolved.response.ok) {
+      return json({ status: "source_unavailable", isin, source: sourceUrl, httpStatus: resolved.response.status, retrievedAt }, 502);
+    }
+    let matches = findAmundiFcpeMatches(resolved.payload, isin);
+
+    if (matches.length === 0 && expected.shareClass === "PER CA") {
+      sourcePortal = "ca-els.com";
+      resolved = await requestPortal("https://www.ca-els.com/epargnant/product/view/" + isin);
+      if (!resolved.response.ok) {
+        return json({ status: "source_unavailable", isin, source: sourceUrl, sourcePortal, httpStatus: resolved.response.status, retrievedAt }, 502);
+      }
+      matches = findAmundiFcpeMatches(resolved.payload, isin);
+    }
+
+    if (matches.length !== 1) {
+      return json({
+        status: "history_unavailable",
+        isin,
+        expectedName: expected.name,
+        reason: matches.length === 0
+          ? (expected.shareClass === "PER CA" ? "ISIN absent des réponses publiques Amundi et CA ELS." : "ISIN absent de la réponse publique Amundi.")
+          : "Plusieurs objets Amundi portent le même ISIN.",
+        source: sourceUrl,
+        sourcePortal,
+        retrievedAt
+      }, 404);
+    }
+
+    const share = matches[0];
+    const label = String(share.label ?? "").trim();
+    if (!label || !normalizeFcpeLabel(label).startsWith(normalizeFcpeLabel(expected.name))) {
+      return json({ status: "identity_mismatch", isin, expectedName: expected.name, returnedLabel: label || null, source: sourceUrl, retrievedAt }, 409);
+    }
+    if (!share.shareCode || !Array.isArray(share.navHistory) || share.navHistory.length === 0) {
+      return json({ status: "history_unavailable", isin, label, reason: "Code technique ou historique VL absent.", source: sourceUrl, retrievedAt }, 404);
+    }
+
+    const observationsByDate = new Map<string, { date: string; value: number; currency: string }>();
+    const currencies = new Set<string>();
+    const conflicts: Array<{ date: string; first: unknown; duplicate: unknown }> = [];
+    for (const raw of share.navHistory) {
+      const item = raw as Record<string, unknown>;
+      const date = String(item.date ?? "");
+      const value = Number(item.value);
+      const currencyRecord = item.currency && typeof item.currency === "object" ? item.currency as Record<string, unknown> : {};
+      const currency = String(currencyRecord.iso3Code ?? "").toUpperCase();
+      const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + "T00:00:00.000Z") : null;
+      if (!parsedDate || !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date || !Number.isFinite(value) || value <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+        return json({ status: "invalid_history", isin, label, reason: "Date, VL ou devise invalide dans l'historique Amundi.", source: sourceUrl, retrievedAt }, 502);
+      }
+      currencies.add(currency);
+      const observation = { date, value, currency };
+      const previous = observationsByDate.get(date);
+      if (!previous) observationsByDate.set(date, observation);
+      else if (previous.value !== value || previous.currency !== currency) conflicts.push({ date, first: previous, duplicate: observation });
+    }
+
+    const expectedCurrency = String(expected.currency ?? "").toUpperCase();
+    if (currencies.size !== 1 || conflicts.length || (expectedCurrency && !currencies.has(expectedCurrency))) {
+      return json({
+        status: "ambiguous_history",
+        isin,
+        label,
+        expectedCurrency: expectedCurrency || null,
+        currencies: [...currencies],
+        conflictingDates: conflicts.slice(0, 10).map(item => item.date),
+        reason: expectedCurrency && currencies.size === 1 && !currencies.has(expectedCurrency)
+          ? "La devise renvoyée par Amundi ne correspond pas à la devise du référentiel."
+          : "Devise absente/incohérente ou VL contradictoires pour une même date.",
+        source: sourceUrl,
+        retrievedAt
+      }, 502);
+    }
+
+    const observations = [...observationsByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+    const latest = observations.at(-1)!;
+    const first = observations[0];
+    const todayUtc = retrievedAt.slice(0, 10);
+    const latestNavAgeDays = Math.floor(
+      (Date.parse(todayUtc + "T00:00:00.000Z") - Date.parse(latest.date + "T00:00:00.000Z")) / 86400000
+    );
+    if (!Number.isFinite(latestNavAgeDays) || latestNavAgeDays < 0) {
+      return json({ status: "invalid_history", isin, label, latestNavDate: latest.date, reason: "La dernière VL est datée dans le futur.", source: sourceUrl, retrievedAt }, 502);
+    }
+    const freshness = latestNavAgeDays <= 30 ? "fresh" : "stale";
+    return json({
+      status: "ok",
+      isin,
+      expectedName: expected.name,
+      label,
+      shareClass: expected.shareClass,
+      shareCode: String(share.shareCode),
+      currency: [...currencies][0],
+      latestNav: latest.value,
+      latestNavDate: latest.date,
+      latestNavAgeDays,
+      freshness,
+      freshnessPolicy: "Fraîche si la dernière VL date de 30 jours calendaires maximum ; historique conservé mais signalé ancien au-delà.",
+      firstNavDate: first.date,
+      observationCount: observations.length,
+      duplicateRowsRemoved: share.navHistory.length - observations.length,
+      performances: {
+        oneYear: calculateFcpePerformance(observations, 1),
+        threeYears: calculateFcpePerformance(observations, 3),
+        fiveYears: calculateFcpePerformance(observations, 5)
+      },
+      observations,
+      source: { provider: "Amundi Épargne Salariale", portal: sourcePortal, url: sourceUrl, retrievedAt, method: "POST public par ISIN ; historique VL natif Amundi ; dédoublonnage des lignes strictement identiques uniquement." }
+    });
+  } catch (error) {
+    return json({ status: "source_unavailable", isin, source: sourceUrl, retrievedAt, message: error instanceof Error ? error.message : "Erreur de lecture Amundi." }, 502);
+  }
+}
+
+
+const YAHOO_EXCHANGE_SUFFIXES: Record<string, string> = {
+  FP: ".PA", NA: ".AS", BB: ".BR", IM: ".MI", GY: ".DE",
+  LN: ".L", SW: ".SW", SM: ".MC", GR: ".F", SS: ".ST"
+};
+
+function yahooSymbolFromTicker(ticker: string): string | null {
+  const parts = ticker.trim().toUpperCase().split(/\s+/);
+  if (parts.length < 2) return null;
+  const suffix = parts[parts.length - 1];
+  const exchangeSuffix = YAHOO_EXCHANGE_SUFFIXES[suffix];
+  const base = parts.slice(0, -1).join(".");
+  if (!exchangeSuffix || !/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(base)) return null;
+  return base + exchangeSuffix;
+}
+
+async function persistEtfMarketHistory(env: Env, observation: {
+  isin: string; ticker: string; symbol: string; currency: string | null; exchangeName: string | null;
+  adjusted: boolean; sourceUrl: string; retrievedAt: string;
+  points: Array<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>;
+}): Promise<{ status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null; archivedBasis?: string; incomingBasis?: string }> {
+  if (!env.HISTORY_DB) return { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
+  const db = env.HISTORY_DB;
+  const expectedBasis = observation.adjusted ? "adjusted_close" : "close";
+  const existingBases = await db.prepare(
+    "SELECT DISTINCT price_basis AS priceBasis FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ?"
+  ).bind(observation.isin, observation.symbol).all<{ priceBasis: string }>();
+  const storedBases = new Set((existingBases.results ?? []).map(row => row.priceBasis));
+  // Keep the first archived price basis stable. Yahoo can temporarily omit its
+  // adjusted series; rewriting ten years on every fallback/recovery would cause
+  // a large D1 write spike. Serve the live source response without changing the
+  // archive until Yahoo again returns the archived basis.
+  if (storedBases.size > 1 || (storedBases.size === 1 && !storedBases.has(expectedBasis))) {
+    return {
+      status: "basis_mismatch",
+      storedCount: 0,
+      totalCount: observation.points.length,
+      latestStoredDate: null,
+      archivedBasis: storedBases.size === 1 ? [...storedBases][0] : "mixed",
+      incomingBasis: expectedBasis
+    };
+  }
+  const statements = observation.points.map(point => db.prepare(
+    "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date >= date('now', '-7 days') AND (etf_market_history.close_value IS NOT excluded.close_value OR etf_market_history.raw_close IS NOT excluded.raw_close OR etf_market_history.open_value IS NOT excluded.open_value OR etf_market_history.high_value IS NOT excluded.high_value OR etf_market_history.low_value IS NOT excluded.low_value OR etf_market_history.volume IS NOT excluded.volume OR etf_market_history.currency IS NOT excluded.currency OR etf_market_history.exchange_name IS NOT excluded.exchange_name OR etf_market_history.price_basis IS NOT excluded.price_basis)"
+  ).bind(observation.isin, observation.ticker, observation.symbol, point.date, point.close, point.rawClose, point.open, point.high, point.low, point.volume, observation.currency, observation.exchangeName, expectedBasis, observation.sourceUrl, observation.retrievedAt, observation.retrievedAt));
+  for (let offset = 0; offset < statements.length; offset += 80) {
+    const batch = statements.slice(offset, offset + 80);
+    const results = await db.batch(batch);
+    logD1BatchUsage("etf_market_history_archive", results, batch.length);
+  }
+  const result = await db.prepare(
+    "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume, currency, exchange_name AS exchangeName, price_basis AS priceBasis, source_url AS sourceUrl, source_name AS sourceName, source_retrieved_at AS sourceRetrievedAt, collected_at AS collectedAt FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? ORDER BY observation_date"
+  ).bind(observation.isin, observation.symbol).all<Record<string, unknown>>();
+  const stored = result.results ?? [];
+  return { status: "stored", storedCount: stored.length, totalCount: observation.points.length, latestStoredDate: typeof stored[stored.length - 1]?.date === "string" ? String(stored[stored.length - 1].date) : null };
+}
+
+async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
+  if (!env.HISTORY_DB) return;
+  const db = env.HISTORY_DB;
+
+  // Validate the stored ISIN/ticker/symbol triples against one fresh issuer
+  // catalogue before refreshing any archived market series.
+  let verifiedProducts: Array<{
+    isin: string; listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+  }> = [];
+  try {
+    const catalogueResponse = await getAmundiCatalog(
+      new Request("https://investpilot.internal/api/catalog/amundi")
+    );
+    if (!catalogueResponse.ok) return;
+    const catalogue = await catalogueResponse.json() as {
+      status?: string;
+      products?: Array<{ isin: string; listings?: Array<{ ticker: string; exchangePlace: string | null }> }>;
+    };
+    if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) return;
+    verifiedProducts = catalogue.products;
+  } catch {
+    return;
+  }
+  const productsByIsin = new Map(verifiedProducts.map(product => [product.isin.toUpperCase(), product]));
+  const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
+
+  const state = await db.prepare("SELECT last_key AS lastKey FROM etf_market_history_refresh_state WHERE id = 1").all<{ lastKey: string }>();
+  const lastKey = state.results?.[0]?.lastKey ?? "";
+  const selectBatch = (after: string) => db.prepare(
+    "SELECT isin, ticker, yahoo_symbol AS yahooSymbol, isin || '|' || yahoo_symbol AS refreshKey FROM (SELECT isin, ticker, yahoo_symbol FROM etf_market_history GROUP BY isin, ticker, yahoo_symbol) WHERE (isin || '|' || yahoo_symbol) > ? ORDER BY refreshKey LIMIT 20"
+  ).bind(after).all<{ isin: string; ticker: string; yahooSymbol: string; refreshKey: string }>();
+  let candidates = (await selectBatch(lastKey)).results ?? [];
+  if (!candidates.length) candidates = (await selectBatch("")).results ?? [];
+  if (!candidates.length) return;
+
+  const collectedAt = new Date().toISOString();
+  const statements: D1PreparedStatement[] = [];
+  for (const listing of candidates) {
+    try {
+      const product = productsByIsin.get(listing.isin.toUpperCase());
+      const officialListing = product?.listings?.find(
+        item => normalizeTicker(item.ticker) === normalizeTicker(listing.ticker)
+      );
+      const expectedSymbol = officialListing ? yahooSymbolFromTicker(officialListing.ticker) : null;
+      if (!officialListing || !expectedSymbol || expectedSymbol !== listing.yahooSymbol) {
+        continue;
+      }
+
+      const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(expectedSymbol) + "/history/";
+      const apiUrl = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(expectedSymbol));
+      apiUrl.searchParams.set("range", "5d");
+      apiUrl.searchParams.set("interval", "1d");
+      apiUrl.searchParams.set("events", "div,splits");
+      const response = await fetch(apiUrl.toString(), { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.6)" } });
+      if (!response.ok) continue;
+      const payload = await response.json() as {
+        chart?: { result?: Array<{
+          meta?: { currency?: string; exchangeName?: string; symbol?: string };
+          timestamp?: number[];
+          indicators?: { quote?: Array<{ open?: (number|null)[]; high?: (number|null)[]; low?: (number|null)[]; close?: (number|null)[]; volume?: (number|null)[] }>; adjclose?: Array<{ adjclose?: (number|null)[] }> };
+        }> | null };
+      };
+      const result = payload.chart?.result?.[0];
+      if (!result || String(result.meta?.symbol ?? "").trim().toUpperCase() !== expectedSymbol.toUpperCase()) {
+        continue;
+      }
+      const quote = result.indicators?.quote?.[0];
+      const timestamps = result.timestamp ?? [];
+      const adjustedValues = result.indicators?.adjclose?.[0]?.adjclose;
+      const rawCloses = quote?.close ?? [];
+      const adjusted = Array.isArray(adjustedValues) && adjustedValues.length === timestamps.length && adjustedValues.every(value => typeof value === "number" && Number.isFinite(value) && value > 0);
+      const expectedBasis = adjusted ? "adjusted_close" : "close";
+      const existingBases = await db.prepare(
+        "SELECT DISTINCT price_basis AS priceBasis FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ?"
+      ).bind(listing.isin, expectedSymbol).all<{ priceBasis: string }>();
+      const storedBases = new Set((existingBases.results ?? []).map(row => row.priceBasis));
+      // The scheduled path must preserve the same archive basis as the request
+      // path. Never let a temporary Yahoo fallback mix raw and adjusted closes.
+      if (storedBases.size > 1 || (storedBases.size === 1 && !storedBases.has(expectedBasis))) {
+        continue;
+      }
+      for (let index = 0; index < timestamps.length; index++) {
+        const rawClose = rawCloses[index];
+        const adjustedClose = adjustedValues?.[index];
+        const close = adjusted ? adjustedClose : rawClose;
+        if (typeof close !== "number" || !Number.isFinite(close) || close <= 0) continue;
+        const date = new Date(timestamps[index] * 1000).toISOString().slice(0, 10);
+        statements.push(db.prepare(
+          "INSERT INTO etf_market_history (isin, ticker, yahoo_symbol, observation_date, close_value, raw_close, open_value, high_value, low_value, volume, currency, exchange_name, price_basis, source_url, source_name, source_retrieved_at, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Yahoo Finance', ?, ?) ON CONFLICT(isin, observation_date, yahoo_symbol) DO UPDATE SET close_value = excluded.close_value, raw_close = excluded.raw_close, open_value = excluded.open_value, high_value = excluded.high_value, low_value = excluded.low_value, volume = excluded.volume, currency = excluded.currency, exchange_name = excluded.exchange_name, price_basis = excluded.price_basis, source_retrieved_at = excluded.source_retrieved_at, collected_at = excluded.collected_at WHERE excluded.observation_date >= date('now', '-7 days') AND (etf_market_history.close_value IS NOT excluded.close_value OR etf_market_history.raw_close IS NOT excluded.raw_close OR etf_market_history.open_value IS NOT excluded.open_value OR etf_market_history.high_value IS NOT excluded.high_value OR etf_market_history.low_value IS NOT excluded.low_value OR etf_market_history.volume IS NOT excluded.volume OR etf_market_history.currency IS NOT excluded.currency OR etf_market_history.exchange_name IS NOT excluded.exchange_name OR etf_market_history.price_basis IS NOT excluded.price_basis)"
+        ).bind(listing.isin, officialListing.ticker, expectedSymbol, date, close,
+          typeof rawClose === "number" && Number.isFinite(rawClose) ? rawClose : null,
+          quote?.open?.[index] ?? null, quote?.high?.[index] ?? null, quote?.low?.[index] ?? null,
+          quote?.volume?.[index] ?? null, result.meta?.currency ?? null, result.meta?.exchangeName ?? null,
+          adjusted ? "adjusted_close" : "close", sourceUrl, collectedAt, collectedAt));
+      }
+    } catch {
+      // Skip this listing for the current pass; the cursor still advances so
+      // one broken upstream symbol cannot starve every later instrument.
+      continue;
+    }
+  }
+  for (let offset = 0; offset < statements.length; offset += 80) {
+    const batch = statements.slice(offset, offset + 80);
+    const results = await db.batch(batch);
+    logD1BatchUsage("etf_market_history_daily_refresh", results, batch.length);
+  }
+  // Always advance past this batch. Failed or unsupported symbols are retried
+  // after the cursor wraps, but cannot permanently block the rest of the catalogue.
+  const nextKey = candidates[candidates.length - 1].refreshKey;
+  await db.prepare("UPDATE etf_market_history_refresh_state SET last_key = ?, updated_at = ? WHERE id = 1").bind(nextKey, collectedAt).all();
+}
+
+const ESMA_FIRDS_SOURCE = "https://registers.esma.europa.eu/solr/esma_registers_firds/select";
+const ESMA_FIRDS_PAGE_SIZE = 200;
+const ESMA_FIRDS_MAX_RECORDS = 2000;
+
+async function getEsmaInstrumentReference(request: Request): Promise<Response> {
+  const isin = (new URL(request.url).searchParams.get("isin") ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin)) {
+    return json({ status: "invalid_request", message: "Fournir un ISIN valide de 12 caractères." }, 400);
+  }
+
+  const retrievedAt = new Date().toISOString();
+  const documents: unknown[] = [];
+  let totalRecords: number | null = null;
+
+  try {
+    for (let start = 0; totalRecords === null || start < totalRecords; start += ESMA_FIRDS_PAGE_SIZE) {
+      if (start >= ESMA_FIRDS_MAX_RECORDS) {
+        return json({
+          status: "reference_incomplete", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          expectedRecords: totalRecords, retrievedRecords: documents.length,
+          message: "Le nombre de cotations dépasse la limite de sécurité. Aucune liste partielle n'est présentée comme exhaustive."
+        }, 502);
+      }
+
+      const upstreamUrl = new URL(ESMA_FIRDS_SOURCE);
+      upstreamUrl.searchParams.set("q", `isin:${isin} AND latest_received_flag:1`);
+      upstreamUrl.searchParams.set("wt", "json");
+      upstreamUrl.searchParams.set("rows", String(ESMA_FIRDS_PAGE_SIZE));
+      upstreamUrl.searchParams.set("start", String(start));
+      upstreamUrl.searchParams.set("fl", [
+        "isin", "mic", "rca_mic", "status", "status_label", "gnr_full_name",
+        "gnr_short_name", "gnr_cfi_code", "valid_from_date",
+        "mrkt_trdng_start_date", "mrkt_trdng_trmination_date",
+        "latest_received_flag", "publication_date"
+      ].join(","));
+
+      const response = await fetchWithRetry(upstreamUrl, {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "InvestPilot/0.11.3 (public ESMA FIRDS reference lookup)"
+        }
+      }, {
+        attempts: 3,
+        timeoutMs: 8000,
+        delaysMs: [750, 1500],
+        maxRetryAfterMs: 3000
+      });
+      if (!response.ok) {
+        return json({
+          status: "source_unavailable", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          upstreamStatus: response.status,
+          message: "Le registre ESMA FIRDS est indisponible. Aucune cotation n'est certifiée."
+        }, 502);
+      }
+
+      const payload = await response.json() as {
+        response?: { numFound?: unknown; docs?: unknown[] };
+      };
+      const count = payload.response?.numFound;
+      const page = payload.response?.docs;
+      if (!Number.isInteger(count) || Number(count) < 0 || !Array.isArray(page)) {
+        return json({
+          status: "unrecognized_source_format", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          message: "La structure renvoyée par ESMA n'est pas reconnue. Aucune cotation n'est certifiée."
+        }, 502);
+      }
+      if (totalRecords === null) totalRecords = Number(count);
+      if (Number(count) !== totalRecords || page.length === 0 && start < totalRecords) {
+        return json({
+          status: "reference_incomplete", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          expectedRecords: totalRecords, retrievedRecords: documents.length + page.length,
+          message: "Le registre ESMA a renvoyé un résultat incomplet ou instable. Aucune liste partielle n'est présentée comme exhaustive."
+        }, 502);
+      }
+
+      documents.push(...page);
+      if (documents.length > ESMA_FIRDS_MAX_RECORDS) {
+        return json({
+          status: "reference_incomplete", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+          expectedRecords: totalRecords, retrievedRecords: documents.length,
+          message: "Le nombre de cotations dépasse la limite de sécurité. Aucune liste partielle n'est présentée comme exhaustive."
+        }, 502);
+      }
+    }
+
+    if (totalRecords === null || documents.length !== totalRecords) {
+      return json({
+        status: "reference_incomplete", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+        expectedRecords: totalRecords, retrievedRecords: documents.length,
+        message: "L'exhaustivité du résultat ESMA n'est pas démontrée. Aucune cotation n'est certifiée."
+      }, 502);
+    }
+
+    let listings: ReturnType<typeof normalizeEsmaFirdsListings>;
+    try {
+      listings = normalizeEsmaFirdsListings(documents, isin, retrievedAt);
+    } catch (error) {
+      return json({
+        status: "invalid_reference_data", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+        message: error instanceof Error ? error.message : "Les enregistrements ESMA n'ont pas passé les contrôles d'intégrité. Aucune cotation n'est certifiée."
+      }, 502);
+    }
+    const activeCount = listings.filter(listing => listing.state === "active").length;
+    const inactiveCount = listings.filter(listing => listing.state === "inactive").length;
+    const unknownCount = listings.filter(listing => listing.state === "unknown").length;
+
+    return json({
+      status: listings.length ? "ok" : "not_found",
+      isin,
+      source: ESMA_FIRDS_SOURCE,
+      sourceName: "ESMA · FIRDS · registre public de données de référence MiFIR",
+      retrievedAt,
+      coverage: "Référentiel européen des instruments déclarés par les plateformes et entreprises d'investissement relevant du périmètre MiFIR. Ce n'est pas un inventaire mondial de toutes les places ni un référentiel de tickers.",
+      referenceCount: totalRecords,
+      listingCount: listings.length,
+      activeListingCount: activeCount,
+      inactiveListingCount: inactiveCount,
+      unknownStatusCount: unknownCount,
+      listings,
+      methodology: "Interrogation par ISIN et latest_received_flag=1. Les codes de statut ESMA NEWS, UNCH, MODF, TERM et CANC doivent correspondre à leur libellé officiel respectif (New, Unchanged, Modified, Terminated, Cancelled). Seuls NEWS, UNCH et MODF peuvent être actifs, et aucune date de fin antérieure ne doit contredire ce statut. Les codes/libellés inconnus ou incohérents restent non certifiés.",
+      limitations: [
+        "ESMA fournit un MIC et des données de référence, pas le ticker de négociation utilisé par un fournisseur de cours.",
+        "La devise notionnelle de l'instrument n'est pas assimilée à la devise de négociation de chaque place.",
+        "La présence dans FIRDS ne prouve pas une cotation mondiale ni une disponibilité chez un courtier."
+      ]
+    }, listings.length ? 200 : 404, { "Cache-Control": "public, max-age=900, s-maxage=900" });
+  } catch (error) {
+    return json({
+      status: "source_unavailable", isin, source: ESMA_FIRDS_SOURCE, retrievedAt,
+      message: error instanceof Error ? error.message : "Erreur de lecture du registre ESMA FIRDS. Aucune cotation n'est certifiée."
+    }, 502);
+  }
+}
+
+async function getEtfHistory(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const isin = (url.searchParams.get("isin") ?? "").trim().toUpperCase();
+  const requestedTicker = (url.searchParams.get("ticker") ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+  if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin)) {
+    return json({ status: "invalid_request", message: "ISIN invalide." }, 400);
+  }
+  if (!requestedTicker) {
+    return json({ status: "invalid_request", message: "Ticker de cotation manquant." }, 400);
+  }
+
+  // Resolve the ISIN/ticker pair against the issuer catalogue before contacting
+  // Yahoo. The browser-provided ticker is never trusted as an instrument identity.
+  let verifiedProduct: {
+    isin: string; ticker: string; exchangePlace: string | null; currency: string;
+    listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+  } | undefined;
+  try {
+    const catalogueRequest = new Request(
+      url.origin + "/api/catalog/amundi?q=" + encodeURIComponent(isin),
+      { method: "GET" }
+    );
+    const catalogueResponse = await getAmundiCatalog(catalogueRequest);
+    if (!catalogueResponse.ok) {
+      return json({
+        status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
+        verificationSource: AMUNDI_SOURCE,
+        message: "Le référentiel officiel Amundi est indisponible ou incomplet. Aucun historique n'est demandé ni affiché."
+      }, 503);
+    }
+    const catalogue = await catalogueResponse.json() as {
+      status?: string;
+      products?: Array<{
+        isin: string; ticker: string; exchangePlace: string | null; currency: string;
+        listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+      }>;
+    };
+    if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) {
+      return json({
+        status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
+        verificationSource: AMUNDI_SOURCE,
+        message: "Le catalogue officiel n'a pas passé ses contrôles d'intégrité. Aucun historique n'est affiché."
+      }, 503);
+    }
+    verifiedProduct = catalogue.products.find(product => product.isin.toUpperCase() === isin);
+  } catch {
+    return json({
+      status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
+      verificationSource: AMUNDI_SOURCE,
+      message: "Impossible de vérifier l'identité de l'instrument auprès de l'émetteur. Aucun historique n'est affiché."
+    }, 503);
+  }
+
+  if (!verifiedProduct) {
+    return json({
+      status: "instrument_not_in_verified_catalogue", isin, ticker: requestedTicker,
+      verificationSource: AMUNDI_SOURCE,
+      message: "Cet ISIN n'est pas présent dans le catalogue Amundi vérifié. Aucun historique n'est attribué."
+    }, 404);
+  }
+
+  const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
+  const matchedListing = (verifiedProduct.listings ?? []).find(
+    listing => normalizeTicker(listing.ticker) === requestedTicker
+  );
+  const primaryListing = normalizeTicker(verifiedProduct.ticker) === requestedTicker
+    ? { ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace }
+    : null;
+  const verifiedListing = matchedListing ?? primaryListing;
+  if (!verifiedListing) {
+    return json({
+      status: "isin_ticker_mismatch", isin, ticker: requestedTicker,
+      officialTicker: verifiedProduct.ticker,
+      officialListings: verifiedProduct.listings ?? [],
+      verificationSource: AMUNDI_SOURCE,
+      message: "La paire ISIN / ticker ne correspond pas à une cotation publiée par l'émetteur. Aucun historique n'est demandé ni affiché."
+    }, 409);
+  }
+
+  const verifiedTicker = verifiedListing.ticker;
+  const verifiedExchangePlace = verifiedListing.exchangePlace;
+  const symbol = yahooSymbolFromTicker(verifiedTicker);
+  if (!symbol) {
+    return json({
+      status: "unsupported_verified_listing", isin, ticker: verifiedTicker,
+      exchangePlace: verifiedExchangePlace, verificationSource: AMUNDI_SOURCE,
+      message: "La cotation est identifiée par l'émetteur, mais sa correspondance Yahoo n'est pas prise en charge. Aucun symbole de remplacement n'est inventé."
+    }, 200);
+  }
+  const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(symbol) + "/history/";
+  const apiUrl = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol));
+  apiUrl.searchParams.set("range", "10y");
+  apiUrl.searchParams.set("interval", "1d");
+  apiUrl.searchParams.set("events", "div,splits");
+  const retrievedAt = new Date().toISOString();
+  try {
+    const response = await fetch(apiUrl.toString(), {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.6)"
+      }
+    });
+    if (!response.ok) return json({
+      status: "source_unavailable", source: sourceUrl, retrievedAt, points: [],
+      upstreamStatus: response.status,
+      message: "Yahoo Finance ne fournit pas l'historique de cette cotation pour le moment. Aucun cours n'est inventé."
+    }, 502);
+    const payload = await response.json() as {
+      chart?: {
+        error?: { code?: string; description?: string } | null;
+        result?: Array<{
+          meta?: { currency?: string; exchangeName?: string; symbol?: string };
+          timestamp?: number[];
+          indicators?: {
+            quote?: Array<{ open?: (number|null)[]; high?: (number|null)[]; low?: (number|null)[]; close?: (number|null)[]; volume?: (number|null)[] }>;
+            adjclose?: Array<{ adjclose?: (number|null)[] }>;
+          };
+        }> | null;
+      };
+    };
+    const result = payload.chart?.result?.[0];
+    const returnedSymbol = String(result?.meta?.symbol ?? "").trim().toUpperCase();
+    if (returnedSymbol !== symbol.toUpperCase()) {
+      return json({
+        status: "yahoo_symbol_mismatch", isin, ticker: verifiedTicker, symbol,
+        yahooReturnedSymbol: returnedSymbol || null,
+        exchangePlace: verifiedExchangePlace,
+        source: sourceUrl, retrievedAt,
+        message: "Yahoo Finance n'a pas confirmé le symbole exact attendu. Les données reçues sont rejetées et ne sont pas archivées."
+      }, 502);
+    }
+    const quote = result?.indicators?.quote?.[0];
+    const timestamps = result?.timestamp ?? [];
+    const adjustedValues = result?.indicators?.adjclose?.[0]?.adjclose;
+    const rawCloses = quote?.close ?? [];
+    const adjusted = Array.isArray(adjustedValues) && adjustedValues.length === timestamps.length && adjustedValues.every(value => typeof value === "number" && Number.isFinite(value) && value > 0);
+    const adjustedFallbackReason = Array.isArray(adjustedValues) && !adjusted ? "incomplete_adjusted_series" : null;
+    const points = timestamps.flatMap((timestamp, index) => {
+      const rawClose = rawCloses[index];
+      const adjustedClose = adjustedValues?.[index];
+      const close = adjusted ? adjustedClose : rawClose;
+      if (typeof close !== "number" || !Number.isFinite(close) || close <= 0) return [];
+      return [{
+        date: new Date(timestamp * 1000).toISOString().slice(0,10),
+        close,
+        rawClose: typeof rawClose === "number" && Number.isFinite(rawClose) ? rawClose : null,
+        open: quote?.open?.[index] ?? null,
+        high: quote?.high?.[index] ?? null,
+        low: quote?.low?.[index] ?? null,
+        volume: quote?.volume?.[index] ?? null
+      }];
+    }).sort((a,b)=>a.date.localeCompare(b.date));
+    if (!points.length) return json({
+      status: "no_history", source: sourceUrl, retrievedAt, points: [],
+      message: payload.chart?.error?.description || "Yahoo Finance n'a retourné aucun cours historique exploitable pour cette cotation."
+    }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=3600" });
+    let storage: { status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null; archivedBasis?: string; incomingBasis?: string } = { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
+    let displayedPoints = points;
+    if (env.HISTORY_DB) {
+      try {
+        storage = await persistEtfMarketHistory(env, {
+          isin, ticker: verifiedTicker, symbol, currency: result?.meta?.currency ?? null,
+          exchangeName: result?.meta?.exchangeName ?? null, adjusted, sourceUrl, retrievedAt, points
+        });
+        if (storage.status === "stored") {
+          const stored = await env.HISTORY_DB.prepare(
+            "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? AND observation_date >= date('now', '-10 years') ORDER BY observation_date"
+          ).bind(isin, symbol).all<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>();
+          if (stored.results?.length) displayedPoints = stored.results;
+        }
+      } catch {
+        storage = { status: "unavailable", storedCount: 0, totalCount: points.length, latestStoredDate: null };
+      }
+    }
+    const displayYearEnds = new Map<number, (typeof displayedPoints)[number]>();
+    for (const point of displayedPoints) displayYearEnds.set(Number(point.date.slice(0,4)), point);
+    const displayAnnualReturns = [...displayYearEnds.keys()].sort((a,b)=>a-b).flatMap(year => {
+      const previousYearEnd = displayYearEnds.get(year - 1);
+      const currentYearEnd = displayYearEnds.get(year);
+      if (!previousYearEnd || !currentYearEnd) return [];
+      return [{ year, returnPct: (currentYearEnd.close / previousYearEnd.close - 1) * 100,
+        fromDate: previousYearEnd.date, toDate: currentYearEnd.date,
+        period: year === new Date().getUTCFullYear() ? "year_to_date" : "calendar_year" }];
+    });
+    return json({
+      status: "ok", source: sourceUrl, sourceName: "Yahoo Finance · historique quotidien",
+      isin, ticker: verifiedTicker, symbol, currency: result?.meta?.currency ?? null,
+      exchangeName: result?.meta?.exchangeName ?? null,
+      adjusted, from: displayedPoints[0].date, to: displayedPoints[displayedPoints.length-1].date,
+      retrievedAt, points: displayedPoints, annualReturns: displayAnnualReturns,
+      verifiedListing: {
+        isin, ticker: verifiedTicker, exchangePlace: verifiedExchangePlace,
+        yahooSymbol: symbol, verificationSource: AMUNDI_SOURCE, verifiedAt: retrievedAt
+      },
+      shareClassCurrency: verifiedProduct.currency || null,
+      storage: { ...storage, layer: "etf_market_history", methodology: "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
+      adjustedFallbackReason,
+      methodology: adjusted
+        ? "Cours de clôture ajustés retournés par la source, avec les événements de dividendes et de fractionnement demandés. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
+        : adjustedFallbackReason
+          ? "La série ajustée fournie par la source est incomplète. Toute la courbe utilise donc les clôtures brutes ; aucun point ajusté et non ajusté n'est mélangé."
+          : "Cours de clôture bruts retournés par la source : la série n'intègre pas les distributions. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
+    }, 200, { "Cache-Control": "public, max-age=21600, s-maxage=21600" });
+  } catch (error) {
+    return json({ status: "source_unavailable", source: sourceUrl, retrievedAt, points: [],
+      message: error instanceof Error ? error.message : "Erreur de lecture de l'historique Yahoo Finance." }, 502);
+  }
+}
+
 const INSURANCE_FEES_CSV = "https://www.data.gouv.fr/api/1/datasets/r/3a1608bf-25e2-421f-bbd5-e46ae42256ab";
 const INSURANCE_EURO_CSV = "https://www.data.gouv.fr/api/1/datasets/r/d6c8853b-b38e-4aa3-a119-4cb7935429a6";
 
@@ -608,7 +1339,45 @@ function assuranceVieType(value: string): boolean {
   return normalized === "av" || normalized.includes("assurancevie");
 }
 
-async function getAssuranceVieContracts(): Promise<Response> {
+const INSURANCE_EURO_SOURCE_URL = "https://www.data.gouv.fr/api/1/datasets/r/d6c8853b-b38e-4aa3-a119-4cb7935429a6";
+
+async function persistAssuranceEuroRates(env: Env, rows: Record<string, string>[]): Promise<number> {
+  if (!env.HISTORY_DB) throw new Error("Binding D1 HISTORY_DB absent");
+  const database = env.HISTORY_DB;
+  const collectedAt = new Date().toISOString();
+  const statements: D1PreparedStatement[] = [];
+  for (const row of rows) {
+    if (!row.slug || !assuranceVieType(row.type ?? "")) continue;
+    for (const [key, raw] of Object.entries(row)) {
+      const match = /^taux_(\d{4})_pct$/.exec(key);
+      if (!match) continue;
+      const rate = nullableNumber(raw);
+      if (rate === null || rate <= -100 || rate >= 1000) continue;
+      const sql = "INSERT INTO assurance_euro_rates (contract_slug, fund_name, rate_year, rate_pct, source_url, source_checked_at, collected_date, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(contract_slug, rate_year, source_url, collected_date) DO NOTHING";
+      statements.push(database.prepare(sql).bind(row.slug, row.fonds_euros || null, Number(match[1]), rate, row.url_source_principale || INSURANCE_EURO_SOURCE_URL, row.date_releve || null, collectedAt.slice(0, 10), collectedAt));
+    }
+  }
+  for (let offset = 0; offset < statements.length; offset += 80) {
+    const batch = statements.slice(offset, offset + 80);
+    const results = await database.batch(batch);
+    logD1BatchUsage("assurance_euro_rate_snapshot", results, batch.length);
+  }
+  return statements.length;
+}
+
+async function getAssuranceVieHistory(request: Request, env: Env): Promise<Response> {
+  const slug = (new URL(request.url).searchParams.get("slug") ?? "").trim();
+  if (!slug || slug.length > 200) return json({ status: "invalid_request", message: "Fournir le slug du contrat." }, 400);
+  try {
+    if (!env.HISTORY_DB) throw new Error("Binding D1 HISTORY_DB absent");
+    const result = await env.HISTORY_DB.prepare("SELECT contract_slug AS slug, fund_name AS fundName, rate_year AS year, rate_pct AS ratePct, source_url AS sourceUrl, source_checked_at AS sourceCheckedAt, collected_date AS collectedDate, collected_at AS collectedAt FROM assurance_euro_rates WHERE contract_slug = ? ORDER BY rate_year, collected_at").bind(slug).all();
+    return json({ status: "ok", layer: "euro_fund", slug, count: result.results.length, observations: result.results, methodology: "Taux annuels publiés par année source, archivés sous forme de snapshots datés lors des collectes quotidiennes. La date de collecte InvestPilot est distincte de l’année de rendement ; ces snapshots ne constituent pas des rendements quotidiens." }, 200, { "Cache-Control": "public, max-age=300, s-maxage=600" });
+  } catch (error) {
+    return json({ status: "database_unavailable", message: error instanceof Error ? error.message : "Lecture D1 impossible." }, 503);
+  }
+}
+
+async function getAssuranceVieContracts(env: Env): Promise<Response> {
   const retrievedAt = new Date().toISOString();
   try {
     const [feesResponse, euroResponse] = await Promise.all([
@@ -622,13 +1391,40 @@ async function getAssuranceVieContracts(): Promise<Response> {
       feesResponse.text().then(parseCsvDocument),
       euroResponse.text().then(parseCsvDocument)
     ]);
+    let historyStored = 0;
+    let historyStatus = "ok";
+    try {
+      historyStored = await persistAssuranceEuroRates(env, euroRows);
+    } catch {
+      // A D1 migration or transient database issue must not hide valid public contract data.
+      historyStatus = "database_unavailable";
+    }
+    const feeBySlug = new Map(feeRows.filter(row => row.slug && assuranceVieType(row.type ?? "")).map(row => [row.slug, row] as const));
     const euroBySlug = new Map(euroRows.filter(row => row.slug && assuranceVieType(row.type ?? "")).map(row => [row.slug, row] as const));
-    const insuranceRegistry = insuranceRiskRegistry.contracts as Record<string, unknown>;
-    const contracts = feeRows.filter(row => row.slug && assuranceVieType(row.type ?? "")).map(row => {
-      const euro = euroBySlug.get(row.slug) ?? {};
+    const assuranceSlugs = [...new Set([...feeBySlug.keys(), ...euroBySlug.keys()])];
+    const availableRateYears = Array.from({ length: 16 }, (_, index) => 2015 + index)
+      .filter(year => year <= new Date().getUTCFullYear() - 1 && euroRows.some(row => nullableNumber(row[`taux_${year}_pct`]) !== null));
+    const performanceEndYear = availableRateYears.length ? Math.max(...availableRateYears) : 2025;
+    const buildEuroPerformance = (euro: Record<string, string>, years: number) => {
+      const fromYear = performanceEndYear - years + 1;
+      const annualRates = Array.from({ length: years }, (_, index) => nullableNumber(euro[`taux_${fromYear + index}_pct`]));
+      const observations = annualRates.filter((rate): rate is number => rate !== null).length;
+      if (observations !== years || annualRates.some(rate => rate === null || rate <= -100)) {
+        return { annualizedPct: null, cumulativePct: null, years, fromYear, toYear: performanceEndYear, observations };
+      }
+      const growth = (annualRates as number[]).reduce((factor, rate) => factor * (1 + rate / 100), 1);
       return {
-        slug: row.slug,
-        name: row.contrat || euro.contrat || row.slug,
+        annualizedPct: (Math.pow(growth, 1 / years) - 1) * 100,
+        cumulativePct: (growth - 1) * 100,
+        years, fromYear, toYear: performanceEndYear, observations
+      };
+    };
+    const contracts = assuranceSlugs.map(slug => {
+      const row: Record<string, string> = feeBySlug.get(slug) ?? {};
+      const euro: Record<string, string> = euroBySlug.get(slug) ?? {};
+      return {
+        slug,
+        name: row.contrat || euro.contrat || slug,
         insurer: row.assureur || euro.assureur || null,
         distributor: row.courtier || euro.courtier || null,
         management: row.gestion || euro.gestion || null,
@@ -644,21 +1440,21 @@ async function getAssuranceVieContracts(): Promise<Response> {
         euroRate2025Pct: nullableNumber(euro.taux_2025_pct),
         euroRate2024Pct: nullableNumber(euro.taux_2024_pct),
         euroRate2023Pct: nullableNumber(euro.taux_2023_pct),
+        annualRates: Array.from({ length: performanceEndYear - 2015 + 1 }, (_, index) => {
+          const year = 2015 + index;
+          return { year, ratePct: nullableNumber(euro["taux_" + year + "_pct"]) };
+        }),
+        euroPerformance: {
+          "1": buildEuroPerformance(euro, 1),
+          "3": buildEuroPerformance(euro, 3),
+          "5": buildEuroPerformance(euro, 5),
+          "8": buildEuroPerformance(euro, 8)
+        },
         feeCheckedAt: row.date_releve || null,
         rateCheckedAt: euro.date_releve || null,
         contractSourceUrl: row.url_source_principale || null,
         rateSourceUrl: euro.url_source_principale || null,
-        detailUrl: row.url_fiche_savoirplacer || euro.url_fiche_savoirplacer || null,
-        riskSupports: (() => {
-          const raw = insuranceRegistry[row.slug];
-          if (!Array.isArray(raw)) return [];
-          return raw.flatMap((entry): Array<{ isin: string; name: string; riskIndicator: ReturnType<typeof getVerifiedEtfRiskIndicator> }> => {
-            if (!entry || typeof entry !== "object") return [];
-            const support = entry as Record<string, unknown>;
-            if (typeof support.isin !== "string" || !/^[A-Z]{2}[A-Z0-9]{10}$/.test(support.isin) || typeof support.name !== "string" || !support.name.trim()) return [];
-            return [{ isin: support.isin, name: support.name, riskIndicator: getVerifiedEtfRiskIndicator({ [support.isin]: support }, support.isin) }];
-          });
-        })()
+        detailUrl: row.url_fiche_savoirplacer || euro.url_fiche_savoirplacer || null
       };
     }).sort((a, b) => a.name.localeCompare(b.name, "fr"));
     if (!contracts.length) throw new Error("Aucun contrat d'assurance-vie reconnu dans les fichiers sources");
@@ -671,11 +1467,20 @@ async function getAssuranceVieContracts(): Promise<Response> {
         fees: "https://www.data.gouv.fr/datasets/frais-des-contrats-dassurance-vie-et-per-contrat-par-contrat",
         euroRates: "https://www.data.gouv.fr/datasets/taux-des-fonds-euros-des-contrats-dassurance-vie-et-per"
       },
-      methodology: "Comparaison descriptive, sans note ni classement. Frais et taux proviennent de deux fichiers distincts et sont rapprochés par slug. Les cases vides restent nulles et ne sont jamais transformées en zéro.",
+      methodology: "Tous les contrats identifiés comme assurance-vie dans le fichier des frais sont conservés, sans filtre sur le nombre d'ETF ni sur le nombre de supports. Le classement porte uniquement sur le fonds euros : rendement annualisé composé (CAGR) et rendement cumulé calculés à partir des taux annuels publiés. Une période n'est classable que si toutes ses années sont renseignées ; les données manquantes restent nulles. Les performances des unités de compte et des gestions pilotées ne sont pas assimilées à celles du contrat.",
+      performanceEndYear,
       rateDefinition: "Taux du fonds euros nets des frais de gestion du contrat et bruts des prélèvements sociaux ; bonus conditionnels non inclus.",
       contractCount: contracts.length,
+      sourceCoverage: {
+        feeRows: feeRows.length,
+        feeAssuranceVieRows: feeRows.filter(row => assuranceVieType(row.type ?? "")).length,
+        euroRows: euroRows.length,
+        euroAssuranceVieRows: euroRows.filter(row => assuranceVieType(row.type ?? "")).length,
+        coverageNotice: "Référentiel issu des contrats recensés dans les deux jeux de données Savoir Placer ; il ne constitue pas un inventaire exhaustif et certifié de tout le marché français."
+      },
+      history: { layer: 'euro_fund', status: historyStatus, processedRows: historyStored, endpoint: '/api/assurance-vie/history?slug={contract_slug}' },
       contracts
-    }, 200, { "Cache-Control": "public, max-age=300, s-maxage=900" });
+    }, 200, { "Cache-Control": "no-store" });
   } catch (error) {
     return json({
       status: "source_unavailable",
@@ -685,13 +1490,32 @@ async function getAssuranceVieContracts(): Promise<Response> {
   }
 }
 
+
 export default {
+  async scheduled(_event: { cron?: string }, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
+    ctx.waitUntil((async () => {
+      const tasks = await Promise.allSettled([
+        (async () => {
+          const response = await fetch(INSURANCE_EURO_CSV, { headers: { Accept: "text/csv,*/*" } });
+          if (!response.ok) throw new Error("Source fonds euros indisponible: HTTP " + response.status);
+          const rows = parseCsvDocument(await response.text());
+          await persistAssuranceEuroRates(env, rows);
+        })(),
+        refreshStoredEtfMarketHistory(env)
+      ]);
+      for (const task of tasks) {
+        if (task.status === "rejected") {
+          console.error("Échec d'une collecte planifiée InvestPilot:", task.reason);
+        }
+      }
+    })());
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
       if (request.method !== "GET") return json({ status: "method_not_allowed" }, 405, { Allow: "GET" });
       if (url.pathname === "/api/health") {
-        return json({ status: "ok", service: "investpilot-api", version: "0.11.2", timestamp: new Date().toISOString() });
+        return json({ status: "ok", service: "investpilot-api", version: APP_VERSION, timestamp: new Date().toISOString() });
       }
       if (url.pathname === "/api/catalog/amundi") return getAmundiCatalog(request);
       if (url.pathname === "/api/catalog/amundi-pea") return getAmundiPea({ request });
@@ -699,11 +1523,27 @@ export default {
       if (url.pathname === "/api/catalog/bnp-paribas") return getBnpParibas({ request });
       if (url.pathname === "/api/catalog/ishares") return getIshares({ request });
       if (url.pathname === "/api/catalog/xtrackers") return getXtrackers({ request });
+      if (url.pathname === "/api/fcpe/history") return getAmundiFcpeHistory(request);
       if (url.pathname === "/api/market/fx") return getEcbFx();
-      if (url.pathname === "/api/assurance-vie/contracts") return getAssuranceVieContracts();
+      if (url.pathname === "/api/assurance-vie/contracts") return getAssuranceVieContracts(env);
+      if (url.pathname === "/api/assurance-vie/history") return getAssuranceVieHistory(request, env);
       if (url.pathname === "/api/market/euronext") return getEuronextTrades(request);
+      if (url.pathname === "/api/market/reference/esma") return getEsmaInstrumentReference(request);
+      if (url.pathname === "/api/market/history") return getEtfHistory(request, env);
       return json({ status: "not_found", path: url.pathname }, 404);
     }
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    const headers = new Headers(response.headers);
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      if (!headers.has(name)) headers.set(name, value);
+    }
+    if (url.protocol === "https:" && !headers.has("Strict-Transport-Security")) {
+      headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    });
   }
 };
