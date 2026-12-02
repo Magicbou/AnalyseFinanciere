@@ -505,7 +505,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
             isin: row.isin, currency: row.currency, ongoingCharges: row.ongoingCharges,
             listings: [{
               ticker: row.ticker,
-              exchangePlace: exchangeBySuffix[row.ticker.trim().split(/\\s+/).pop()?.toUpperCase() ?? ""] ?? null,
+              exchangePlace: exchangeBySuffix[row.ticker.trim().split(/\s+/).pop()?.toUpperCase() ?? ""] ?? null,
               countryCodes: ["FRA"]
             }],
             assetsUnderManagement: row.assetsUnderManagement, sfdr: row.sfdr,
