@@ -13,6 +13,7 @@ import { APP_VERSION } from "./lib/app-version";
 import { buildFortuneoQuoteUrl } from "./lib/external-quote-links";
 import { dividendDistributionLabel } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
+import { resolveVerifiedHistoryListing } from "./lib/market-history-source";
 import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, type ThresholdSide } from "./lib/portfolio-alerts";
 
 type PortfolioPosition = {
@@ -703,7 +704,15 @@ function App() {
   const loadEtfHistory = async (product: AmundiCatalogProduct) => {
     setHistoryLoadingIsin(product.isin);
     try {
-      const params = new URLSearchParams({ isin:product.isin, ticker:product.ticker });
+      const verifiedListing = resolveVerifiedHistoryListing(product, catalog?.products ?? []);
+      if (!verifiedListing) {
+        setHistoryByIsin(current=>({...current,[product.isin]:{
+          status:"unsupported_verified_listing",
+          message:"Aucune cotation exploitable n'a été rapprochée de cet ISIN dans le catalogue officiel Amundi. Le ticker n'est pas déduit du nom ni d'une autre ligne."
+        }}));
+        return;
+      }
+      const params = new URLSearchParams(verifiedListing);
       const response = await fetch("/api/market/history?"+params.toString(),{headers:{Accept:"application/json"}});
       const data = await response.json() as EuronextHistory;
       if (!response.ok && data.status!=="no_history") throw new Error(data.message||"Historique indisponible.");
