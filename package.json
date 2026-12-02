@@ -1,11 +1,11 @@
 {
   "name": "investpilot",
   "private": true,
-  "version": "0.12.0",
+  "version": "0.12.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --config vite.worker.config.ts && node --input-type=module -e \"import { writeFileSync } from 'node:fs'; writeFileSync('dist/.assetsignore', '')\"",
+    "build": "tsc -b && vite build && vite build --config vite.worker.config.ts && node --input-type=module -e "import { writeFileSync } from 'node:fs'; writeFileSync('dist/.assetsignore', '')" ",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
     "test": "vitest run"
