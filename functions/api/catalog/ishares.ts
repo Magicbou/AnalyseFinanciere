@@ -17,7 +17,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
       retrievedAt: new Date().toISOString(),
       productCount: products.length,
       completeness: "partial",
-      notice: "Catalogue public BlackRock/iShares pour investisseurs individuels. Seules les lignes ETF avec ISIN valide sont retenues. La source contient une pagination et d'autres familles de fonds ; la couverture de ce flux est donc déclarée partielle. Aucun ticker de marché, MIC ou cours n'est déduit au-delà des champs publiés.",
+      notice: "Catalogue public BlackRock/iShares pour investisseurs individuels (version localisée Pologne). Seules les lignes ETF avec ISIN valide sont retenues. La source contient une pagination et d'autres familles de fonds ; la couverture est partielle. Cette liste n'est pas une preuve de commercialisation en France ni d'éligibilité PEA/assurance-vie. Aucun MIC ou cours de marché n'est déduit.",
       products
     }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900", "X-Content-Type-Options": "nosniff" } });
   } catch {
