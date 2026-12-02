@@ -408,7 +408,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         : listingRows;
       const productMetrics = Array.isArray(product.metrics) ? product.metrics : [];
       const normalizeMetricKey = (value: unknown): string => String(value ?? "")
-        .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         .toUpperCase().replace(/[^A-Z0-9]/g, "");
       const performance = (period: string) => {
         // Issuer APIs have used several equivalent period spellings. Normalize
