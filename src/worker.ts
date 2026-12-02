@@ -821,6 +821,8 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       apiUrl.searchParams.set("range", "5d");
       apiUrl.searchParams.set("interval", "1d");
       apiUrl.searchParams.set("events", "div,splits");
+      // Explicitly request adjusted closes so raw values cannot replace an adjusted archive.
+      apiUrl.searchParams.set("includeAdjustedClose", "true");
       const response = await fetch(apiUrl.toString(), { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.6)" } });
       if (!response.ok) continue;
       const payload = await response.json() as {
@@ -1108,6 +1110,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   apiUrl.searchParams.set("range", "10y");
   apiUrl.searchParams.set("interval", "1d");
   apiUrl.searchParams.set("events", "div,splits");
+  apiUrl.searchParams.set("includeAdjustedClose", "true");
   const retrievedAt = new Date().toISOString();
   try {
     const response = await fetch(apiUrl.toString(), {

@@ -92,6 +92,7 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(body.annualReturns[1].period).toBe("year_to_date");
     expect(body.annualReturns[1].returnPct).toBeCloseTo(2.34, 8);
     expect(upstream).toHaveBeenCalledTimes(2);
+    expect(String(upstream.mock.calls[1][0])).toContain("includeAdjustedClose=true");
   });
 
   it("uses one consistent raw series when adjusted values are incomplete", async () => {
@@ -277,5 +278,76 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(response.status).toBe(200);
     expect(body.status).toBe("unsupported_verified_listing");
     expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it("requests adjusted closes in the scheduled Yahoo refresh before archiving", async () => {
+    const dates = [
+      new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),
+      new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+    ];
+    const yahooPayload = {
+      chart: { error: null, result: [{
+        meta: { currency: "EUR", exchangeName: "PAR", symbol: "CW8.PA" },
+        timestamp: dates.map(date => Date.parse(date + "T12:00:00Z") / 1000),
+        indicators: {
+          quote: [{ open: [99, 100], high: [101, 102], low: [98, 99], close: [100, 101], volume: [1000, 1100] }],
+          adjclose: [{ adjclose: [99.5, 100.5] }]
+        }
+      }] }
+    };
+    const upstream = vi.fn(async (input: RequestInfo | URL) => {
+      const requestUrl = String(input);
+      if (requestUrl.includes(amundiUrl)) {
+        return new Response(JSON.stringify(amundiCatalogue()), {
+          status: 200, headers: { "Content-Type": "application/json" }
+        });
+      }
+      if (requestUrl.includes("query1.finance.yahoo.com/v8/finance/chart/")) {
+        return new Response(JSON.stringify(yahooPayload), {
+          status: 200, headers: { "Content-Type": "application/json" }
+        });
+      }
+      return new Response("source unavailable", { status: 503 });
+    });
+    vi.stubGlobal("fetch", upstream);
+
+    const insertBindings: unknown[][] = [];
+    const batchSizes: number[] = [];
+    const candidate = {
+      isin: targetIsin, ticker: "CW8 FP", yahooSymbol: "CW8.PA",
+      refreshKey: targetIsin + "|CW8.PA"
+    };
+    const db = {
+      prepare(sql: string) {
+        const statement: any = {
+          bind(...values: unknown[]) {
+            if (sql.startsWith("INSERT INTO etf_market_history")) insertBindings.push(values);
+            return statement;
+          },
+          all: async () => {
+            if (sql.includes("SELECT last_key AS lastKey")) return { results: [{ lastKey: "" }] };
+            if (sql.includes("SELECT isin, ticker, yahoo_symbol AS yahooSymbol")) return { results: [candidate] };
+            if (sql.includes("SELECT DISTINCT price_basis")) return { results: [] };
+            return { results: [] };
+          }
+        };
+        return statement;
+      },
+      batch: async (statements: unknown[]) => { batchSizes.push(statements.length); return []; }
+    };
+
+    let scheduledTask: Promise<unknown> | undefined;
+    await worker.scheduled({}, { ASSETS: { fetch: async request => new Response(request.url) }, HISTORY_DB: db as any }, {
+      waitUntil: promise => { scheduledTask = promise; }
+    });
+    await scheduledTask;
+
+    const yahooRequest = upstream.mock.calls
+      .map(call => String(call[0]))
+      .find(url => url.includes("query1.finance.yahoo.com/v8/finance/chart/"));
+    expect(yahooRequest).toContain("includeAdjustedClose=true");
+    expect(insertBindings).toHaveLength(2);
+    expect(insertBindings.map(values => values[12])).toEqual(["adjusted_close", "adjusted_close"]);
+    expect(batchSizes).toEqual([2]);
   });
 });
