@@ -46,9 +46,9 @@ jobs:
           curl --silent --show-error --fail --max-time 45 http://127.0.0.1:8788/api/assurance-vie/contracts > /tmp/investpilot-assurance.json
           node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-assurance.json","utf8")); const contract=data.contracts?.find(item=>item.slug==="linxea-spirit-2"); if(data.status!=="ok" || data.contractCount<10 || !contract || contract.entryFeePct!==0 || contract.ucManagementFeePct!==0.5) { console.error(data.message || data); process.exit(1); }'
           curl --silent --show-error --fail --max-time 30 http://127.0.0.1:8788/api/market/fx > /tmp/investpilot-fx.json
-          # The live Amundi MAPI source is intentionally checked by the production smoke test below.
-          # Local Wrangler smoke tests stay deterministic and do not depend on upstream response latency.
-          echo "Local Worker routes verified; live Amundi MAPI validation runs after deployment."
+          # Exercise the live Amundi finder and every pagination page before allowing the PR to merge.
+          curl --silent --show-error --fail --max-time 120 http://127.0.0.1:8788/api/catalog/amundi > /tmp/investpilot-amundi.json
+          node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("/tmp/investpilot-amundi.json","utf8")); const a=d.audit||{}; const isins=new Set((d.products||[]).map(p=>p.isin)); const valid=d.status==="ok" && d.completeness==="complete" && d.sourceTotal>500 && d.productCount===d.sourceTotal && isins.size===d.productCount && a.htmlUniqueIsinCount===d.sourceTotal && a.htmlPagesFetched===Math.ceil(d.sourceTotal/50) && a.failedHtmlPages===0 && !d.paginationTruncated && (d.products||[]).every(p=>p.issuer==="Amundi"); if(!valid) { console.error("Live Amundi finder pagination failed", {sourceTotal:d.sourceTotal,productCount:d.productCount,completeness:d.completeness,audit:a}); process.exit(1); } console.log("Live Amundi finder verified", {products:d.productCount,pages:a.htmlPagesFetched,navCount:a.missingNavCount===undefined?null:d.productCount-a.missingNavCount});'
           node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-fx.json","utf8")); if(!Array.isArray(data.observations) || data.observations.length!==4) { console.error(data); process.exit(1); }'
       - uses: actions/upload-artifact@v4
         with:
