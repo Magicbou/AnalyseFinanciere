@@ -23,6 +23,7 @@ jobs:
       - name: Smoke-test the Cloudflare Worker and static assets
         shell: bash
         run: |
+          set -x
           test -s dist/index.html
           test -s dist/_worker.js
           test -f dist/.assetsignore
