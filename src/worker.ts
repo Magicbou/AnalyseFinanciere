@@ -894,6 +894,32 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
     };
     if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) return;
     verifiedProducts = catalogue.products;
+    // Extend scheduled refresh verification to exact iShares ISIN/ticker pairs.
+    // An iShares outage must never block the already verified Amundi refresh.
+    try {
+      const iSharesResponse = await getIshares({
+        request: new Request("https://investpilot.internal/api/catalog/ishares")
+      });
+      if (iSharesResponse.ok) {
+        const iSharesCatalogue = await iSharesResponse.json() as {
+          status?: string;
+          products?: Array<{ isin: string; ticker: string | null }>;
+        };
+        if (iSharesCatalogue.status === "ok" && Array.isArray(iSharesCatalogue.products)) {
+          const knownIsins = new Set(verifiedProducts.map(product => product.isin.toUpperCase()));
+          for (const product of iSharesCatalogue.products) {
+            const isin = product.isin.trim().toUpperCase();
+            const ticker = product.ticker?.trim() ?? "";
+            if (!knownIsins.has(isin) && /^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) && ticker) {
+              verifiedProducts.push({ isin, listings: [{ ticker, exchangePlace: null }] });
+              knownIsins.add(isin);
+            }
+          }
+        }
+      }
+    } catch {
+      // Keep Amundi verification active even if iShares is temporarily unavailable.
+    }
   } catch {
     return;
   }
@@ -1131,23 +1157,22 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     return json({ status: "invalid_request", message: "Ticker de cotation manquant." }, 400);
   }
 
-  // Resolve the ISIN/ticker pair against the issuer catalogue before contacting
-  // Yahoo. The browser-provided ticker is never trusted as an instrument identity.
+  // Verify against the official catalogue of the issuer, not Amundi alone.
+  // Amundi remains the first source; iShares is checked when no exact Amundi
+  // ISIN/ticker pair exists. No browser-provided ticker is trusted by itself.
   let verifiedProduct: {
     isin: string; ticker: string; exchangePlace: string | null; currency: string;
     listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+    verificationSource: string;
   } | undefined;
   try {
-    const catalogueRequest = new Request(
-      url.origin + "/api/catalog/amundi?q=" + encodeURIComponent(isin),
-      { method: "GET" }
+    const catalogueResponse = await getAmundiCatalog(
+      new Request(url.origin + "/api/catalog/amundi?q=" + encodeURIComponent(isin), { method: "GET" })
     );
-    const catalogueResponse = await getAmundiCatalog(catalogueRequest);
     if (!catalogueResponse.ok) {
       return json({
         status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
-        verificationSource: AMUNDI_SOURCE,
-        message: "Le référentiel officiel Amundi est indisponible ou incomplet. Aucun historique n'est demandé ni affiché."
+        message: "Le référentiel Amundi est indisponible. Aucun historique n'est demandé ni affiché."
       }, 503);
     }
     const catalogue = await catalogueResponse.json() as {
@@ -1160,44 +1185,57 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) {
       return json({
         status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
-        verificationSource: AMUNDI_SOURCE,
-        message: "Le catalogue officiel n'a pas passé ses contrôles d'intégrité. Aucun historique n'est affiché."
+        message: "Le catalogue Amundi n'a pas passé ses contrôles d'intégrité."
       }, 503);
     }
-    verifiedProduct = catalogue.products.find(product => product.isin.toUpperCase() === isin);
+    const amundiProduct = catalogue.products.find(product => product.isin.toUpperCase() === isin);
+    const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
+    const amundiListing = amundiProduct && (
+      amundiProduct.listings?.find(listing => normalizeTicker(listing.ticker) === requestedTicker)
+      ?? (normalizeTicker(amundiProduct.ticker) === requestedTicker
+        ? { ticker: amundiProduct.ticker, exchangePlace: amundiProduct.exchangePlace }
+        : undefined)
+    );
+    if (amundiProduct && amundiListing) {
+      verifiedProduct = { ...amundiProduct, ...amundiListing, verificationSource: AMUNDI_SOURCE };
+    } else {
+      const iSharesResponse = await getIshares({ request: new Request(url.origin + "/api/catalog/ishares") });
+      if (iSharesResponse.ok) {
+        const iSharesCatalogue = await iSharesResponse.json() as {
+          status?: string;
+          products?: Array<{ isin: string; ticker: string | null; baseCurrency: string | null; sourceUrl: string }>;
+        };
+        if (iSharesCatalogue.status === "ok" && Array.isArray(iSharesCatalogue.products)) {
+          const iSharesProduct = iSharesCatalogue.products.find(product =>
+            product.isin.trim().toUpperCase() === isin
+            && typeof product.ticker === "string"
+            && normalizeTicker(product.ticker) === requestedTicker
+          );
+          if (iSharesProduct?.ticker) {
+            verifiedProduct = {
+              isin, ticker: iSharesProduct.ticker, exchangePlace: null,
+              currency: iSharesProduct.baseCurrency ?? "",
+              verificationSource: iSharesProduct.sourceUrl
+            };
+          }
+        }
+      }
+    }
   } catch {
     return json({
       status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
-      verificationSource: AMUNDI_SOURCE,
-      message: "Impossible de vérifier l'identité de l'instrument auprès de l'émetteur. Aucun historique n'est affiché."
+      message: "Impossible de vérifier l'identité de l'instrument auprès des catalogues officiels."
     }, 503);
   }
 
   if (!verifiedProduct) {
     return json({
       status: "instrument_not_in_verified_catalogue", isin, ticker: requestedTicker,
-      verificationSource: AMUNDI_SOURCE,
-      message: "Cet ISIN n'est pas présent dans le catalogue Amundi vérifié. Aucun historique n'est attribué."
+      message: "La paire ISIN / ticker n'a pas été retrouvée dans un catalogue officiel vérifié. Aucun historique n'est attribué."
     }, 404);
   }
 
-  const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
-  const matchedListing = (verifiedProduct.listings ?? []).find(
-    listing => normalizeTicker(listing.ticker) === requestedTicker
-  );
-  const primaryListing = normalizeTicker(verifiedProduct.ticker) === requestedTicker
-    ? { ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace }
-    : null;
-  const verifiedListing = matchedListing ?? primaryListing;
-  if (!verifiedListing) {
-    return json({
-      status: "isin_ticker_mismatch", isin, ticker: requestedTicker,
-      officialTicker: verifiedProduct.ticker,
-      officialListings: verifiedProduct.listings ?? [],
-      verificationSource: AMUNDI_SOURCE,
-      message: "La paire ISIN / ticker ne correspond pas à une cotation publiée par l'émetteur. Aucun historique n'est demandé ni affiché."
-    }, 409);
-  }
+  const verifiedListing = { ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace };
 
   const verifiedTicker = verifiedListing.ticker;
   const verifiedExchangePlace = verifiedListing.exchangePlace;
@@ -1314,7 +1352,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       retrievedAt, points: displayedPoints, annualReturns: displayAnnualReturns,
       verifiedListing: {
         isin, ticker: verifiedTicker, exchangePlace: verifiedExchangePlace,
-        yahooSymbol: symbol, verificationSource: AMUNDI_SOURCE, verifiedAt: retrievedAt
+        yahooSymbol: symbol, verificationSource: verifiedProduct.verificationSource, verifiedAt: retrievedAt
       },
       shareClassCurrency: verifiedProduct.currency || null,
       storage: { ...storage, layer: "etf_market_history", methodology: "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
