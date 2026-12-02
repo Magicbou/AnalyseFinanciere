@@ -1,9 +1,14 @@
 import type { AmundiCatalogProduct } from "./catalog";
 
+type OfficialPerformanceFields = {
+  performanceYtd?: string | null; performance1y?: string | null; performance3y?: string | null;
+  performance5y?: string | null; performance10y?: string | null;
+  performanceAsOf?: string | null; performanceSourceUrl?: string | null;
+};
 export type IssuerCatalogRecord =
-  | { issuer: "BNP Paribas"; name: string; isin: string; sourceUrl: string; productUrl: string }
-  | { issuer: "iShares"; name: string; ticker: string | null; isin: string; baseCurrency: string | null; terPct: number | null; assetsUnderManagement: string | null; aumDate: string | null; sourceUrl: string; productUrl: string | null }
-  | { issuer: "Xtrackers"; name: string; isin: string; assetClass: string | null; terPct: number | null; shareCurrency: string | null; assetsUnderManagement: string | null; sourceUrl: string };
+  | ({ issuer: "BNP Paribas"; name: string; isin: string; sourceUrl: string; productUrl: string } & OfficialPerformanceFields)
+  | ({ issuer: "iShares"; name: string; ticker: string | null; isin: string; baseCurrency: string | null; terPct: number | null; assetsUnderManagement: string | null; aumDate: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields)
+  | ({ issuer: "Xtrackers"; name: string; isin: string; assetClass: string | null; terPct: number | null; shareCurrency: string | null; assetsUnderManagement: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields);
 
 function baseProduct(input: {
   issuer: "BNP Paribas" | "iShares" | "Xtrackers";
@@ -16,6 +21,9 @@ function baseProduct(input: {
   exposure?: string | null;
   sourceUrl: string;
   officialProductUrl?: string | null;
+  performanceYtd?: string | null; performance1y?: string | null; performance3y?: string | null;
+  performance5y?: string | null; performance10y?: string | null;
+  performanceAsOf?: string | null; performanceSourceUrl?: string | null;
 }): AmundiCatalogProduct {
   return {
     issuer: input.issuer,
@@ -30,11 +38,11 @@ function baseProduct(input: {
     exposure: input.exposure ?? null,
     nav: null,
     navDate: null,
-    performanceYtd: null,
-    performance1y: null,
-    performance3y: null,
-    performance5y: null,
-    performance10y: null,
+    performanceYtd: input.performanceYtd ?? null,
+    performance1y: input.performance1y ?? null,
+    performance3y: input.performance3y ?? null,
+    performance5y: input.performance5y ?? null,
+    performance10y: input.performance10y ?? null,
     sourceUrl: input.sourceUrl,
     officialProductUrl: input.officialProductUrl ?? null,
     certificationStatus: "partial",
@@ -48,7 +56,11 @@ export function mapIssuerCatalogRecords(records: readonly IssuerCatalogRecord[])
     if (record.issuer === "BNP Paribas") {
       return baseProduct({
         issuer: record.issuer, name: record.name, isin: record.isin,
-        sourceUrl: record.sourceUrl, officialProductUrl: record.productUrl
+        sourceUrl: record.sourceUrl, officialProductUrl: record.productUrl,
+        performanceYtd: record.performanceYtd, performance1y: record.performance1y,
+        performance3y: record.performance3y, performance5y: record.performance5y,
+        performance10y: record.performance10y, performanceAsOf: record.performanceAsOf,
+        performanceSourceUrl: record.performanceSourceUrl
       });
     }
     if (record.issuer === "iShares") {
@@ -57,7 +69,11 @@ export function mapIssuerCatalogRecords(records: readonly IssuerCatalogRecord[])
         ticker: record.ticker, currency: record.baseCurrency,
         ongoingCharges: record.terPct === null ? null : record.terPct.toLocaleString("fr-FR") + " %",
         assetsUnderManagement: record.assetsUnderManagement, sourceUrl: record.sourceUrl,
-        officialProductUrl: record.productUrl
+        officialProductUrl: record.productUrl,
+        performanceYtd: record.performanceYtd, performance1y: record.performance1y,
+        performance3y: record.performance3y, performance5y: record.performance5y,
+        performance10y: record.performance10y, performanceAsOf: record.performanceAsOf,
+        performanceSourceUrl: record.performanceSourceUrl
       });
     }
     return baseProduct({
@@ -65,7 +81,11 @@ export function mapIssuerCatalogRecords(records: readonly IssuerCatalogRecord[])
       currency: record.shareCurrency,
       ongoingCharges: record.terPct === null ? null : record.terPct.toLocaleString("fr-FR") + " %",
       assetsUnderManagement: record.assetsUnderManagement,
-      exposure: record.assetClass, sourceUrl: record.sourceUrl
+      exposure: record.assetClass, sourceUrl: record.sourceUrl, officialProductUrl: record.productUrl,
+      performanceYtd: record.performanceYtd, performance1y: record.performance1y,
+      performance3y: record.performance3y, performance5y: record.performance5y,
+      performance10y: record.performance10y, performanceAsOf: record.performanceAsOf,
+      performanceSourceUrl: record.performanceSourceUrl
     });
   });
 }

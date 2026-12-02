@@ -3,7 +3,7 @@ export type AmundiCatalogRow = {
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   ongoingCharges: string | null; assetsUnderManagement: string | null; sfdr: string | null;
   exposure: string | null; nav: string | null; navDate: string | null;
-  performanceYtd: string | null; performance1y: string | null; sourceUrl: string;
+  performanceYtd: string | null; performance1y: string | null; performance3y: string | null; performance5y: string | null; performance10y: string | null; sourceUrl: string;
 };
 function clean(value: string): string {
   return value.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "")
@@ -31,7 +31,7 @@ export function parseAmundiRows(html: string, sourceUrl: string): AmundiCatalogR
       isin: isinMatch[1].toUpperCase(), currency: cells[3] ?? "", ongoingCharges: cells[4] || null,
       assetsUnderManagement: cells[5] || null, sfdr: cells[6] || null, exposure: cells[8] || null,
       nav: navMatch?.[1] ?? null, navDate: navMatch?.[2] ?? null,
-      performanceYtd: cells[10] || null, performance1y: cells[11] || null, sourceUrl
+      performanceYtd: cells[10] || null, performance1y: cells[11] || null, performance3y: cells[12] || null, performance5y: cells[13] || null, performance10y: cells[14] || null, sourceUrl
     });
   }
   return output;
