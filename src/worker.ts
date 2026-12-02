@@ -4,7 +4,7 @@ import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-pari
 import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
 import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers";
 import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
-import { buildAmundiPageUrls, extractAmundiTotal, parseAmundiRows } from "./lib/amundi-parser";
+import { buildAmundiPageUrls, countUniqueAmundiProducts, extractAmundiTotal, parseAmundiRows } from "./lib/amundi-parser";
 import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 import insuranceRiskRegistry from "../data/assurance-vie-uc-risk-verified.json";
 
@@ -541,9 +541,11 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       const isin = asText(product.characteristics?.ISIN).toUpperCase();
       return !/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin);
     }).length;
-    const duplicateIsinCount = mapped.length - uniqueProducts.length;
+    const duplicateIsinCount = mapped.length - apiUniqueProducts.length;
     const missingNameCount = visibleProducts.filter(product => !asText(product.characteristics?.SHARE_MARKETING_NAME)).length;
+    const htmlUniqueIsinCount = countUniqueAmundiProducts(htmlProducts);
     const complete = officialSourceTotal !== null
+      && htmlUniqueIsinCount === officialSourceTotal
       && uniqueProducts.length === officialSourceTotal
       && !paginationTruncated
       && missingIsinCount === 0
@@ -576,6 +578,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         publicFinderReference: { productCount: officialSourceTotal, checkedAt: retrievedAt, difference: officialSourceTotal === null ? null : uniqueProducts.length - officialSourceTotal, status: officialSourceTotal !== null && uniqueProducts.length === officialSourceTotal ? "count_matches" : "count_mismatch" },
         apiProductRecords: allProducts.length,
         htmlProductRecords: htmlProducts.length,
+        htmlUniqueIsinCount,
         htmlPagesFetched,
         failedHtmlPages,
         paginationTruncated,
