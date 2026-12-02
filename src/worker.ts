@@ -325,7 +325,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       if (typeof value !== "string") return null;
       const raw = value.trim();
       if (!raw) return null;
-      const frenchDate = raw.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);
+      const frenchDate = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
       if (frenchDate) {
         const [, day, month, year] = frenchDate;
         const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
