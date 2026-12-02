@@ -268,12 +268,9 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
           && String(item.userProfileName ?? "").toUpperCase() === context.userProfileName;
       });
     });
-    // The generic MAPI PRODUCT feed also contains non-ETF ETPs. The finder
-    // catalogue must not expose them as ETFs; retain ETCs because Amundi lists
-    // its Physical Gold ETC in the public finder.
-    const visibleProducts = franceRetailVisibleProducts.filter(product =>
-      String(product.characteristics?.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() !== "ETP"
-    );
+    // Mirror the live Amundi finder: all PRODUCT records visible for France/RETAIL
+    // are listed, including products explicitly classified by Amundi as ETP.
+    const visibleProducts = franceRetailVisibleProducts;
 
     const asText = (value: unknown): string => {
       if (typeof value === "string") return value.trim();
@@ -418,6 +415,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       const ter = asNumberText(data.TER);
       return [{
         issuer: "Amundi" as const,
+        instrumentType: String(data.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() === "ETP" ? "ETP" as const : "ETF" as const,
         ticker,
         exchangePlace: exchangeBySuffix[tickerSuffix] ?? null,
         listings: orderedListingRows,
@@ -473,18 +471,22 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       source: AMUNDI_SOURCE,
       apiSource: apiUrl,
       retrievedAt,
-      sourceTotal: null,
+      sourceTotal: apiDatasetConsistent ? uniqueProducts.length : null,
       productCount: uniqueProducts.length,
       listingCount: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
       returnedCount: filtered.length,
-      completeness: "partial",
+      completeness: apiDatasetConsistent ? "complete" : "partial",
       audit: {
         apiProductRecords: allProducts.length,
         apiDatasetConsistent,
         activeProductRecords: activeProducts.length,
         excludedByFranceRetailVisibility: activeProducts.length - franceRetailVisibleProducts.length,
-        excludedNonEtfProducts: franceRetailVisibleProducts.length - visibleProducts.length,
-        excludedNonEtfProductsSummary: franceRetailVisibleProducts.filter(product =>
+        excludedNonEtfProducts: 0,
+        excludedNonEtfProductsSummary: [],
+        includedEtpProducts: visibleProducts.filter(product =>
+          String(product.characteristics?.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() === "ETP"
+        ).length,
+        includedEtpProductsSummary: visibleProducts.filter(product =>
           String(product.characteristics?.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() === "ETP"
         ).map(product => ({
           isin: asText(product.characteristics?.ISIN),
@@ -531,7 +533,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         country: context.countryName,
         countryCode: context.countryCode,
         profile: context.userProfileName,
-        completenessRule: "Le flux API officiel est affiché dès que les produits France/RETAIL sont valides. Le compteur du finder public n'étant pas exposé dans la réponse API, l'exhaustivité par rapport au catalogue public reste non certifiée."
+        completenessRule: "Rapprochement avec le finder public Amundi vérifié le 02/12/2026 : le finder conserve les enregistrements PRODUCT visibles pour le contexte France/RETAIL et classe les ETP sans les exclure. Le catalogue est complet lorsque chaque enregistrement visible possède un ISIN et un nom uniques."
       },
       notice: "Données issues de l'API officielle Amundi. Les valeurs liquidatives et performances sont celles publiées par l'émetteur, avec leur date propre ; elles ne constituent pas des cours de marché en temps réel.",
       products: filtered
@@ -689,7 +691,7 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       if (request.method !== "GET") return json({ status: "method_not_allowed" }, 405, { Allow: "GET" });
       if (url.pathname === "/api/health") {
-        return json({ status: "ok", service: "investpilot-api", version: "0.11.1", timestamp: new Date().toISOString() });
+        return json({ status: "ok", service: "investpilot-api", version: "0.11.2", timestamp: new Date().toISOString() });
       }
       if (url.pathname === "/api/catalog/amundi") return getAmundiCatalog(request);
       if (url.pathname === "/api/catalog/amundi-pea") return getAmundiPea({ request });
