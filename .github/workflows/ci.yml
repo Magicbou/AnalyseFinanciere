@@ -27,7 +27,7 @@ jobs:
           test -s dist/index.html
           test -s dist/_worker.js
           test -f dist/.assetsignore
-          node -e 'const fs=require("fs"); const pkg=require("./package.json"); const source=fs.readFileSync("src/lib/app-version.ts","utf8"); const match=source.match(/APP_VERSION\\s*=\\s*"([^"]+)"/); if(!match || match[1]!==pkg.version) { console.error({packageVersion:pkg.version,sourceVersion:match?.[1]}); process.exit(1); }'
+          node -e 'const fs=require("fs"); const pkg=require("./package.json"); const source=fs.readFileSync("src/lib/app-version.ts","utf8"); const expected="export const APP_VERSION = \""+pkg.version+"\";"; if(!source.includes(expected)) { console.error({packageVersion:pkg.version,expected}); process.exit(1); }'
           grep -q "salary-history-expanded" src/App.tsx
           grep -q "setFcpeHistoryOpenIsin(current => current ?? isin)" src/App.tsx
           grep -q "country=fr&language=fr&siteName=one-fr" functions/api/catalog/ishares.ts
