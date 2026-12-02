@@ -465,6 +465,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       paginationTruncated: false,
       completeness: complete ? "complete" : "partial",
       audit: {
+        publicFinderReference: { productCount: 654, checkedAt: "2026-12-02", difference: uniqueProducts.length - 654, status: uniqueProducts.length === 654 ? "count_matches" : "count_mismatch_unresolved" },
         apiProductRecords: allProducts.length,
         activeProductRecords: activeProducts.length,
         excludedByFranceRetailVisibility: activeProducts.length - franceRetailVisibleProducts.length,
