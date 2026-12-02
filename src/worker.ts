@@ -7,6 +7,7 @@ import { onRequestGet as getAmundiAv } from "../functions/api/catalog/amundi-av"
 import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-paribas";
 import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
 import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers";
+import { onRequestGet as getFortuneo } from "../functions/api/catalog/fortuneo";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
 import { fetchWithRetry } from "./lib/retry-fetch";
 import { APP_VERSION } from "./lib/app-version";
@@ -1570,6 +1571,7 @@ export default {
       if (url.pathname === "/api/catalog/bnp-paribas") return getBnpParibas({ request });
       if (url.pathname === "/api/catalog/ishares") return getIshares({ request });
       if (url.pathname === "/api/catalog/xtrackers") return getXtrackers({ request });
+      if (url.pathname === "/api/catalog/fortuneo") return getFortuneo({ request });
       if (url.pathname === "/api/fcpe/history") return getAmundiFcpeHistory(request);
       if (url.pathname === "/api/market/fx") return getEcbFx();
       if (url.pathname === "/api/assurance-vie/contracts") return getAssuranceVieContracts(env);
