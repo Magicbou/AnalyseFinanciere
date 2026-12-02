@@ -348,10 +348,10 @@ function App() {
   const resultCount = grouped ? groups.length : sortedFiltered.length;
   const visibleResultCount = grouped ? visibleGroups.length : visibleEtfs.length;
   useEffect(() => { setVisibleEtfCount(30); }, [search, filters, performanceSort, grouped, issuerFilter, eligibilityFilter]);
-  const currencies = unique(products.map(p=>p.currency));
-  const venues = unique(products.map(p=>exchangeFromTicker(p.ticker)));
-  const sfdrs = unique(products.map(p=>p.sfdr));
-  const exposures = unique(products.map(p=>p.exposure));
+  const currencies = unique(issuerScopedProducts.map(p=>p.currency));
+  const venues = unique(issuerScopedProducts.filter(p=>p.issuer==="Amundi").map(p=>exchangeFromTicker(p.ticker)));
+  const sfdrs = unique(issuerScopedProducts.map(p=>p.sfdr));
+  const exposures = unique(issuerScopedProducts.map(p=>p.exposure));
 
   const resetFilters = () => { setSearch(""); setFilters(emptyFilters); };
   const hasFilters = search.length > 0 || Object.values(filters).some(v=>v!=="Toutes");
