@@ -265,6 +265,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         sourceHtmlRowCount: (firstPage.match(/<tr\b/gi) ?? []).length,
         sourceSummarySnippet: firstPage.match(/.{0,100}trouv.{0,100}/i)?.[0] ?? null,
         sourceFirstTableSnippet: (() => { const index = firstPage.toLowerCase().indexOf("<table"); return index >= 0 ? firstPage.slice(index, index + 350) : null; })(),
+        sourceScriptUrls: [...firstPage.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["']/gi)].map(match => match[1]).slice(0, 30),
+        sourceApiHints: [...new Set(firstPage.match(/(?:https?:)?\\/\\/[^"'\\s<>]+|\\/[^"'\\s<>]*(?:api|graphql|search|product)[^"'\\s<>]*/gi) ?? [])].slice(0, 30),
         completenessRule: "Complete only when the official total equals the distinct ISIN count and every recursively discovered page was fetched."
       },
       notice: "Les valeurs liquidatives Amundi ne sont pas des cours de marché en temps réel. Aucun cours live n'est fourni par cet endpoint.",
