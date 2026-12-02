@@ -314,7 +314,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       if (typeof value !== "string") return null;
       const raw = value.trim();
       if (!raw) return null;
-      const frenchDate = raw.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);
+      const frenchDate = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
       if (frenchDate) {
         const [, day, month, year] = frenchDate;
         const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
@@ -698,7 +698,7 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       if (request.method !== "GET") return json({ status: "method_not_allowed" }, 405, { Allow: "GET" });
       if (url.pathname === "/api/health") {
-        return json({ status: "ok", service: "investpilot-api", version: "0.11.0", timestamp: new Date().toISOString() });
+        return json({ status: "ok", service: "investpilot-api", version: "0.11.1", timestamp: new Date().toISOString() });
       }
       if (url.pathname === "/api/catalog/amundi") return getAmundiCatalog(request);
       if (url.pathname === "/api/catalog/amundi-pea") return getAmundiPea({ request });
