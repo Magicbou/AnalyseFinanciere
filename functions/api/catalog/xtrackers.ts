@@ -6,7 +6,7 @@ const SOURCE_URL = "https://etf.deutsche-am.com/fr-fr/rechercher-des-produits/";
 export async function onRequestGet(_context: PagesContext): Promise<Response> {
   try {
     const response = await fetch(SOURCE_URL, {
-      headers: { Accept: "text/html", "User-Agent": "InvestPilot/0.1 (+catalogue source attribution)" }
+      headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8", Referer: "https://etf.deutsche-am.com/", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" }
     });
     if (!response.ok) {
       return Response.json({ status: "source_unavailable", source: SOURCE_URL, upstreamStatus: response.status, products: [] }, { status: 502 });
