@@ -51,6 +51,7 @@ jobs:
         with:
           name: investpilot-worker-dist
           path: dist/
+          include-hidden-files: true
           retention-days: 1
   deploy:
     needs: quality
