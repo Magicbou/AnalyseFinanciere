@@ -41,8 +41,24 @@ export function countUniqueAmundiProducts(rows: Pick<AmundiCatalogRow, "isin">[]
   return new Set(rows.map(row => row.isin.trim().toUpperCase()).filter(Boolean)).size;
 }
 export function extractAmundiTotal(html: string): number | null {
-  const match = html.match(/([\d\s]+)\s+produit\(s\)\s*trouvé(?:s|\(s\))?/i);
-  return match ? Number(match[1].replace(/\s/g, "")) : null;
+  // Normalize the HTML variants returned by Amundi before interpreting the counter.
+  // The label may be "produit(s)trouvé(s)", "produits trouvés", or use encoded accents/NBSP.
+  const text = html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;|&#xA0;/gi, " ")
+    .replace(/&eacute;|&#233;|&#xE9;/gi, "é")
+    .replace(/&Eacute;|&#201;|&#xC9;/gi, "É")
+    .replace(/&amp;/gi, "&")
+    .replace(/\u00a0/g, " ")
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .trim();
+  const match = text.match(/(?:^|[^\d])([\d][\d\s.,]*)\s*produit(?:s|\(s\))?\s*trouv(?:é|e)(?:s|\(s\))?/i);
+  if (!match) return null;
+  const total = Number(match[1].replace(/[\s.,]/g, ""));
+  return Number.isSafeInteger(total) && total > 0 ? total : null;
 }
 export function discoverAmundiPaginationLinks(html: string, sourceUrl: string): string[] {
   const base = new URL(sourceUrl);

@@ -2,12 +2,15 @@
 
 ## Catalogue des produits Amundi
 
-Source primaire utilisée par le connecteur :
+Source officielle consultée :
 - https://www.amundietf.fr/fr/particuliers/produits-etf/recherche
-- Consultation du catalogue : 27 novembre 2026
-- Le moteur de recherche Amundi affichait 654 produits sur cette page à cette date.
+- Le moteur de recherche Amundi affichait 654 produits lors du contrôle du 2 décembre 2026.
 
-Le connecteur Cloudflare Pages lit les lignes de résultats et extrait les champs réellement présents : ticker tel que publié, WKN, nom, ISIN, devise de part, frais de gestion affichés, encours affiché, classification SFDR, exposition, valeur liquidative et date de VL, performances YTD et 1 an.
+Mécanisme technique utilisé par le Worker : requête POST vers l'endpoint interne du site Amundi `/mapi/ProductAPI/getProductsData`, avec le contexte France / profil RETAIL et le type de produit PRODUCT. Cet endpoint sert les données du moteur Amundi ; il n'est pas documenté comme une API publique contractuelle et peut évoluer sans préavis. Il ne doit donc jamais être présenté comme une API garantie.
+
+Le connecteur extrait les champs réellement fournis : ticker publié, WKN, nom, ISIN, devise de part, frais, encours, classification SFDR, exposition, valeur liquidative et date de VL, performances et SRRI. Les cotations multiples d'un même ISIN sont conservées séparément.
+
+La CI bloque la livraison si le catalogue France / RETAIL ne retourne pas exactement les 654 ISIN attendus, si un ISIN est manquant ou dupliqué, ou si un produit ne provient pas d'Amundi. Le nombre de lignes de cotation est contrôlé séparément et peut être supérieur au nombre de produits.
 
 L'ISIN identifie le produit/compartiment dans InvestPilot. Le ticker accompagné du suffixe de place identifie la ligne de cotation publiée. Les lignes sont regroupées par ISIN et peuvent être dépliées dans l'interface.
 

@@ -1,9 +1,9 @@
 import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, parseAmundiRows } from "../../../src/lib/amundi-parser";
 
 type PagesContext = { request: Request };
-const SOURCE_URL = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+const SOURCE_URL = "https://www.amundietf.fr/fr/professionnels/produits-etf/recherche";
 const MAX_PAGES = 100;
-const REQUEST_HEADERS = { Accept: "text/html", "User-Agent": "InvestPilot/0.1 (+catalogue source attribution)" };
+const REQUEST_HEADERS = { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Cache-Control": "no-cache" };
 
 export async function onRequestGet({ request }: PagesContext): Promise<Response> {
   const search = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase();
