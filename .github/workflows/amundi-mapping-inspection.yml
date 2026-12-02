@@ -1,0 +1,19 @@
+name: Amundi finder mapping inspection
+on:
+  push:
+    branches: [fix/amundi-finder-reconciliation]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect finder mapping logic
+        run: |
+          node <<'NODE'
+          const u="https://amundiprodcdn2.azureedge.net/widgets-assets/etf-finder/20.1.25/amundi-etf-finder.js?update=1790268547";
+          const s=await (await fetch(u)).text();
+          for(const term of ["mapProductToFinder(","isHiddenByVisibilityException(t)","isHiddenByVisibilityException(","finderEntries.push(","finderEntries.length","getProductsPagesUrlsByProductsIdsAndContext"]){
+            let i=-1,n=0;while((i=s.indexOf(term,i+1))>=0&&n<6){console.log("\n###",term,"@",i,"\n"+s.slice(Math.max(0,i-900),Math.min(s.length,i+3500)));n++;}
+          }
+          NODE
