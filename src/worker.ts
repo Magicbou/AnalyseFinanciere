@@ -1185,7 +1185,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       }, 503);
     }
     const amundiProduct = catalogue.products.find(product => product.isin.toUpperCase() === isin);
-    const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\\s+/g, " ");
+    const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
     const amundiListing = amundiProduct && (
       amundiProduct.listings?.find(listing => normalizeTicker(listing.ticker) === requestedTicker)
       ?? (normalizeTicker(amundiProduct.ticker) === requestedTicker
