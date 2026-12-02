@@ -5,6 +5,7 @@ export type AmundiCatalogProduct = {
   ongoingCharges: string | null; assetsUnderManagement: string | null; sfdr: string | null;
   exposure: string | null; nav: string | null; navDate: string | null;
   performanceYtd: string | null; performance1y: string | null; sourceUrl: string;
+  listings?: Array<{ ticker: string; exchangePlace: string | null; countryCodes: string[] }>;
   riskIndicator?: EtfRiskIndicator | null;
 };
 export type AmundiCatalogResponse = {
