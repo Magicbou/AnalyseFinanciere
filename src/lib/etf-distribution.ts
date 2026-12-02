@@ -13,7 +13,7 @@ export function classifyDividendDistributionPolicy(value: unknown): DividendDist
   if (!text) return "unverified";
   const normalized = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[\s_-]+/g, " ").trim();
   if (/^(DIST|DISTRIBUTION|DISTRIBUTING|DISTRIBUTIVE|DISTRIBUANT|DISTRIBUTION DES REVENUS|REVENUS DISTRIBUES)$/.test(normalized)) return "yes";
-  if (/^(ACC|ACCUMULATION|ACCUMULATING|CAPITALISATION|CAPITALIZING|CAPITALISANT|REINVESTMENT|REINVESTING)$/.test(normalized)) return "no";
+  if (/^(ACC|ACCUMULATION|ACCUMULATING|CAPITALISATION|CAPITALIZATION|CAPITALIZING|CAPITALISING|CAPITALISANT|REINVESTMENT|REINVESTING)$/.test(normalized)) return "no";
   return "unverified";
 }
 
