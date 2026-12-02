@@ -219,7 +219,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         characteristics,
         metrics,
         context,
-        productType: "ALL",
+        productType: "PRODUCT",
         historics: [],
         url: true,
         filters: []
