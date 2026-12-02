@@ -92,6 +92,7 @@ describe("ETF historical prices from Yahoo Finance", () => {
     expect(body.annualReturns[1].period).toBe("year_to_date");
     expect(body.annualReturns[1].returnPct).toBeCloseTo(2.34, 8);
     expect(upstream).toHaveBeenCalledTimes(2);
+    expect(String(upstream.mock.calls[1][0])).toContain("includeAdjustedClose=true");
   });
 
   it("uses one consistent raw series when adjusted values are incomplete", async () => {
