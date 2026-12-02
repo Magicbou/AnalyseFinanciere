@@ -10,7 +10,7 @@ export type AmundiCatalogProduct = {
 export type AmundiCatalogResponse = {
   status: "ok" | "source_unavailable" | "unparsed_source";
   source: string; retrievedAt?: string; sourceTotal?: number | null; productCount?: number;
-  listingCount?: number; returnedCount?: number; pageCount?: number;
+  listingCount?: number; returnedCount?: number; pageCount?: number; failedPageCount?: number; paginationTruncated?: boolean;
   completeness?: "complete" | "partial";
   audit?: {
     officialProductTotal: number | null;
