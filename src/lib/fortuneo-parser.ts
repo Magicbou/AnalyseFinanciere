@@ -2,6 +2,7 @@ export type FortuneoCatalogRecord = {
   issuer: "Fortuneo";
   name: string;
   isin: string;
+  instrumentType: "ETF" | "ETP";
   provider: string | null;
   assetClass: string | null;
   description: string | null;
@@ -56,6 +57,7 @@ export function parseFortuneoEtfPage(html: string, sourceUrl: string): FortuneoC
       issuer: "Fortuneo",
       name,
       isin,
+      instrumentType: /\\bETC\\b/i.test(name) ? "ETP" : "ETF",
       provider: cleanHtml(cells[1]) || null,
       assetClass: cleanHtml(cells[2]) || null,
       description: cleanHtml(cells[4]) || null,
