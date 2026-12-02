@@ -14,7 +14,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     const debug = new URL(_context.request.url).searchParams.get("debug") === "1";
     let screenerDiagnostics: Record<string, unknown> | null = null;
     if (debug) {
-      const screenerUrl = "https://www.blackrock.com/es/profesionales/product-screener/product-screener-v3.1.jsn?dcrPath=%2Fes%2Fprofesionales%2Fproduct-screener&siteEntryPassthrough=true";
+      const screenerUrl = "https://www.blackrock.com/pl/product-screener/product-screener-v3.1.jsn?dcrPath=%2Fblackrock-retail%2Fpl-pl%2Findividual%2Fproducts%2Fproduct-list&siteEntryPassthrough=true";
       const screenerResponse = await fetch(screenerUrl, { headers: { Accept: "application/json", "Accept-Language": "es-ES,es;q=0.9,en;q=0.8", Referer: "https://www.blackrock.com/es/profesionales/productos/lista-productos", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } });
       const screenerText = await screenerResponse.text();
       screenerDiagnostics = { httpStatus: screenerResponse.status, contentType: screenerResponse.headers.get("content-type"), length: screenerText.length, preview: screenerText.slice(0, 1800), pageHints: [...html.matchAll(/.{0,100}(?:product-screener|dcrPath|data-dcr|product-list|screenerV3.1Api|product_screener_api|urlMap).{0,140}/gi)].slice(0, 30).map(m => m[0]), scriptSources: [...html.matchAll(/<script[^>]+src=["\']([^"\']+)/gi)].slice(0, 30).map(m => m[1]) };
