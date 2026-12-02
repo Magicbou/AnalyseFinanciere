@@ -14,6 +14,13 @@ describe("Amundi public catalogue parser", () => {
   });
   it("recognizes the official result count format", () => expect(extractAmundiTotal("<span>654 produit(s)trouvé(s)</span>")).toBe(654));
   it("recognizes the plural result count used by alternate source rendering", () => expect(extractAmundiTotal("<span>654 produits trouvés</span>")).toBe(654));
+  it("recognizes encoded accents and non-breaking spaces in the official counter", () => {
+    expect(extractAmundiTotal("<span>1&nbsp;654 produits trouv&eacute;s</span>")).toBe(1654);
+    expect(extractAmundiTotal("<span>654 produit(s)trouv&eacute;(s)</span>")).toBe(654);
+  });
+  it("does not mistake unrelated numbers for the official product counter", () => {
+    expect(extractAmundiTotal("<span>654 résultats disponibles</span>")).toBeNull();
+  });
   it("counts unique products by ISIN, not multiple exchange listings", () => {
     expect(countUniqueAmundiProducts([
       { isin: "LU1135865084" }, { isin: "lu1135865084" }, { isin: "IE000BI8OT95" }, { isin: "" }
