@@ -489,6 +489,10 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
           const value = product.characteristics?.[key];
           return value !== undefined && value !== null && value !== "" && value !== false;
         }).length])),
+        shareTypeValueCounts: Object.fromEntries([...new Set(visibleProducts.map(product => asText(product.characteristics?.SHARE_TYPE)).filter(Boolean))].map(value => [value, visibleProducts.filter(product => asText(product.characteristics?.SHARE_TYPE) === value).length])),
+        shareClassTypeValueCounts: Object.fromEntries([...new Set(visibleProducts.map(product => asText(product.characteristics?.SHARE_CLASS_TYPE)).filter(Boolean))].map(value => [value, visibleProducts.filter(product => asText(product.characteristics?.SHARE_CLASS_TYPE) === value).length])),
+        productsMissingShareType: visibleProducts.filter(product => !asText(product.characteristics?.SHARE_TYPE)).map(product => ({ isin: asText(product.characteristics?.ISIN), name: asText(product.characteristics?.SHARE_MARKETING_NAME), shareClassType: asText(product.characteristics?.SHARE_CLASS_TYPE) })),
+        visibilityExceptionPairs: Object.fromEntries([...new Set(activeProducts.flatMap(product => Array.isArray(product.characteristics?.VISIBILITY_EXCEPTIONS) ? (product.characteristics?.VISIBILITY_EXCEPTIONS as Array<Record<string, unknown>>).map(item => `${asText(item.countryCode)}|${asText(item.userProfileName)}`) : []))].map(pair => [pair, activeProducts.reduce((total, product) => total + (Array.isArray(product.characteristics?.VISIBILITY_EXCEPTIONS) && (product.characteristics?.VISIBILITY_EXCEPTIONS as Array<Record<string, unknown>>).some(item => `${asText(item.countryCode)}|${asText(item.userProfileName)}` === pair) ? 1 : 0), 0)])),
         productsWithVisibilityExceptions: activeProducts.filter(product => Array.isArray(product.characteristics?.VISIBILITY_EXCEPTIONS) && (product.characteristics?.VISIBILITY_EXCEPTIONS as unknown[]).length > 0).map(product => ({
           isin: asText(product.characteristics?.ISIN),
           name: asText(product.characteristics?.SHARE_MARKETING_NAME),
