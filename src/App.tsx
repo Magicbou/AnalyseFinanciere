@@ -1163,6 +1163,7 @@ function App() {
         {issuerFilter==="iShares"&&isharesData?.notice&&<div className="eligibility-notice">{isharesData.notice}</div>}
         {issuerFilter==="Xtrackers"&&xtrackersData?.notice&&<div className="eligibility-notice">{xtrackersData.notice}</div>}
         {catalogError&&(issuerFilter==="Amundi"||issuerFilter==="Tous")&&<div className="catalog-error"><CircleAlert size={18}/><span>{catalogError}</span><button onClick={()=>void loadCatalog()}>Réessayer</button></div>}
+        {issuerFilter==="Amundi"&&<div className="eligibility-notice">Les performances multi-annuelles reprises du finder officiel Amundi sont des rendements cumulés, et non annualisés. La fiche détaillée Amundi présente séparément les deux méthodes.</div>}
         {!loading&&(issuerFilter!=="Amundi"||!catalogError)&&(catalog||issuerScopedProducts.length>0)&&<div className="catalog-table-wrap">
           <div className="catalog-table-head"><span>PRODUIT / COTATION</span><span>ISIN</span><span>DEVISE</span><span>FRAIS</span><span>VL AMUNDI / PART</span><span>DATE DE PUBLICATION</span><span>DERNIER COURS · EURONEXT PARIS</span><span>PERFORMANCES AMUNDI</span><span>RISQUE SRRI</span><span>ÉTAT</span></div>
           {grouped?visibleGroups.map(group=><div className="product-group" key={group.key}>
