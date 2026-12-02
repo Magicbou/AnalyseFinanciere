@@ -704,11 +704,19 @@ function App() {
   const loadEtfHistory = async (product: AmundiCatalogProduct) => {
     setHistoryLoadingIsin(product.isin);
     try {
-      const verifiedListing = resolveVerifiedHistoryListing(product, catalog?.products ?? []);
+      const verifiedHistoryProducts = [
+        ...(catalog?.products ?? []),
+        ...mapIssuerCatalogRecords([
+          ...(bnpData?.products ?? []),
+          ...(isharesData?.products ?? []),
+          ...(xtrackersData?.products ?? [])
+        ])
+      ];
+      const verifiedListing = resolveVerifiedHistoryListing(product, verifiedHistoryProducts);
       if (!verifiedListing) {
         setHistoryByIsin(current=>({...current,[product.isin]:{
           status:"unsupported_verified_listing",
-          message:"Aucune cotation exploitable n'a été rapprochée de cet ISIN dans le catalogue officiel Amundi. Le ticker n'est pas déduit du nom ni d'une autre ligne."
+          message:"Aucune cotation exploitable n'a été rapprochée de cet ISIN dans les catalogues officiels chargés. Le ticker n'est pas déduit du nom ni d'une autre ligne."
         }}));
         return;
       }
