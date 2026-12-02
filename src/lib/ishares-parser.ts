@@ -58,9 +58,17 @@ export function parseIsharesPublicProducts(payload: unknown, sourceUrl: string):
     if (!name || !/\bETF\b/i.test(name) || /\b(?:ETC|ETN)\b/i.test(name) || !isValidIsin(isin)) continue;
 
     const productPath = textValue(raw.productPageUrl);
-    const productUrl = productPath
-      ? (productPath.startsWith("http") ? productPath : new URL(productPath, "https://www.blackrock.com").toString())
-      : null;
+    let productUrl: string | null = null;
+    if (productPath) {
+      try {
+        const candidate = new URL(productPath, "https://www.blackrock.com");
+        if (candidate.hostname === "www.blackrock.com" && candidate.pathname.startsWith("/fr/particuliers/products/")) {
+          productUrl = candidate.toString();
+        }
+      } catch {
+        productUrl = null;
+      }
+    }
     const ticker = textValue(raw.localExchangeTicker);
     const baseCurrency = textValue(raw.seriesBaseCurrency);
     const domicile = textValue(raw.domicile);
