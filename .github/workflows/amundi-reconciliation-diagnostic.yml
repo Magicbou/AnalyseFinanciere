@@ -9,28 +9,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Compare official ProductAPI and finder metadata
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           node <<'NODE'
-          const context = {countryName:"France",countryCode:"FRA",googleCountryCode:"FR",domainName:"www.amundietf.fr",languageName:"French",languageCode:"fr",userProfileName:"RETAIL",bcp47Code:"fr-FR"};
-          const characteristics = ["ISIN","TICKER","TER","IS_CLIMATE","SHARE_MARKETING_NAME","CURRENCY","AUM","WKN","MNEMO","INDEX_TICKER","EXCHANGE_PLACE","INCEPTION_DATE","AUM_IN_EURO","FUND_AUM_IN_EURO","NAV","NAV_DATE_DISPLAYED","FUND_TYPE","FUND_REPLICATION_METHODOLOGY","FUND_SFDR_CLASSIFICATION","FUND_ISR_LABEL","STRATEGY","SUBASSET_CLASS","ASSET_CLASS","ESG_SCOPE","ESG_SCOPES","INVESTMENT_ZONE","IMPACT","CATEGORY","DISTRIBUTION_POLICY","CURRENCY_HEDGE","FUND_PEA","MAIN_LISTING","CORE","IS_ESG","FUND_ISSUER","IS_THEMATIC","MAIN_LISTINGS","ETF_CLASSIFICATION2","IS_CORE","LEVERAGE","OLD_ISINS","OLD_WKNS","OLD_SHARE_MARKETING_NAMES","INSURANCE_CONTRACTS_COUNT","INSURANCE_PAGE_URL","FUND_DOMICILIATION_COUNTRY","SRRI","LISTING_PLACES","DESCRIPTIF","IS_BEING_ABSORBED","IS_BEING_ABSORBED_BY","MARKET","SHARE_TYPE","IS_ACTIVELY_MANAGED","SHARE_CLASS_TYPE","VISIBILITY_EXCEPTIONS"];
-          const url = "https://www.amundietf.fr/mapi/ProductAPI/getProductsData";
-          const page = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
-          const res = await fetch(url,{method:"POST",headers:{Accept:"application/json, text/plain, */*","Content-Type":"application/json",Origin:"https://www.amundietf.fr",Referer:page,"User-Agent":"Mozilla/5.0 (compatible; InvestPilot/0.11.1)"},body:JSON.stringify({sortCriterias:[],characteristics,metrics:["ONE_YEAR","THREE_YEARS","FIVE_YEARS","YEAR_TO_DATE","TEN_YEARS"].map(period=>({indicator:"shareCumulativePerformance",period})),context,productType:"ALL",historics:[],url:true,filters:[]})});
-          if(!res.ok) throw new Error("ProductAPI HTTP "+res.status);
-          const data=await res.json();
-          const products=data.products||[];
-          const active=products.filter(p=>p.productType==="PRODUCT");
-          const noException=active.filter(p=>!Array.isArray(p.characteristics?.VISIBILITY_EXCEPTIONS)||!p.characteristics.VISIBILITY_EXCEPTIONS.some(e=>String(e?.countryCode||"").toUpperCase()==="FRA"&&String(e?.userProfileName||"").toUpperCase()==="RETAIL"));
-          const noEtp=noException.filter(p=>String(p.characteristics?.SHARE_CLASS_TYPE||"").trim().toUpperCase()!=="ETP");
+          const context={countryName:"France",countryCode:"FRA",googleCountryCode:"FR",domainName:"www.amundietf.fr",languageName:"French",languageCode:"fr",userProfileName:"RETAIL",bcp47Code:"fr-FR"};
+          const characteristics=["ISIN","TICKER","TER","SHARE_MARKETING_NAME","CURRENCY","WKN","MNEMO","MAIN_LISTINGS","NAV","NAV_DATE_DISPLAYED","FUND_SFDR_CLASSIFICATION","FUND_ISSUER","IS_BEING_ABSORBED","IS_BEING_ABSORBED_BY","SHARE_TYPE","IS_ACTIVELY_MANAGED","SHARE_CLASS_TYPE","VISIBILITY_EXCEPTIONS","FUND_DOMICILIATION_COUNTRY","ETF_CLASSIFICATION2","FUND_TYPE","CATEGORY","ASSET_CLASS","SUBASSET_CLASS","LEVERAGE","FUND_PEA","CURRENCY_HEDGE","DISTRIBUTION_POLICY","FUND_REPLICATION_METHODOLOGY"];
+          const url="https://www.amundietf.fr/mapi/ProductAPI/getProductsData";
+          const page="https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+          async function query(productType){const r=await fetch(url,{method:"POST",headers:{Accept:"application/json, text/plain, */*","Content-Type":"application/json",Origin:"https://www.amundietf.fr",Referer:page,"User-Agent":"Mozilla/5.0 (compatible; InvestPilot/0.11.1)"},body:JSON.stringify({sortCriterias:[],characteristics,metrics:[],context,productType,historics:[],url:true,filters:[]})});if(!r.ok)throw Error(productType+" HTTP "+r.status);const d=await r.json();return d.products||[];}
+          const [all,product,etf]=await Promise.all([query("ALL"),query("PRODUCT"),query("ETF")]);
           const txt=v=>v==null?"":String(v).trim();
-          const valid=noEtp.filter(p=>/^[A-Z]{2}[A-Z0-9]{10}$/.test(txt(p.characteristics?.ISIN).toUpperCase())&&txt(p.characteristics?.SHARE_MARKETING_NAME));
-          const group=(arr,fn)=>Object.fromEntries([...new Set(arr.map(fn).filter(v=>v!==""&&v!=null))].sort().map(v=>[v,arr.filter(p=>fn(p)===v).length]));
-          const candidates=noEtp.filter(p=>p.characteristics?.IS_BEING_ABSORBED||p.characteristics?.IS_BEING_ABSORBED_BY||p.characteristics?.IS_ACTIVELY_MANAGED===true||String(p.characteristics?.SHARE_TYPE||"").toUpperCase()!=="ETF"||!txt(p.characteristics?.SHARE_TYPE));
-          console.log(JSON.stringify({total:products.length,productTypes:group(products,p=>txt(p.productType)),active:active.length,excludedVisibility:active.length-noException.length,excludedEtp:noException.length-noEtp.length,noEtp:noEtp.length,valid:valid.length,shareTypes:group(noEtp,p=>txt(p.characteristics?.SHARE_TYPE)),shareClassTypes:group(noEtp,p=>txt(p.characteristics?.SHARE_CLASS_TYPE)),fundTypes:group(noEtp,p=>txt(p.characteristics?.FUND_TYPE)),beingAbsorbed:group(noEtp,p=>p.characteristics?.IS_BEING_ABSORBED===true?"true":p.characteristics?.IS_BEING_ABSORBED===false?"false":txt(p.characteristics?.IS_BEING_ABSORBED)),absorbedByCount:noEtp.filter(p=>!!p.characteristics?.IS_BEING_ABSORBED_BY).length,activeManaged:group(noEtp,p=>String(p.characteristics?.IS_ACTIVELY_MANAGED)),missingIsin:noEtp.filter(p=>!txt(p.characteristics?.ISIN)).length,missingName:noEtp.filter(p=>!txt(p.characteristics?.SHARE_MARKETING_NAME)).length,candidates:candidates.map(p=>({isin:txt(p.characteristics?.ISIN),name:txt(p.characteristics?.SHARE_MARKETING_NAME),productType:p.productType,shareType:txt(p.characteristics?.SHARE_TYPE),shareClassType:txt(p.characteristics?.SHARE_CLASS_TYPE),fundType:txt(p.characteristics?.FUND_TYPE),beingAbsorbed:p.characteristics?.IS_BEING_ABSORBED,absorbedBy:p.characteristics?.IS_BEING_ABSORBED_BY,activelyManaged:p.characteristics?.IS_ACTIVELY_MANAGED,exceptions:p.characteristics?.VISIBILITY_EXCEPTIONS}))},null,2));
-          const html=await fetch(page,{headers:{"User-Agent":"Mozilla/5.0","Accept":"text/html"}});
-          const body=await html.text();
-          console.log("FINDER_HTTP",html.status,"COUNT_MATCH",body.match(/(\\d+)\\s*produit\\(s\\)\\s*trouv[ée]s/i)?.[1]||"not-found");
-          console.log("FINDER_HTML_BYTES",body.length);
+          const active=all.filter(p=>p.productType==="PRODUCT");
+          const visible=active.filter(p=>!Array.isArray(p.characteristics?.VISIBILITY_EXCEPTIONS)||!p.characteristics.VISIBILITY_EXCEPTIONS.some(e=>String(e?.countryCode||"").toUpperCase()==="FRA"&&String(e?.userProfileName||"").toUpperCase()==="RETAIL"));
+          const valid=visible.filter(p=>/^[A-Z]{2}[A-Z0-9]{10}$/.test(txt(p.characteristics?.ISIN).toUpperCase())&&txt(p.characteristics?.SHARE_MARKETING_NAME));
+          const pairs={};for(const p of active)for(const e of p.characteristics?.VISIBILITY_EXCEPTIONS||[]){const k=txt(e.countryCode)+"|"+txt(e.userProfileName);pairs[k]=(pairs[k]||0)+1;}
+          const french=active.filter(p=>(p.characteristics?.VISIBILITY_EXCEPTIONS||[]).some(e=>txt(e.countryCode).toUpperCase()==="FRA"));
+          const sample=arr=>arr.slice(0,20).map(p=>({isin:txt(p.characteristics?.ISIN),name:txt(p.characteristics?.SHARE_MARKETING_NAME),productType:p.productType,shareType:txt(p.characteristics?.SHARE_TYPE),shareClassType:txt(p.characteristics?.SHARE_CLASS_TYPE),exceptions:p.characteristics?.VISIBILITY_EXCEPTIONS}));
+          console.log("API_COUNTS",JSON.stringify({all:all.length,product:product.length,etf:etf.length,allTypes:Object.fromEntries([...new Set(all.map(p=>p.productType))].map(t=>[t,all.filter(p=>p.productType===t).length])),active:active.length,visible:visible.length,valid:valid.length,exceptionPairs:pairs,frenchExceptionCount:french.length,frenchExceptions:sample(french),nonProductInProductTypeQuery:product.filter(p=>p.productType!=="PRODUCT").length,etfSample:sample(etf)},null,2));
+          const response=await fetch(page,{headers:{"User-Agent":"Mozilla/5.0","Accept":"text/html"}});const html=await response.text();
+          const scripts=[...html.matchAll(/<script[^>]+src=["']([^"']+)/gi)].map(m=>m[1]);
+          const matches=[...html.matchAll(/.{0,100}(?:654|ETF_FINDER_SUMMARY|getProductsData|download|pagination|pageSize|pageNumber|productType).{0,180}/gi)].slice(0,40).map(m=>m[0].replace(/\s+/g," "));
+          console.log("FINDER_HTML",JSON.stringify({status:response.status,bytes:html.length,title:(html.match(/<title[^>]*>(.*?)<\/title>/i)||[])[1],scripts,matches},null,2));
           NODE
