@@ -1258,7 +1258,9 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       const previousYearEnd = displayYearEnds.get(year - 1);
       const currentYearEnd = displayYearEnds.get(year);
       if (!previousYearEnd || !currentYearEnd) return [];
-      return [{ year, returnPct: calculateReturnPct(previousYearEnd.close, currentYearEnd.close) ?? 0,
+      const returnPct = calculateReturnPct(previousYearEnd.close, currentYearEnd.close);
+      if (returnPct === null) return [];
+      return [{ year, returnPct,
         fromDate: previousYearEnd.date, toDate: currentYearEnd.date,
         period: year === new Date().getUTCFullYear() ? "year_to_date" : "calendar_year" }];
     });
