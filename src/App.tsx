@@ -147,6 +147,8 @@ function App() {
   const [xtrackersLoading, setXtrackersLoading] = useState(false);
   const [xtrackersError, setXtrackersError] = useState<string|null>(null);
   const [verifiedPeaIsins, setVerifiedPeaIsins] = useState<Set<string>>(new Set());
+  const [amundiAvContractCounts, setAmundiAvContractCounts] = useState<Record<string,number>>({});
+  const [amundiAvEvidenceStatus, setAmundiAvEvidenceStatus] = useState("non chargé");
   const [peaEvidenceStatus, setPeaEvidenceStatus] = useState("non chargé");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(true);
@@ -201,6 +203,15 @@ function App() {
       setXtrackersError(error instanceof Error ? error.message : "Erreur de lecture du catalogue Xtrackers.");
     } finally { setXtrackersLoading(false); }
   };
+  const loadAmundiAvEvidence = async () => {
+    try {
+      const response = await fetch("/api/catalog/amundi-av", {headers:{Accept:"application/json"}});
+      const data = await response.json() as {status:string;contractCounts?:Record<string,number>;completeness?:string};
+      if (!response.ok || data.status !== "ok" || !data.contractCounts) throw new Error("Preuve AV Amundi indisponible.");
+      setAmundiAvContractCounts(data.contractCounts);
+      setAmundiAvEvidenceStatus(data.completeness === "source_pages_fetched" ? "pages source récupérées" : "partiel");
+    } catch { setAmundiAvEvidenceStatus("indisponible"); }
+  };
   const loadPeaEligibility = async () => {
     try {
       const response = await fetch("/api/catalog/amundi-pea", {headers:{Accept:"application/json"}});
@@ -221,6 +232,7 @@ function App() {
       setCatalog(data);
       await loadEuronext(data.products);
       void loadPeaEligibility();
+      void loadAmundiAvEvidence();
     } catch (error) {
       setCatalogError(error instanceof Error ? error.message : "Erreur inconnue lors du chargement.");
     } finally { setLoading(false); }
@@ -259,12 +271,12 @@ function App() {
     () => issuerFilter === "Xtrackers" ? xtrackersMappedProducts : issuerFilter === "Tous" ? [...products, ...xtrackersMappedProducts] : products.filter(product => product.issuer === issuerFilter),
     [products, xtrackersMappedProducts, issuerFilter]
   );
-  const documentedAvIsins = useMemo(() => getDocumentedAvIsins(assuranceVieSeed), []);
+  const documentedAvIsins = useMemo(() => new Set([...getDocumentedAvIsins(assuranceVieSeed), ...Object.keys(amundiAvContractCounts)]), [amundiAvContractCounts]);
   const avContractEvidence = useMemo(() => getAvContractEvidence(assuranceVieSeed), []);
   const avContractLabels: Record<string, string> = { "lucya-cnp": "Lucya CNP", "fortuneo-vie": "Fortuneo Vie" };
   const avEvidenceLabel = (isin: string) => {
     const contracts = avContractEvidence.get(isin) ?? [];
-    return contracts.length ? `AV documentée : ${contracts.map(contract => avContractLabels[contract] ?? contract).join(" · ")}` : "";
+    return contracts.length ? `AV documentée : ${contracts.map(contract => avContractLabels[contract] ?? contract).join(" · ")}` : amundiAvContractCounts[isin] ? `Amundi : référencé dans ${amundiAvContractCounts[isin]} contrats AV (source émetteur)` : "";
   };
   // Le référentiel PEA connecté est le filtre public officiel Amundi ; il ne prouve pas l'éligibilité des autres émetteurs.
   const filtered = useMemo(() => filterByEligibility(issuerScopedProducts.filter(p => {
