@@ -503,6 +503,11 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
           htmlProducts.push({
             issuer: "Amundi", ticker: row.ticker, wkn: row.wkn, name: row.name,
             isin: row.isin, currency: row.currency, ongoingCharges: row.ongoingCharges,
+            listings: [{
+              ticker: row.ticker,
+              exchangePlace: exchangeBySuffix[row.ticker.trim().split(/\\s+/).pop()?.toUpperCase() ?? ""] ?? null,
+              countryCodes: ["FRA"]
+            }],
             assetsUnderManagement: row.assetsUnderManagement, sfdr: row.sfdr,
             exposure: row.exposure, nav: row.nav, navDate: row.navDate,
             performanceYtd: row.performanceYtd, performance1y: row.performance1y,
@@ -530,6 +535,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       }
       mergedByIsin.set(htmlProduct.isin, {
         ...htmlProduct, ...current,
+        listings: [...new Map([...(current.listings ?? []), ...(htmlProduct.listings ?? [])].map(listing => [listing.ticker, listing])).values()],
         nav: current.nav ?? htmlProduct.nav,
         navDate: current.navDate ?? htmlProduct.navDate,
         performanceYtd: current.performanceYtd ?? htmlProduct.performanceYtd,
