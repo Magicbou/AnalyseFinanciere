@@ -257,7 +257,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
 
     const allProducts = payload.products;
     const activeProducts = allProducts.filter(product => product.productType === "PRODUCT");
-    const visibleProducts = activeProducts.filter(product => {
+    const franceRetailVisibleProducts = activeProducts.filter(product => {
       const exceptions = product.characteristics?.VISIBILITY_EXCEPTIONS;
       if (!Array.isArray(exceptions)) return true;
       return !exceptions.some((exception: unknown) => {
@@ -267,6 +267,12 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
           && String(item.userProfileName ?? "").toUpperCase() === context.userProfileName;
       });
     });
+    // The generic MAPI PRODUCT feed also contains non-ETF ETPs. The finder
+    // catalogue must not expose them as ETFs; retain ETCs because Amundi lists
+    // its Physical Gold ETC in the public finder.
+    const visibleProducts = franceRetailVisibleProducts.filter(product =>
+      String(product.characteristics?.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() !== "ETP"
+    );
 
     const asText = (value: unknown): string => {
       if (typeof value === "string") return value.trim();
@@ -461,7 +467,15 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       audit: {
         apiProductRecords: allProducts.length,
         activeProductRecords: activeProducts.length,
-        excludedByFranceRetailVisibility: activeProducts.length - visibleProducts.length,
+        excludedByFranceRetailVisibility: activeProducts.length - franceRetailVisibleProducts.length,
+        excludedNonEtfProducts: franceRetailVisibleProducts.length - visibleProducts.length,
+        excludedNonEtfProductsSummary: franceRetailVisibleProducts.filter(product =>
+          String(product.characteristics?.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() === "ETP"
+        ).map(product => ({
+          isin: asText(product.characteristics?.ISIN),
+          name: asText(product.characteristics?.SHARE_MARKETING_NAME),
+          shareClassType: asText(product.characteristics?.SHARE_CLASS_TYPE)
+        })),
         visibleProductRecords: visibleProducts.length,
         uniqueVisibleIsinCount: uniqueProducts.length,
         missingNavCount: uniqueProducts.filter(product => !product.nav).length,
@@ -502,7 +516,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         country: context.countryName,
         countryCode: context.countryCode,
         profile: context.userProfileName,
-        completenessRule: "Catalogue complet si tous les produits actifs visibles pour le contexte France/RETAIL ont un ISIN valide et qu'aucun ISIN n'est dupliqué."
+        completenessRule: "Catalogue ETF complet si tous les produits actifs visibles pour France/RETAIL, hors produits explicitement classés ETP, ont un ISIN valide et qu'aucun ISIN n'est dupliqué. Les ETC restent inclus lorsqu'ils figurent dans le finder public."
       },
       notice: "Données issues de l'API officielle Amundi. Les valeurs liquidatives et performances sont celles publiées par l'émetteur, avec leur date propre ; elles ne constituent pas des cours de marché en temps réel.",
       products: filtered
