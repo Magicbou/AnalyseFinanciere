@@ -262,7 +262,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         upstreamContentType: firstResponse.headers.get("content-type"),
         sourceHtmlLength: firstPage.length,
         sourceHasSummaryMarker: firstPage.includes("ETF_FINDER_SUMMARY"),
-        sourceHtmlRowCount: (firstPage.match(/<tr\\b/gi) ?? []).length,
+        sourceHtmlRowCount: (firstPage.match(/<tr\b/gi) ?? []).length,
         sourceSummarySnippet: firstPage.match(/.{0,100}trouv.{0,100}/i)?.[0] ?? null,
         sourceFirstTableSnippet: (() => { const index = firstPage.toLowerCase().indexOf("<table"); return index >= 0 ? firstPage.slice(index, index + 350) : null; })(),
         completenessRule: "Complete only when the official total equals the distinct ISIN count and every recursively discovered page was fetched."
