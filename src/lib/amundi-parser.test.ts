@@ -4,13 +4,14 @@ const source = "https://www.amundietf.fr/fr/professionnels/produits-etf/recherch
 const row = "<div>ETF_FINDER_SUMMARY</div><table><tbody><tr>" +
   "<td><a>SP5C FP</a></td><td>LYX0Q9</td><td>Amundi Core S&amp;P 500 Swap UCITS ETF Acc Code ISIN LU1135865084</td>" +
   "<td>USD</td><td>0,05 %</td><td>31 882,3 M USD</td><td>Article 6</td><td>87 contrats</td>" +
-  "<td>Etats-Unis</td><td>5.2362 25/11/2026</td><td>6,17 %</td><td>8,52 %</td>" +
+  "<td>Etats-Unis</td><td>5.2362 25/11/2026</td><td>6,17 %</td><td>8,52 %</td><td>63,59 %</td><td>63,51 %</td><td>278,87 %</td>" +
   "</tr></tbody></table>";
 describe("Amundi public catalogue parser", () => {
   it("extracts a product row and keeps NAV date distinct", () => {
     const [product] = parseAmundiRows(row, source);
     expect(product).toMatchObject({ issuer: "Amundi", ticker: "SP5C FP", isin: "LU1135865084", currency: "USD", nav: "5.2362", navDate: "25/11/2026", ongoingCharges: "0,05 %" });
     expect(product.name).toContain("S&P 500");
+    expect(product).toMatchObject({ performanceYtd: "6,17 %", performance1y: "8,52 %", performance3y: "63,59 %", performance5y: "63,51 %", performance10y: "278,87 %" });
   });
   it("recognizes the official result count format", () => expect(extractAmundiTotal("<span>654 produit(s)trouvé(s)</span>")).toBe(654));
   it("recognizes the plural result count used by alternate source rendering", () => expect(extractAmundiTotal("<span>654 produits trouvés</span>")).toBe(654));
