@@ -14,17 +14,21 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     const debug = new URL(_context.request.url).searchParams.get("debug") === "1";
     let screenerDiagnostics: Record<string, unknown> | null = null;
     if (debug) {
-      const screenerUrl = "https://www.blackrock.com/pl/product-screener/product-screener-v3.1.jsn?dcrPath=%2Fblackrock-retail%2Fpl-pl%2Findividual%2Fproducts%2Fproduct-list&siteEntryPassthrough=true";
-      const screenerResponse = await fetch(screenerUrl, { headers: { Accept: "application/json", "Accept-Language": "es-ES,es;q=0.9,en;q=0.8", Referer: "https://www.blackrock.com/es/profesionales/productos/lista-productos", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } });
-      const screenerText = await screenerResponse.text();
-      screenerDiagnostics = { httpStatus: screenerResponse.status, contentType: screenerResponse.headers.get("content-type"), length: screenerText.length, preview: screenerText.slice(0, 1800), pageHints: [...html.matchAll(/.{0,100}(?:product-screener|dcrPath|data-dcr|product-list|screenerV3.1Api|product_screener_api|urlMap).{0,140}/gi)].slice(0, 30).map(m => m[0]), scriptSources: [...html.matchAll(/<script[^>]+src=["\']([^"\']+)/gi)].slice(0, 30).map(m => m[1]) };
-      try {
-        const payload = JSON.parse(screenerText) as Record<string, unknown>;
-        const values = Object.values(payload);
-        screenerDiagnostics = { ...screenerDiagnostics, topKeys: Object.keys(payload).slice(0, 25), sample: values[0] ?? null, valueCount: values.length };
-      } catch (error) {
-        screenerDiagnostics = { ...screenerDiagnostics, parseError: error instanceof Error ? error.message : "JSON parse error" };
+      const candidateUrls = [
+        ["root-route", "https://www.blackrock.com/product-screener/product-screener-v3.1.jsn?dcrPath=%2Fblackrock-retail%2Fpl-pl%2Findividual%2Fproducts%2Fproduct-list&siteEntryPassthrough=true"],
+        ["localized-route", "https://www.blackrock.com/pl/product-screener/product-screener-v3.1.jsn?dcrPath=%2Fpl%2Finwestorzy-indywidualni%2Fpl%2Fprodukty%2Flista-produktow&siteEntryPassthrough=true"],
+        ["new-server-api", "https://www.blackrock.com/varnish-api/blk-product-screener-server/api/v1/product-screener/product-data"]
+      ] as const;
+      const attempts: Array<Record<string, unknown>> = [];
+      for (const [name, url] of candidateUrls) {
+        const candidateResponse = await fetch(url, { headers: { Accept: "application/json", "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.8", Referer: SOURCE_URL, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } });
+        const candidateText = await candidateResponse.text();
+        let parsed: Record<string, unknown> | null = null;
+        try { parsed = JSON.parse(candidateText) as Record<string, unknown>; } catch { /* diagnostic only */ }
+        const values = parsed ? Object.values(parsed) : [];
+        attempts.push({ name, url, httpStatus: candidateResponse.status, contentType: candidateResponse.headers.get("content-type"), length: candidateText.length, preview: candidateText.slice(0, 900), topKeys: parsed ? Object.keys(parsed).slice(0, 20) : [], sample: values[0] ?? null, valueCount: values.length });
       }
+      screenerDiagnostics = { attempts, pageHints: [...html.matchAll(/.{0,100}(?:product-screener|dcrPath|data-dcr|product-list|screenerV3.1Api|product_screener_api|urlMap).{0,140}/gi)].slice(0, 30).map(m => m[0]) };
       const appScriptUrl = [...html.matchAll(/<script[^>]+src=["']([^"']+)/gi)].map(m => m[1]).find(url => url.includes("/main."));
       if (appScriptUrl) {
         const appScriptResponse = await fetch(appScriptUrl, { headers: { Accept: "application/javascript,*/*;q=0.8", Referer: SOURCE_URL, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } });
