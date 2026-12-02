@@ -37,7 +37,7 @@ jobs:
             sleep 2
           done
           if [ "$ready" -ne 1 ]; then
-            cat /tmp/investpilot-pages.log
+            cat /tmp/investpilot-worker.log
             exit 1
           fi
           node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-health.json","utf8")); if(data.status!=="ok" || data.version!=="0.9.6") { console.error(data); process.exit(1); }'
