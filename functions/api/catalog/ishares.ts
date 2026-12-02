@@ -20,7 +20,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
       completeness: "partial",
       notice: "Catalogue public BlackRock/iShares pour investisseurs individuels (version localisée Pologne). Seules les lignes ETF avec ISIN valide sont retenues. La source contient une pagination et d'autres familles de fonds ; la couverture est partielle. Cette liste n'est pas une preuve de commercialisation en France ni d'éligibilité PEA/assurance-vie. Aucun MIC ou cours de marché n'est déduit.",
       products,
-      ...(debug ? { diagnostics: { htmlLength: html.length, trCount: (html.match(/<tr\\b/gi) ?? []).length, tableCount: (html.match(/<table\\b/gi) ?? []).length, preview: html.slice(0, 1200) } } : {})
+      ...(debug ? { diagnostics: { htmlLength: html.length, trCount: (html.match(/<tr\\b/gi) ?? []).length, tableCount: (html.match(/<table\\b/gi) ?? []).length, knownIsinIndex: html.indexOf("IE00B5BMR087"), nearKnownIsin: (() => { const i = html.indexOf("IE00B5BMR087"); return i >= 0 ? html.slice(Math.max(0, i - 700), i + 700) : html.slice(0, 1200); })() } } : {})
     }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900", "X-Content-Type-Options": "nosniff" } });
   } catch {
     return Response.json({ status: "source_unavailable", source: SOURCE_URL, products: [] }, { status: 502 });
