@@ -207,6 +207,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
   const context = {
     countryName: "France",
     countryCode: "FRA",
+    googleCountryCode: "FR",
+    domainName: "www.amundietf.fr",
     languageName: "French",
     languageCode: "fr",
     userProfileName: "RETAIL",
@@ -280,7 +282,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
 
     const allProducts = payload.products;
     const activeProducts = allProducts.filter(product => product.productType === "PRODUCT");
-    const visibleProducts = activeProducts.filter(product => {
+    const franceRetailVisibleProducts = activeProducts.filter(product => {
       const exceptions = product.characteristics?.VISIBILITY_EXCEPTIONS;
       if (!Array.isArray(exceptions)) return true;
       return !exceptions.some((exception: unknown) => {
@@ -290,6 +292,9 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
           && String(item.userProfileName ?? "").toUpperCase() === context.userProfileName;
       });
     });
+    // Mirror the live Amundi finder: all PRODUCT records visible for France/RETAIL
+    // are listed, including products explicitly classified by Amundi as ETP.
+    const visibleProducts = franceRetailVisibleProducts;
 
     const asText = (value: unknown): string => {
       if (typeof value === "string") return value.trim();
@@ -317,10 +322,13 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     };
     const formatDate = (value: unknown): string | null => {
       if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+        // Amundi peut fournir un timestamp en secondes ou en millisecondes.
         const milliseconds = value < 100_000_000_000 ? value * 1000 : value;
         const date = new Date(milliseconds);
         if (!Number.isFinite(date.getTime())) return null;
-        return new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+        return new Intl.DateTimeFormat("fr-FR", {
+          timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric"
+        }).format(date);
       }
       if (typeof value !== "string") return null;
       const raw = value.trim();
@@ -329,11 +337,14 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       if (frenchDate) {
         const [, day, month, year] = frenchDate;
         const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-        return date.getUTCDate() === Number(day) && date.getUTCMonth() === Number(month) - 1 ? raw : null;
+        return date.getUTCDate() === Number(day) && date.getUTCMonth() === Number(month) - 1
+          && date.getUTCFullYear() === Number(year) ? raw : null;
       }
-      const date = new Date(raw);
-      if (!Number.isFinite(date.getTime())) return null;
-      return new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+      const parsed = Date.parse(raw);
+      if (!Number.isFinite(parsed)) return null;
+      return new Intl.DateTimeFormat("fr-FR", {
+        timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric"
+      }).format(new Date(parsed));
     };
 
     const exchangeBySuffix: Record<string, string> = {
@@ -342,6 +353,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm",
       BW: "BX Swiss", PW: "WSE"
     };
+    const riskRegistry = etfRiskRegistry.products as Record<string, unknown>;
     const mapped = visibleProducts.flatMap(product => {
       const data = product.characteristics ?? {};
       const isin = asText(data.ISIN).toUpperCase();
@@ -427,7 +439,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       const ter = asNumberText(data.TER);
       return [{
         issuer: "Amundi" as const,
-        instrumentType: asText(data.SHARE_CLASS_TYPE).toUpperCase() === "ETP" ? "ETP" as const : "ETF" as const,
+        instrumentType: String(data.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() === "ETP" ? "ETP" as const : "ETF" as const,
         ticker,
         exchangePlace: exchangeBySuffix[tickerSuffix] ?? null,
         listings: orderedListingRows,
@@ -453,12 +465,12 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         // Amundi publishes the SRRI on the product characteristics. Keep only
         // the official 1–7 scale; missing or malformed values remain unavailable.
         srri: /^[1-7]$/.test(asText(data.SRRI)) ? asText(data.SRRI) : null,
+        riskIndicator: getVerifiedEtfRiskIndicator(riskRegistry, isin),
         sourceUrl: AMUNDI_SOURCE,
         sourceType: "amundi" as const
       }];
     });
 
-    // One product may expose several listings; the application compares funds by ISIN.
     const uniqueProducts = [...new Map(mapped.map(product => [product.isin, product])).values()];
     const missingIsinCount = visibleProducts.filter(product => {
       const isin = asText(product.characteristics?.ISIN).toUpperCase();
@@ -466,8 +478,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     }).length;
     const duplicateIsinCount = mapped.length - uniqueProducts.length;
     const missingNameCount = visibleProducts.filter(product => !asText(product.characteristics?.SHARE_MARKETING_NAME)).length;
-    const complete = uniqueProducts.length > 500
-      && uniqueProducts.length === visibleProducts.length
+    const apiDatasetConsistent = uniqueProducts.length === visibleProducts.length
       && missingIsinCount === 0
       && missingNameCount === 0
       && duplicateIsinCount === 0
@@ -480,23 +491,32 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       : uniqueProducts;
 
     return json({
-      status: complete ? "ok" : "unparsed_source",
+      status: uniqueProducts.length > 0 ? "ok" : "unparsed_source",
       source: AMUNDI_SOURCE,
       apiSource: apiUrl,
       retrievedAt,
-      sourceTotal: uniqueProducts.length,
+      sourceTotal: apiDatasetConsistent ? uniqueProducts.length : null,
       productCount: uniqueProducts.length,
       listingCount: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
       returnedCount: filtered.length,
-      pageCount: 1,
-      completeness: complete ? "complete" : "partial",
+      completeness: apiDatasetConsistent ? "complete" : "partial",
       audit: {
         apiProductRecords: allProducts.length,
+        apiDatasetConsistent,
         activeProductRecords: activeProducts.length,
-        excludedByFranceRetailVisibility: activeProducts.length - visibleProducts.length,
+        excludedByFranceRetailVisibility: activeProducts.length - franceRetailVisibleProducts.length,
         excludedNonEtfProducts: 0,
-        includedEtpProducts: uniqueProducts.filter(product => product.instrumentType === "ETP").length,
-        apiDatasetConsistent: uniqueProducts.length === visibleProducts.length && missingIsinCount === 0 && missingNameCount === 0 && duplicateIsinCount === 0,
+        excludedNonEtfProductsSummary: [],
+        includedEtpProducts: visibleProducts.filter(product =>
+          String(product.characteristics?.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() === "ETP"
+        ).length,
+        includedEtpProductsSummary: visibleProducts.filter(product =>
+          String(product.characteristics?.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() === "ETP"
+        ).map(product => ({
+          isin: asText(product.characteristics?.ISIN),
+          name: asText(product.characteristics?.SHARE_MARKETING_NAME),
+          shareClassType: asText(product.characteristics?.SHARE_CLASS_TYPE)
+        })),
         visibleProductRecords: visibleProducts.length,
         uniqueVisibleIsinCount: uniqueProducts.length,
         missingNavCount: uniqueProducts.filter(product => !product.nav).length,
@@ -519,10 +539,25 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         },
         missingIsinCount,
         duplicateIsinCount,
+        productTypeCounts: Object.fromEntries([...new Set(allProducts.map(product => asText(product.productType)))].map(type => [type, allProducts.filter(product => asText(product.productType) === type).length])),
+        specialCharacteristicCounts: Object.fromEntries(["IS_BEING_ABSORBED", "IS_BEING_ABSORBED_BY", "SHARE_TYPE", "SHARE_CLASS_TYPE", "FUND_TYPE", "ETF_CLASSIFICATION2", "FUND_ISSUER"].map(key => [key, visibleProducts.filter(product => {
+          const value = product.characteristics?.[key];
+          return value !== undefined && value !== null && value !== "" && value !== false;
+        }).length])),
+        shareTypeValueCounts: Object.fromEntries([...new Set(visibleProducts.map(product => asText(product.characteristics?.SHARE_TYPE)).filter(Boolean))].map(value => [value, visibleProducts.filter(product => asText(product.characteristics?.SHARE_TYPE) === value).length])),
+        shareClassTypeValueCounts: Object.fromEntries([...new Set(visibleProducts.map(product => asText(product.characteristics?.SHARE_CLASS_TYPE)).filter(Boolean))].map(value => [value, visibleProducts.filter(product => asText(product.characteristics?.SHARE_CLASS_TYPE) === value).length])),
+        productsMissingShareType: visibleProducts.filter(product => !asText(product.characteristics?.SHARE_TYPE)).map(product => ({ isin: asText(product.characteristics?.ISIN), name: asText(product.characteristics?.SHARE_MARKETING_NAME), shareClassType: asText(product.characteristics?.SHARE_CLASS_TYPE) })),
+        productsMissingShareTypeSummary: visibleProducts.filter(product => !asText(product.characteristics?.SHARE_TYPE)).map(product => [asText(product.characteristics?.ISIN), asText(product.characteristics?.SHARE_MARKETING_NAME), asText(product.characteristics?.SHARE_CLASS_TYPE), asText(product.characteristics?.ETF_CLASSIFICATION2), asText(product.characteristics?.FUND_TYPE), asText(product.characteristics?.FUND_ISSUER)].join(" | ")),
+        visibilityExceptionPairs: Object.fromEntries([...new Set(activeProducts.flatMap(product => Array.isArray(product.characteristics?.VISIBILITY_EXCEPTIONS) ? (product.characteristics?.VISIBILITY_EXCEPTIONS as Array<Record<string, unknown>>).map(item => `${asText(item.countryCode)}|${asText(item.userProfileName)}`) : []))].map(pair => [pair, activeProducts.reduce((total, product) => total + (Array.isArray(product.characteristics?.VISIBILITY_EXCEPTIONS) && (product.characteristics?.VISIBILITY_EXCEPTIONS as Array<Record<string, unknown>>).some(item => `${asText(item.countryCode)}|${asText(item.userProfileName)}` === pair) ? 1 : 0), 0)])),
+        productsWithVisibilityExceptions: activeProducts.filter(product => Array.isArray(product.characteristics?.VISIBILITY_EXCEPTIONS) && (product.characteristics?.VISIBILITY_EXCEPTIONS as unknown[]).length > 0).map(product => ({
+          isin: asText(product.characteristics?.ISIN),
+          name: asText(product.characteristics?.SHARE_MARKETING_NAME),
+          exceptions: product.characteristics?.VISIBILITY_EXCEPTIONS
+        })),
         country: context.countryName,
         countryCode: context.countryCode,
         profile: context.userProfileName,
-        completenessRule: "Catalogue complet si tous les produits actifs visibles pour le contexte France/RETAIL ont un ISIN valide et qu'aucun ISIN n'est dupliqué."
+        completenessRule: "Rapprochement avec le finder public Amundi vérifié le 02/12/2026 : le finder conserve les enregistrements PRODUCT visibles pour le contexte France/RETAIL et classe les ETP sans les exclure. Le catalogue est complet lorsque chaque enregistrement visible possède un ISIN et un nom uniques."
       },
       notice: "Données issues de l'API officielle Amundi. Les valeurs liquidatives et performances sont celles publiées par l'émetteur, avec leur date propre ; elles ne constituent pas des cours de marché en temps réel.",
       products: filtered
@@ -538,6 +573,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     }, 502);
   }
 }
+
 
 
 
