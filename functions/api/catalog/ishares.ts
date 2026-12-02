@@ -17,7 +17,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
       const candidateUrls = [
         ["root-route", "https://www.blackrock.com/product-screener/product-screener-v3.1.jsn?dcrPath=%2Fblackrock-retail%2Fpl-pl%2Findividual%2Fproducts%2Fproduct-list&siteEntryPassthrough=true"],
         ["localized-route", "https://www.blackrock.com/pl/product-screener/product-screener-v3.1.jsn?dcrPath=%2Fpl%2Finwestorzy-indywidualni%2Fpl%2Fprodukty%2Flista-produktow&siteEntryPassthrough=true"],
-        ["new-server-api", "https://www.blackrock.com/varnish-api/blk-product-screener-server/api/v1/product-screener/product-data?siteName=one&language=pl&country=pl&dcrPath=%2Fblackrock-retail%2Fpl-pl%2Findividual%2Fproducts%2Fproduct-list&siteEntryPassthrough=true"]
+        ["new-server-api", "https://www.blackrock.com/varnish-api/blk-product-screener-server/api/v1/product-screener/product-data?siteName=one&language=pl&country=pl&userType=individual&dcrPath=%2Fblackrock-retail%2Fpl-pl%2Findividual%2Fproducts%2Fproduct-list&siteEntryPassthrough=true"]
       ] as const;
       const attempts: Array<Record<string, unknown>> = [];
       for (const [name, url] of candidateUrls) {
