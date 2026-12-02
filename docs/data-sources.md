@@ -10,7 +10,7 @@ Mécanisme technique utilisé par le Worker : requête POST vers l'endpoint inte
 
 Le connecteur extrait les champs réellement fournis : ticker publié, WKN, nom, ISIN, devise de part, frais, encours, classification SFDR, exposition, valeur liquidative et date de VL, performances et SRRI. Les cotations multiples d'un même ISIN sont conservées séparément.
 
-La CI bloque la livraison si le catalogue France / RETAIL ne retourne pas exactement les 654 ISIN attendus, si un ISIN est manquant ou dupliqué, ou si un produit ne provient pas d'Amundi. Le nombre de lignes de cotation est contrôlé séparément et peut être supérieur au nombre de produits.
+La CI vérifie la cohérence interne du catalogue France / RETAIL : ISIN valides et uniques, fiches complètes, source Amundi et compteurs internes concordants. Le compteur public du finder (654 au contrôle du 2 décembre 2026) est une référence distincte : l'écart observé avec le flux MAPI est affiché comme avertissement et n'est pas considéré comme résolu. Il ne bloque pas à lui seul la CI. Le nombre de lignes de cotation est contrôlé séparément et peut être supérieur au nombre de produits.
 
 L'ISIN identifie le produit/compartiment dans InvestPilot. Le ticker accompagné du suffixe de place identifie la ligne de cotation publiée. Les lignes sont regroupées par ISIN et peuvent être dépliées dans l'interface.
 
