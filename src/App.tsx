@@ -11,7 +11,7 @@ import { mapIssuerCatalogRecords, type IssuerCatalogRecord } from "./lib/issuer-
 import { getDocumentedAvIsins, isCtoOnlyEtf } from "./lib/etf-eligibility";
 import { APP_VERSION } from "./lib/app-version";
 import { buildFortuneoQuoteUrl } from "./lib/external-quote-links";
-import { classifyDividendDistributionPolicy, dividendDistributionLabel } from "./lib/etf-distribution";
+import { dividendDistributionLabel } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
 import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, type ThresholdSide } from "./lib/portfolio-alerts";
 
