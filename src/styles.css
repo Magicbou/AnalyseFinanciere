@@ -26,7 +26,29 @@
 @media(max-width:1100px){.catalog-table-wrap{overflow-x:auto}.catalog-table-head,.product-parent,.listing-row{min-width:960px}}
 
 
-/* Comparateur assurance-vie : tableau dense, horizontalement défilant sur mobile. */
+/* Comparateur assurance-vie : classement multi-horizons et frais contractuels. */
+.insurance-performance-panel{margin:18px 0 24px;padding:20px;background:#fff;border:1px solid #e6ebe4;border-radius:12px}
+.insurance-performance-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:14px}
+.insurance-performance-heading h3{margin:5px 0;font:700 17px Manrope,sans-serif;color:#29392e}
+.insurance-performance-heading p{margin:0;color:#7a877d;font-size:11px;line-height:1.55}
+.insurance-period-switch{display:flex;gap:5px;flex-shrink:0;padding:4px;background:#f2f5ef;border-radius:9px}
+.insurance-period-switch button{border:0;border-radius:6px;padding:8px 11px;background:transparent;color:#647166;font-size:11px;font-weight:700}
+.insurance-period-switch button.active{background:#20372a;color:#eff6e8}
+.insurance-performance-note{margin:0 0 13px;padding:10px 12px;border-left:3px solid #c5dba5;background:#f7f9f4;color:#667468;font-size:10px;line-height:1.55}
+.insurance-performance-table{overflow-x:auto}
+.insurance-performance-head,.insurance-performance-row{display:grid;grid-template-columns:minmax(290px,2.2fr) repeat(4,minmax(112px,1fr));gap:12px;align-items:center;min-width:830px;padding:12px 14px}
+.insurance-performance-head{background:#f8faf7;border-bottom:1px solid #e8ede6;color:#849087;font-size:8px;font-weight:700;letter-spacing:.8px}
+.insurance-performance-row{border-bottom:1px solid #edf0eb;color:#4e5d52;font-size:10px;font-variant-numeric:tabular-nums}
+.insurance-performance-row:last-child{border-bottom:0}
+.insurance-performance-row>span:not(:first-child){display:grid;gap:4px;min-height:32px;align-content:center}
+.insurance-performance-row strong{font-size:11px;color:#304536;white-space:nowrap}
+.insurance-performance-row small{font-size:9px;color:#89958b;line-height:1.4}
+.insurance-performance-row .sorted-period,.insurance-performance-head .sorted-period{background:#f1f6e9;border-radius:6px;padding:9px}
+.insurance-contract-cell{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:8px;row-gap:4px;align-items:center}
+.insurance-contract-cell>b{grid-row:span 3;color:#81936f;font:700 12px Manrope,sans-serif;text-align:center}
+.insurance-contract-cell>strong,.insurance-contract-cell>small{grid-column:2}
+.insurance-contract-cell>strong{font-size:11px;color:#354438;line-height:1.4}
+.insurance-contract-cell>small{font-size:9px;color:#89958b;line-height:1.4}
 .insurance-table{overflow-x:auto}
 .insurance-table-head,.insurance-row{display:grid;grid-template-columns:2fr .8fr .8fr .8fr .8fr 1fr .8fr .8fr;gap:12px;align-items:center;min-width:1080px;padding:13px 15px}
 .insurance-table-head{background:#f8faf7;border-bottom:1px solid #e8ede6;color:#849087;font-size:8px;font-weight:700;letter-spacing:.7px}
@@ -38,80 +60,311 @@
 .insurance-row .nav-value{display:grid;gap:4px}
 .insurance-row .nav-value small{font:400 9px 'DM Sans',sans-serif;white-space:normal}
 
-/* Onglet autonome épargne salariale */
-.salary-intro-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.salary-intro-grid article{display:grid;gap:8px;padding:17px;background:#fff;border:1px solid #e6ebe3;border-radius:9px}.salary-intro-grid article .eyebrow{font-size:8px;color:#829080;letter-spacing:.8px}.salary-intro-grid article strong{font:700 15px Manrope,sans-serif;color:#314235}.salary-intro-grid article p{margin:0;color:#7c897e;font-size:11px;line-height:1.55}.salary-source-note{display:flex;align-items:flex-start;gap:13px;padding:18px;border:1px solid #e5e9e2;border-radius:10px;background:#f8faf7;color:#667568}.salary-source-note>svg{flex:none;margin-top:2px}.salary-source-note strong{display:block;color:#354438;font-size:12px}.salary-source-note p{margin:7px 0;font-size:11px;line-height:1.65}.salary-source-note a{font-size:11px;color:#607b51;text-decoration:underline;text-underline-offset:2px}@media(max-width:760px){.salary-intro-grid{grid-template-columns:1fr}}
+
+.manual-entry-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:14px 0;padding:14px 16px;border:1px solid var(--border,#d9e0e5);border-radius:12px;background:var(--surface,#fff)}
+.manual-entry-bar>div{display:grid;gap:4px}.manual-entry-bar small,.manual-entry-heading span{color:var(--muted,#667085);font-size:12px}
+.manual-entry-panel{margin:0 0 18px;padding:18px;border:1px solid var(--border,#d9e0e5);border-radius:12px;background:var(--surface,#fff)}
+.manual-entry-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:14px}
+.manual-entry-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.manual-entry-grid label{display:grid;gap:6px;color:var(--muted,#667085);font-size:12px;font-weight:600}
+.manual-entry-grid input{width:100%;min-width:0;padding:10px 11px;border:1px solid var(--border,#d9e0e5);border-radius:8px;background:var(--background,#fff);color:inherit;font:inherit;font-size:13px}
+.manual-source-field{grid-column:span 2}
+.manual-entry-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;color:var(--muted,#667085);font-size:12px}
+.manual-entry-error{margin:10px 0 0;color:#b42318;font-size:13px}
+.manual-source-tag{background:#fff4e5!important;color:#934f00!important;border:1px solid #f1d2a6}
+.remove-manual-button{border:0;background:transparent;color:#a33;font-size:11px;cursor:pointer}
+@media(max-width:760px){.insurance-performance-heading{align-items:flex-start;flex-direction:column}.insurance-period-switch{width:100%;justify-content:space-between}.insurance-period-switch button{flex:1}.manual-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.manual-entry-bar,.manual-entry-heading,.manual-entry-actions{align-items:flex-start;flex-direction:column}.manual-source-field{grid-column:span 2}}
+@media(max-width:460px){.manual-entry-grid{grid-template-columns:1fr}.manual-source-field{grid-column:span 1}}
+
+
+/* Données ETF complémentaires : performances historiques Amundi et SRRI. */
+.catalog-table-head,.product-parent,.listing-row{grid-template-columns:1.55fr 1.05fr .45fr .58fr .72fr .68fr .88fr 1.38fr .55fr .72fr}
+.performance-value{display:grid;grid-template-columns:repeat(2,minmax(42px,1fr));gap:4px 8px;color:#778579;font-size:9px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.performance-value>span{display:flex;justify-content:space-between;gap:3px}
+.performance-value strong{font-size:9px;color:#405b43}
+.risk-value{display:grid;gap:3px;font-size:10px;color:#8a958b}
+.risk-value strong{font:700 13px Manrope;color:#526b48}
+.risk-value small{font-size:9px;color:#89958b}
+.market-value-current{color:#267348}
+@media(max-width:1100px){.catalog-table-head,.product-parent,.listing-row{min-width:1180px;grid-template-columns:1.55fr 1.05fr .45fr .58fr .72fr .68fr .88fr 1.38fr .55fr .72fr}}
+@media(max-width:760px){.catalog-table-head,.product-parent,.listing-row{min-width:1180px}}
+
+
+/* Graphiques historiques ETF et fonds euros. */
+.history-toggle{display:inline-flex;align-items:center;margin:5px 8px;font-size:10px;white-space:nowrap}
+.history-chart-wrap{display:block;min-width:1365px;padding:10px 14px 16px;background:#f8faf7;border-top:1px solid #e8ede6;overflow:visible}
+.history-chart-panel{margin:8px 0 14px;padding:17px 18px;background:#fff;border:1px solid #e4eae1;border-radius:10px;min-width:0}
+.history-chart-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:8px}
+.history-chart-heading>div:first-child{display:grid;gap:5px;min-width:0}
+.history-chart-heading strong{font:700 13px Manrope,sans-serif;color:#314236}
+.history-chart-heading small,.history-chart-current small{font-size:10px;color:#879389}
+.history-chart-current{display:grid;gap:4px;text-align:right;white-space:nowrap}
+.history-chart-current strong{font:700 16px Manrope;color:#2d6844}
+.history-line-chart,.annual-bar-chart{display:block;width:100%;height:auto;overflow:visible}
+.history-line-chart line,.annual-bar-chart line{stroke:#e6ece4;stroke-width:1}
+.history-line-chart path{fill:none;stroke:#39845a;stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}
+.history-line-chart circle{fill:#39845a}
+.history-line-chart text,.annual-bar-chart text{font:10px 'DM Sans',sans-serif;fill:#879389}
+.annual-bar-chart rect{fill:#70966a}
+.history-chart-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px;color:#879389;font-size:10px}
+.history-chart-foot a{color:#607b51;text-decoration:underline}
+.history-chart-panel>p{margin:9px 0 0;color:#879389;font-size:10px;line-height:1.55}
+.history-empty{padding:16px 18px;margin:8px 0;background:#fff;border:1px dashed #d8e0d4;border-radius:8px;color:#7a877d;font-size:11px}
+.insurance-contract-cell .history-toggle{grid-column:2;justify-self:start;margin:2px 0 0;padding:0}
+@media(max-width:600px){.history-chart-panel{padding:13px 10px}.history-chart-heading{flex-direction:column}.history-chart-current{text-align:left}.history-line-chart text,.annual-bar-chart text{font-size:11px}}
+
+
+.history-annual-performance{margin:12px 0 4px;padding:12px 13px;background:#f7faf6;border:1px solid #e8eee5;border-radius:8px}
+.history-annual-performance>strong{display:block;margin-bottom:9px;color:#667468;font-size:10px}
+.history-annual-performance>div{display:flex;gap:8px;flex-wrap:wrap}
+.history-annual-performance>div>span{display:grid;gap:4px;min-width:105px;padding:8px 10px;background:#fff;border:1px solid #e7ece5;border-radius:6px}
+.history-annual-performance b{font-size:10px;color:#7a877d}
+.history-annual-performance strong{font:700 13px Manrope,sans-serif;color:#2f7048}
+.history-annual-performance small{font-size:9px;color:#929b93}
+
+/* Statut de certification des données ETF : toujours un libellé texte, pas uniquement une couleur. */
+.source-status-cell{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.certification-label{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:5px 8px;border-radius:6px;font-size:9px;font-weight:700;line-height:1.25;white-space:normal}
+.certification-label i{width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
+.certification-partial{color:#8a5a08;background:#fff2d6;border:1px solid #f0d59a}
+.certification-unverified{color:#a23e35;background:#fff0ed;border:1px solid #edc3bc}
+.certification-verified{color:#286b43;background:#eaf6ed;border:1px solid #b8dfc2}
+
+
+/* Correctif grille catalogue : 10 colonnes visibles, y compris le statut de fiabilité. */
+.catalog-table-wrap{overflow-x:auto}
+.catalog-table-head,.product-parent,.listing-row{grid-template-columns:minmax(230px,2fr) minmax(120px,1.1fr) minmax(68px,.55fr) minmax(72px,.6fr) minmax(110px,.9fr) minmax(105px,.85fr) minmax(145px,1.1fr) minmax(180px,1.35fr) minmax(80px,.65fr) minmax(165px,1.25fr);min-width:1365px}
+.catalog-table-head span:nth-child(7),.product-parent>span:nth-child(7),.listing-row>span:nth-child(7){display:block}
+.certification-certified{color:#286b43;background:#eaf6ed;border:1px solid #b8dfc2}
+.certification-legend{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:#fff;border:1px solid #e4eae1;border-radius:8px}
+.certification-legend>strong{font-size:10px;color:#58675b;margin-right:3px}
+.certification-legend small{font-size:9px;color:#879389;flex-basis:100%;line-height:1.45}
+@media(max-width:760px){.catalog-table-wrap{overflow-x:auto}.catalog-table-head,.product-parent,.listing-row{min-width:1365px}.catalog-table-head span:nth-child(7),.product-parent>span:nth-child(7),.listing-row>span:nth-child(7){display:block}}
+
+
+/* Statuts indépendants par famille de données dans chaque fiche ETF. */
+.quality-status-list{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.quality-status-list .certification-label{font-size:8px;padding:4px 6px;max-width:100%;white-space:normal}
+.quality-status-list .certification-label span{overflow-wrap:anywhere}
+
+.dashboard-history-section{margin-top:4px;padding:20px;background:#f8faf7;border:1px solid #e4eae1;border-radius:11px}
+.dashboard-history-section .section-heading{align-items:flex-end;gap:18px;flex-wrap:wrap}
+.dashboard-history-section .section-heading p{margin:7px 0 0;max-width:620px;line-height:1.55}
+.dashboard-chart-controls{display:grid;gap:6px;min-width:min(100%,320px)}
+.dashboard-chart-controls select{width:100%;min-height:38px;border:1px solid #dfe6dc;border-radius:7px;padding:0 10px;background:#fff;color:#405044;font-size:11px}
+.dashboard-history-section .history-chart-panel{margin:0}
+@media(max-width:600px){.dashboard-history-section{padding:14px 10px}.dashboard-chart-controls{width:100%;min-width:0}.dashboard-history-section .section-heading{align-items:stretch}}
+
+/* Sélecteur de période du graphique principal : visible et indépendant des historiques AV. */
+.market-period-switch{display:flex;justify-content:flex-end;margin:0 0 10px;padding:4px;background:#f2f5ef;border-radius:9px;width:max-content;max-width:100%;margin-left:auto}.market-period-switch button{border:0;border-radius:6px;padding:8px 11px;background:transparent;color:#647166;font-size:11px;font-weight:700;cursor:pointer}.market-period-switch button.active{background:#20372a;color:#eff6e8}@media(max-width:600px){.market-period-switch{width:100%;justify-content:space-between}.market-period-switch button{flex:1;padding:8px 5px}}
+
+/* Tableau de bord : une fiche et une courbe indépendantes par ETF. */
+.dashboard-etf-chart-list{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+.dashboard-etf-chart-card{min-width:0;padding:16px;background:#fff;border:1px solid #e4eae1;border-radius:10px}
+.dashboard-etf-chart-title{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:10px}
+.dashboard-etf-chart-title>div{display:grid;gap:5px;min-width:0}
+.dashboard-etf-chart-title>div>strong{font:700 13px Manrope,sans-serif;color:#314236;line-height:1.4}
+.dashboard-etf-chart-title small{font-size:10px;color:#879389;overflow-wrap:anywhere}
+.dashboard-etf-chart-title .secondary-button{flex:none}
+.dashboard-etf-chart-placeholder{padding:18px 12px;border:1px dashed #d8e0d4;border-radius:8px;background:#fbfcfa;color:#7a877d;font-size:11px;text-align:center}
+@media(max-width:600px){.dashboard-etf-chart-card{padding:12px 9px}.dashboard-etf-chart-title{align-items:flex-start;flex-direction:column}.dashboard-etf-chart-title .secondary-button{width:100%;justify-content:center}}
+
+
+/* Références de cotation réglementaires ESMA — chargées à la demande par ISIN. */
+.esma-reference-panel{
+  margin:10px 15px 16px;
+  padding:16px;
+  border:1px solid #e1e8de;
+  border-radius:9px;
+  background:#fbfcfa;
+  color:#344338;
+}
+.esma-reference-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding-bottom:12px;
+  border-bottom:1px solid #e7ece5;
+}
+.esma-reference-heading>div{display:grid;gap:5px;min-width:0}
+.esma-reference-heading>div>strong{font:700 12px Manrope,sans-serif;color:#314236}
+.esma-reference-heading small{font-size:9px;color:#879389}
+.esma-reference-heading>a{
+  flex:none;
+  color:#5d7651;
+  font-size:10px;
+  text-decoration:underline;
+  text-underline-offset:2px;
+}
+.esma-reference-counts{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:9px;
+  margin:12px 0;
+}
+.esma-reference-counts>div{
+  display:grid;
+  gap:4px;
+  padding:10px 12px;
+  background:#fff;
+  border:1px solid #e8ede6;
+  border-radius:7px;
+}
+.esma-reference-counts strong{font:700 18px Manrope,sans-serif;color:#324638;font-variant-numeric:tabular-nums}
+.esma-reference-counts small{font-size:9px;color:#859087}
+.esma-reference-active,.esma-reference-history-list{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.esma-reference-item{
+  min-width:0;
+  padding:10px 11px;
+  border:1px solid #e8ede6;
+  border-radius:7px;
+  background:#fff;
+}
+.esma-reference-item-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.esma-reference-mic{
+  font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.5px;
+  color:#344c39;
+}
+.esma-status-chip{
+  display:inline-flex;
+  align-items:center;
+  padding:4px 6px;
+  border:1px solid #e1e7de;
+  border-radius:4px;
+  color:#5c6e5e;
+  background:#f5f7f3;
+  font-size:8px;
+  line-height:1.2;
+}
+.esma-status-active{border-color:#dbe5d2;background:#f1f5ec;color:#4f6c43}
+.esma-status-inactive{border-color:#e8e4dc;background:#f7f6f2;color:#817767}
+.esma-status-unknown{border-color:#eadfce;background:#faf6ee;color:#8a6b3f}
+.esma-reference-item p{
+  margin:7px 0 4px;
+  color:#455449;
+  font-size:10px;
+  line-height:1.45;
+}
+.esma-reference-item>small{display:block;color:#8a958b;font-size:9px;line-height:1.5}
+.esma-reference-details{margin-top:11px;border-top:1px solid #e7ece5;padding-top:10px}
+.esma-reference-details summary,.esma-reference-methodology summary{
+  color:#61765a;
+  font-size:10px;
+  cursor:pointer;
+  text-decoration:underline;
+  text-underline-offset:2px;
+}
+.esma-reference-history-list{max-height:360px;overflow:auto;margin-top:9px;padding-right:3px}
+.esma-reference-caveat{
+  margin:11px 0 0;
+  padding:9px 10px;
+  border-left:2px solid #cbd9bd;
+  background:#f5f8f2;
+  color:#69776b;
+  font-size:9px;
+  line-height:1.55;
+}
+.esma-reference-methodology{margin-top:9px}
+.esma-reference-methodology p{margin:8px 0 0;color:#7a877c;font-size:9px;line-height:1.6}
+.esma-reference-loading,.esma-reference-error,.esma-reference-empty{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:10px 15px 14px;
+  padding:12px 14px;
+  border:1px solid #e5ebe2;
+  border-radius:7px;
+  background:#fafcf9;
+  color:#71816f;
+  font-size:10px;
+}
+.esma-reference-error{border-color:#eadbd4;background:#fff9f6;color:#8d5f50}
+.esma-reference-empty{color:#7b877c}
+@media(max-width:760px){
+  .esma-reference-panel{margin:9px 8px 13px;padding:12px}
+  .esma-reference-heading{align-items:flex-start;flex-direction:column}
+  .esma-reference-counts{gap:6px}
+  .esma-reference-counts>div{padding:9px}
+  .esma-reference-active,.esma-reference-history-list{grid-template-columns:1fr}
+  .esma-reference-item-heading{align-items:flex-start}
+  .esma-reference-loading,.esma-reference-error,.esma-reference-empty{margin-left:8px;margin-right:8px}
+}
+
+
+/* Onglet autonome d'épargne salariale */
+.salary-intro-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.salary-intro-grid article{display:grid;gap:8px;padding:17px;background:#fff;border:1px solid #e6ebe3;border-radius:9px}.salary-intro-grid article .eyebrow{font-size:8px;color:#829080;letter-spacing:.8px}.salary-intro-grid article strong{font:700 15px Manrope,sans-serif;color:#314235}.salary-intro-grid article p{margin:0;color:#7c897e;font-size:11px;line-height:1.55}.salary-source-note{display:flex;align-items:flex-start;gap:13px;padding:18px;border:1px solid #e5e9e2;border-radius:10px;background:#f8faf7;color:#667568}.salary-source-note>svg{flex:none;margin-top:2px}.salary-source-note strong{display:block;color:#354438;font-size:12px}.salary-source-note p{margin:7px 0;font-size:11px;line-height:1.65}.salary-source-note a{font-size:11px;color:#607b51;text-decoration:underline;text-underline-offset:2px}.salary-table-wrap{width:100%;overflow-x:auto;border:1px solid #e6ebe3;border-radius:10px;background:#fff}.salary-table-wrap table{min-width:1180px;width:100%;border-collapse:collapse;font-size:11px;color:#4e5d52;font-variant-numeric:tabular-nums}.salary-table-wrap thead{background:#f8faf7;color:#849087;font-size:9px;letter-spacing:.55px}.salary-table-wrap tbody tr{border-top:1px solid #edf0eb}.salary-table-wrap th,.salary-table-wrap td{padding:12px 14px;text-align:left;white-space:nowrap}.salary-table-wrap a{color:#607b51;text-decoration:underline;text-underline-offset:2px;font-size:10px}.salary-table-wrap td:first-child{white-space:normal;min-width:240px}.salary-table-wrap td:last-child{white-space:normal;min-width:220px}.salary-table-wrap td small{display:block;color:#89958b;font-size:9px;margin-top:4px}
+@media(max-width:760px){.salary-intro-grid{grid-template-columns:1fr}}
+
+/* Barre horizontale synchronisée, fixée au bas de la fenêtre */
+.fixed-horizontal-scrollbar{position:fixed;bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:9999;display:flex;align-items:center;gap:9px;min-height:36px;padding:5px 12px;background:rgba(248,250,247,.98);border:1px solid #cfd9ca;border-radius:9px;box-shadow:0 2px 16px rgba(28,41,36,.18)}
+.fixed-horizontal-scrollbar[hidden]{display:none}.fixed-horizontal-scrollbar>span{color:#536b4d;font-size:15px;font-weight:700;line-height:1}.fixed-horizontal-scrollbar input[type=range]{display:block;width:100%;min-width:90px;height:24px;margin:0;accent-color:#607b51;cursor:ew-resize;touch-action:pan-y}.main-content{padding-bottom:60px}
+@media(max-width:760px){.main-content{padding-bottom:68px}.fixed-horizontal-scrollbar{bottom:max(10px,env(safe-area-inset-bottom,0px));min-height:40px}.fixed-horizontal-scrollbar input[type=range]{height:27px}}
 
 .catalog-pagination{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0 8px;padding:12px 14px;border:1px solid #e2e8e0;border-radius:8px;background:#fff}.catalog-pagination>span{font-size:10px;color:#7e8a80}.sort-control{min-width:215px}.sort-control select{height:42px}@media(max-width:760px){.catalog-pagination{align-items:flex-start;flex-direction:column}.catalog-pagination .secondary-button{width:100%;justify-content:center}.sort-control{flex:1;min-width:0}}
 
-
-/* Barre horizontale synchronisée, fixée au bas de la fenêtre */
-.fixed-horizontal-scrollbar {
-  position: fixed;
-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 36px;
-  padding: 5px 12px;
-  background: rgba(248, 250, 247, .98);
-  border: 1px solid #cfd9ca;
-  border-radius: 9px;
-  box-shadow: 0 2px 16px rgba(28, 41, 36, .18);
-}
-.fixed-horizontal-scrollbar[hidden] { display: none; }
-.fixed-horizontal-scrollbar>span { color: #536b4d; font-size: 15px; font-weight: 700; line-height: 1; }
-.fixed-horizontal-scrollbar input[type="range"] {
-  display: block;
-  width: 100%;
-  min-width: 90px;
-  height: 24px;
-  margin: 0;
-  accent-color: #607b51;
-  cursor: ew-resize;
-  touch-action: pan-y;
-}
-.main-content { padding-bottom: 60px; }
-@media(max-width:760px) {
-  .main-content { padding-bottom: 68px; }
-  .fixed-horizontal-scrollbar { bottom: max(10px, env(safe-area-inset-bottom, 0px)); min-height: 40px; }
-  .fixed-horizontal-scrollbar input[type="range"] { height: 27px; }
-}
+/* Liens de recherche externes par ISIN, affichés sous le libellé de chaque ETF. */
+.etf-external-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px;font-size:9px;line-height:1.35}
+.etf-external-links>span{color:#879389}
+.etf-external-links a{color:#55764e;text-decoration:underline;text-decoration-color:#b7c8ae;text-underline-offset:2px;font-weight:700}
+.etf-external-links a:hover{color:#294d32;text-decoration-color:currentColor}
+.product-group>.etf-external-links{padding:0 15px 7px;margin-top:-3px}
+.product-parent{margin-bottom:0}
+@media(max-width:760px){.product-group>.etf-external-links{padding-left:12px;padding-right:12px}}
 
 
-/* Indicateur de risque ETF : données affichées uniquement après vérification d’un DIC officiel. */
-.risk-indicator,.risk-unavailable{display:grid;gap:3px;justify-items:start;min-width:0}.risk-indicator strong{font-size:10px;color:#405c37;font-weight:800;white-space:nowrap}.risk-indicator small{font-size:8px;color:#89958b;white-space:nowrap}.risk-indicator a{color:#607b51;text-decoration:underline;text-underline-offset:2px}.risk-unavailable{font-size:9px;color:#a06d35;font-weight:700;white-space:nowrap}
-.catalog-table-head,.product-parent,.listing-row{grid-template-columns:1.8fr 1.05fr .5fr .65fr .8fr .8fr .75fr 1fr .8fr}
-@media(max-width:1100px){.catalog-table-head,.product-parent,.listing-row{grid-template-columns:1.8fr 1.05fr .5fr .65fr .8fr .8fr .75fr 1fr .8fr}.catalog-table-head span:nth-child(8),.product-parent>span:nth-child(8),.listing-row>span:nth-child(8){display:none}}
+/* Portfolio and threshold monitoring */
+.portfolio-page{padding:34px 0 70px}.portfolio-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:22px}.portfolio-intro h2{font:800 27px Manrope,sans-serif;letter-spacing:-1px;margin:9px 0}.portfolio-intro p,.portfolio-global-panel p{max-width:760px;color:#77837a;font-size:13px;line-height:1.65}.primary-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:8px;padding:12px 16px;background:#1d3025;color:#f5f8f1;font-weight:700;font-size:12px;white-space:nowrap}.primary-button:disabled{opacity:.55;cursor:not-allowed}.portfolio-disclaimer{display:flex;gap:11px;align-items:flex-start;background:#f8f3e8;border:1px solid #eadfc8;color:#766443;border-radius:9px;padding:14px 16px;font-size:12px;line-height:1.6;margin:20px 0 24px}.portfolio-disclaimer svg{flex:none;margin-top:1px}.portfolio-add-panel,.portfolio-global-panel,.portfolio-alert-history{background:#fff;border:1px solid #e6ebe4;border-radius:12px;padding:22px;margin:18px 0}.portfolio-add-grid{display:grid;grid-template-columns:2fr repeat(3,minmax(120px,1fr)) auto;gap:12px;align-items:end}.portfolio-add-grid label,.portfolio-global-inputs label,.portfolio-position-data label{display:grid;gap:7px;color:#6e7c72;font-size:11px;font-weight:700}.portfolio-add-grid input,.portfolio-add-grid select,.portfolio-global-inputs input,.portfolio-position-data input{width:100%;min-width:0;border:1px solid #dfe6dc;border-radius:7px;background:#fbfcfa;padding:10px;color:#26352b;font-size:12px}.portfolio-error{color:#a74435;font-size:12px}.portfolio-global-panel{display:flex;justify-content:space-between;align-items:center;gap:25px}.portfolio-global-panel h3,.portfolio-add-panel h3,.portfolio-alert-history h3{font:700 17px Manrope;margin:6px 0}.portfolio-global-inputs{display:grid;grid-template-columns:repeat(2,minmax(135px,1fr));gap:12px;min-width:310px}.portfolio-refresh-message{margin:14px 0;padding:12px 15px;border-radius:8px;background:#edf3e9;color:#3d5d40;font-size:12px}.portfolio-summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0}.portfolio-summary-grid article{display:grid;gap:7px;padding:17px 19px;border:1px solid #e6ebe4;border-radius:10px;background:#fff}.portfolio-summary-grid span,.portfolio-position-data span{color:#78847b;font-size:11px}.portfolio-summary-grid strong{font:700 20px Manrope}.portfolio-position-list{display:grid;gap:12px}.portfolio-position{background:#fff;border:1px solid #e6ebe4;border-radius:11px;padding:19px}.portfolio-position-heading{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.portfolio-position-heading>div{display:grid;gap:5px}.portfolio-position-heading strong{font:700 14px Manrope}.portfolio-position-heading small,.portfolio-position-data small{color:#89938c;font-size:10px}.text-button{border:0;background:transparent;color:#607c58;font-weight:700;font-size:11px}.portfolio-position-data{display:grid;grid-template-columns:1.4fr 1fr 150px 150px;gap:16px;align-items:end;margin:19px 0 12px}.portfolio-position-data>div{display:grid;gap:5px}.portfolio-position-data>div strong{font-size:13px}.portfolio-position-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #edf0eb;padding-top:12px;color:#89938c;font-size:10px}.portfolio-state{display:inline-flex;align-items:center;width:max-content;border-radius:20px;padding:5px 9px;background:#edf2eb;color:#4f684e;font-size:10px;font-weight:700}.portfolio-state.danger{background:#f9eae7;color:#a44337}.portfolio-state.warning{background:#f8f0df;color:#98702d}.portfolio-alert-list{display:grid;gap:10px}.portfolio-alert-list article{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:12px;border-bottom:1px solid #edf0eb}.portfolio-alert-list strong{font-size:12px}.portfolio-alert-list span,.portfolio-alert-list small{font-size:11px;color:#77837a}.portfolio-alert-list small{grid-column:2/-1}@media(max-width:1100px){.portfolio-add-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.portfolio-global-panel{align-items:flex-start;flex-direction:column}.portfolio-position-data{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.portfolio-intro{align-items:flex-start;flex-direction:column}.portfolio-summary-grid{grid-template-columns:1fr}.portfolio-global-inputs{min-width:0;width:100%;grid-template-columns:1fr 1fr}.portfolio-add-grid{grid-template-columns:1fr}.portfolio-position-data{grid-template-columns:1fr 1fr}.portfolio-alert-list article{grid-template-columns:1fr}.portfolio-alert-list small{grid-column:auto}.portfolio-position-foot{align-items:flex-start;flex-direction:column;gap:8px}}
 
-.insurance-risk-detail{grid-column:1/-1;padding:9px 14px 12px 28px;border-bottom:1px solid var(--line,#e8ece8);display:grid;gap:5px;font-size:10px;color:var(--muted,#788078)}.insurance-risk-detail strong{font-size:11px;color:var(--ink,#26332b)}.insurance-risk-detail ul{list-style:none;padding:0;margin:3px 0;display:grid;gap:4px}.insurance-risk-detail li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.insurance-risk-detail a{color:var(--accent,#56754d);text-decoration:underline}
+.catalog-legal-disclaimer{font-size:10px;line-height:1.55;color:#4f5c52;background:#f4f7f1;border-left:3px solid #9caf86;padding:10px 12px;margin:10px 0;font-weight:600}
 
 
-/* Navigation multi-émetteurs et filtres d'enveloppe : sans modifier le rendu des fiches ETF. */
-.issuer-tabs,.eligibility-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;border:1px solid #e6ebe3;border-radius:9px;background:#fff}
-.issuer-tabs-label,.eligibility-tabs-label{margin-right:5px;color:#89958b;font-size:8px;font-weight:800;letter-spacing:.8px}
-.issuer-tabs button,.eligibility-tabs button{min-height:31px;padding:6px 12px;border:1px solid #e2e8df;border-radius:6px;background:#fff;color:#5d6d60;font:600 10px 'DM Sans',sans-serif;cursor:pointer}
-.issuer-tabs button.active,.eligibility-tabs button.active{border-color:#647f59;background:#edf3e9;color:#344b32}
-.issuer-scope{margin-left:auto;color:#89958b;font-size:9px}
-.eligibility-notice{margin:0 0 14px;padding:10px 13px;border-left:3px solid #a7b99b;background:#f7f9f5;color:#68766a;font-size:10px;line-height:1.55}
-@media(max-width:760px){.issuer-tabs,.eligibility-tabs{align-items:flex-start}.issuer-tabs-label,.eligibility-tabs-label{width:100%}.issuer-scope{width:100%;margin:2px 0 0}}
-
-.issuer-tabs button:disabled{opacity:.55;cursor:not-allowed;background:#f7f8f6;border-style:dashed;color:#929b92}.issuer-tabs button:disabled small{font-size:8px;font-weight:500;color:#9aa39b}.issuer-tabs button.not-connected{border-style:dashed}
+/* Assurance-vie: erreur de lecture des archives avec action de reprise visible. */
+.history-error{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;margin:8px 0;background:#fff8f3;border:1px solid #edd8c8;border-radius:8px;color:#89532f;font-size:11px;line-height:1.5}
+.history-error .secondary-button{flex:none}
+@media(max-width:600px){.history-error{align-items:flex-start;flex-direction:column}}
 
 
-/* Épargne salariale : tableau compact et contrôles homogènes avec le catalogue ETF. */
-.salary-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) repeat(4,minmax(120px,1fr)) auto;align-items:end;gap:10px;margin:18px 0 12px}
-.salary-toolbar .search-field{height:38px;min-width:0}
-.salary-toolbar .search-field input{font-size:11px}
-.salary-toolbar .filter-control select{height:38px;font-size:11px}
-.salary-toolbar .reset-button{white-space:nowrap;height:38px}
-.salary-table-wrap{overflow-x:auto;border:1px solid #e2e8e0;border-radius:9px;background:#fff}
-.salary-table{width:100%;border-collapse:collapse;font:400 10px/1.45 'DM Sans',sans-serif;color:#4e5d52}
-.salary-table th{padding:10px 11px;text-align:left;background:#f8faf7;border-bottom:1px solid #e8ede6;color:#849087;font-size:8px;font-weight:700;letter-spacing:.55px;white-space:nowrap}
-.salary-table td{padding:9px 11px;border-bottom:1px solid #edf0eb;vertical-align:top;font-size:10px;line-height:1.45}
-.salary-table tr:last-child td{border-bottom:0}
-.salary-table td strong{display:block;color:#354438;font-size:10px;line-height:1.4;font-weight:700}
-.salary-table td small{display:block;margin-top:3px;color:#89958b;font-size:9px;line-height:1.35}
-.salary-table td a{color:#607b51;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
-@media(max-width:1100px){.salary-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}.salary-toolbar .search-field{grid-column:1/-1}}
-@media(max-width:760px){.salary-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.salary-toolbar .search-field{grid-column:1/-1}.salary-toolbar .reset-button{grid-column:1/-1;justify-self:start}.salary-table{min-width:850px}}
+/* Badges de performance indépendants par horizon. */
+.quality-performance-list{display:flex;flex-wrap:wrap;align-items:flex-start;gap:3px;max-width:100%}
+.quality-performance-list .certification-label{font-size:8px;padding:3px 4px;max-width:100%}
+
+/* Interactive chart cursor and exact observed-value tooltip */
+.history-line-chart{touch-action:pan-y;cursor:crosshair}
+.history-line-chart .chart-hover-detail line{stroke:#315f45;stroke-width:1.2;stroke-dasharray:4 3}
+.history-line-chart .chart-hover-detail circle{fill:#fff;stroke:#237447;stroke-width:2.5}
+.history-line-chart .chart-hover-detail rect,.annual-bar-chart .chart-hover-detail rect{fill:#173d2a;stroke:#173d2a;stroke-width:1}
+.history-line-chart .chart-hover-detail text,.annual-bar-chart .chart-hover-detail text{fill:#fff;font-size:11px;font-weight:600}
+.annual-bar-chart g[onmouseenter]{cursor:crosshair}
+
+
+/* Lecture renforcée des rendements officiels 1, 3, 5 et 10 ans dans le catalogue ETF. */
+.performance-value{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px;min-width:0;font-size:10px;font-weight:600;white-space:normal}
+.performance-value>span{display:grid;grid-template-columns:minmax(0,1fr);justify-content:start;align-content:start;gap:2px;min-width:0;white-space:normal;line-height:1.2}
+.performance-value strong{display:block;min-width:0;font-size:11px;line-height:1.2;font-weight:800;letter-spacing:0;color:#294f34;white-space:normal;overflow-wrap:anywhere}
+
+/* Détail au survol : performance cumulée année par année depuis la première clôture 2017. */
+.chart-hover-performance{margin:10px 0 5px;padding:12px 13px;background:#f7faf6;border:1px solid #e3ebe0;border-radius:8px}
+.chart-hover-performance>strong{display:block;margin-bottom:9px;color:#405b43;font-size:12px;font-weight:800}
+.chart-hover-performance>div{display:flex;flex-wrap:wrap;gap:7px}
+.chart-hover-performance>div>span{display:grid;gap:4px;min-width:76px;padding:8px 10px;background:#fff;border:1px solid #e4ebe1;border-radius:6px}
+.chart-hover-performance b{font-size:11px;color:#718071}
+.chart-hover-performance span>strong{font:800 13px Manrope,sans-serif;color:#2f7048;font-variant-numeric:tabular-nums}
+.chart-hover-performance small{font-size:9px;color:#929b93}
+.chart-hover-performance .is-unavailable>strong{color:#8b938b}
+.chart-hover-performance>p{margin:0;color:#7a877d;font-size:11px;line-height:1.5}
+
+.salary-fund-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:210px}.salary-risk-chip{display:inline-flex;align-items:center;gap:5px;flex:none;padding:4px 7px;border:1px solid #dfe7dc;border-radius:6px;background:#f4f8f2;color:#3e6544;white-space:nowrap}.salary-risk-chip b{font:800 12px Manrope,sans-serif}.salary-risk-chip small{margin:0!important;font-size:8px!important;color:inherit!important}.salary-risk-chip.risk-3,.salary-risk-chip.risk-4{border-color:#eadfbd;background:#fbf7eb;color:#876b2e}.salary-risk-chip.risk-5,.salary-risk-chip.risk-6,.salary-risk-chip.risk-7{border-color:#ecd2cc;background:#fbf1ef;color:#9a4d3d}.salary-risk-chip.is-unknown{border-color:#e4e8e2;background:#f7f8f6;color:#788279}.salary-risk-chip.is-unknown b{font:600 9px Manrope,sans-serif}
+.salary-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.salary-kpi-grid article{display:grid;gap:6px;padding:16px 18px;background:#fff;border:1px solid #e5ebe3;border-radius:9px}.salary-kpi-grid article>span{font-size:10px;color:#77857a}.salary-kpi-grid article>strong{font:800 22px Manrope,sans-serif;color:#2e4935}.salary-kpi-grid article>small{font-size:9px;color:#8a958c;line-height:1.45}
+.salary-allocation-panel{margin:18px 0;padding:18px 20px;background:#fff;border:1px solid #e5ebe3;border-radius:10px}.salary-allocation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;margin-top:14px}.salary-allocation-item{display:grid;gap:6px}.salary-allocation-item>div:first-child{display:flex;justify-content:space-between;gap:8px;font-size:10px}.salary-allocation-item>div:first-child span{color:#5f6e62}.salary-allocation-item>div:first-child b{color:#425b45}.salary-allocation-track{height:7px;overflow:hidden;border-radius:10px;background:#edf1eb}.salary-allocation-track i{display:block;height:100%;border-radius:10px;background:#78946d}
+.salary-controls{display:grid;grid-template-columns:minmax(230px,2fr) repeat(3,minmax(145px,1fr)) auto;gap:10px;align-items:end;margin:18px 0;padding:15px;background:#fff;border:1px solid #e5ebe3;border-radius:9px}.salary-controls label{display:grid;gap:6px;min-width:0}.salary-controls label>span{font-size:9px;color:#78867b;font-weight:700}.salary-controls input,.salary-controls select{width:100%;min-width:0;height:38px;padding:8px 10px;border:1px solid #dfe6dc;border-radius:6px;background:#fbfcfa;color:#344339;font-size:11px}.salary-controls .secondary-button{height:38px;white-space:nowrap}
+.salary-performance-grid{display:grid;grid-template-columns:repeat(3,minmax(70px,1fr));gap:5px}.salary-performance-grid>span{display:grid;gap:3px;padding:6px;border:1px solid #edf0eb;border-radius:5px;background:#fbfcfa}.salary-performance-grid b{font-size:8px;color:#8b958c}.salary-performance-grid strong{font-size:10px;color:#365b3d}.salary-performance-grid small{font-size:8px!important;white-space:normal}.salary-table-wrap{width:100%;overflow-x:auto}.salary-table-wrap table{min-width:1450px}.salary-table-wrap td small{display:block}.salary-chart-row>td{padding:14px!important;background:#f9fbf8}.salary-chart-row .history-chart-panel{margin:0}
+@media(max-width:1050px){.salary-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.salary-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.salary-kpi-grid{grid-template-columns:1fr 1fr;gap:8px}.salary-kpi-grid article{padding:12px}.salary-kpi-grid article>strong{font-size:19px}.salary-allocation-grid,.salary-controls{grid-template-columns:1fr}}
+
+.history-basis-warning{display:grid;gap:4px;margin:10px 0;padding:11px 13px;border:1px solid #e8c98d;border-left:3px solid #c58a2c;border-radius:6px;background:#fff9ed;color:#6b4a1c;font-size:11px;line-height:1.5}.history-basis-warning strong{font-size:11px}.history-basis-warning span{color:#765d36}
