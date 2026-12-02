@@ -11,8 +11,8 @@ export type FortuneoCatalogRecord = {
 
 function cleanHtml(value: string): string {
   return value
-    .replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;|&#xA0;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -20,13 +20,13 @@ function cleanHtml(value: string): string {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&eacute;|&#233;|&#xE9;/gi, "é")
     .replace(/&Eacute;|&#201;|&#xC9;/gi, "É")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
 function linksIn(html: string, baseUrl: string): { label: string; url: string }[] {
   const links: { label: string; url: string }[] = [];
-  for (const match of html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)) {
+  for (const match of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     try {
       const url = new URL(match[1], baseUrl);
       if (url.protocol === "https:" || url.protocol === "http:") {
@@ -39,13 +39,13 @@ function linksIn(html: string, baseUrl: string): { label: string; url: string }[
 
 /** Extracts only the ETF/ETC rows explicitly listed by Fortuneo Vie / Fortuneo PER. */
 export function parseFortuneoEtfPage(html: string, sourceUrl: string): FortuneoCatalogRecord[] {
-  const rows = html.match(/<tr\\b[^>]*>[\\s\\S]*?<\\/tr>/gi) ?? [];
+  const rows = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) ?? [];
   const products = new Map<string, FortuneoCatalogRecord>();
   for (const row of rows) {
-    const cells = [...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(match => match[1]);
+    const cells = [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(match => match[1]);
     if (cells.length < 5) continue;
     const identity = cleanHtml(cells[0]);
-    const isinMatch = identity.match(/\\b([A-Z]{2}[A-Z0-9]{10})\\b/);
+    const isinMatch = identity.match(/\b([A-Z]{2}[A-Z0-9]{10})\b/);
     if (!isinMatch) continue;
     const isin = isinMatch[1].toUpperCase();
     const name = identity.replace(isinMatch[0], "").replace(/[|–—-]+$/g, "").trim();
