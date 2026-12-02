@@ -1231,7 +1231,6 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     }, 404);
   }
 
-  const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
   const verifiedListing = { ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace };
 
   const verifiedTicker = verifiedListing.ticker;
