@@ -62,9 +62,8 @@ type IssuerResponse<T> = { status:string; source:string; retrievedAt?:string; pr
 type BnpRecord = Extract<IssuerCatalogRecord,{issuer:"BNP Paribas"}>;
 type IsharesRecord = Extract<IssuerCatalogRecord,{issuer:"iShares"}>;
 type XtrackersRecord = Extract<IssuerCatalogRecord,{issuer:"Xtrackers"}>;
-const issuerOptions: {label:IssuerFilter;connected:boolean}[] = [
-  {label:"Tous",connected:true},{label:"Amundi",connected:true},{label:"BNP Paribas",connected:true},
-  {label:"HSBC",connected:false},{label:"iShares",connected:true},{label:"SPDR",connected:false},{label:"Xtrackers",connected:true}
+const issuerOptions: {label:IssuerFilter}[] = [
+  {label:"Tous"},{label:"Amundi"},{label:"BNP Paribas"},{label:"iShares"},{label:"Xtrackers"}
 ];
 const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Toutes", exposure: "Toutes" };
 
@@ -111,13 +110,15 @@ function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
 function EtfExternalLinks({ product }: { product: Pick<AmundiCatalogProduct, "isin" | "name" | "ticker" | "exchangePlace"> }) {
   const isin = product.isin.trim().toUpperCase();
   const fortuneoQuoteUrl = buildFortuneoQuoteUrl(product);
-  const links = [
-    { label: fortuneoQuoteUrl ? "Fortuneo · cotation" : "Fortuneo · recherche", href: fortuneoQuoteUrl ?? "https://bourse.fortuneo.fr/trackers", title: fortuneoQuoteUrl ? "Ouvrir la fiche de cotation Fortuneo pour l’ISIN " + isin : "Rechercher l’ISIN " + isin + " dans le moteur ETF Fortuneo" },
-    { label: "Boursorama · recherche ISIN", href: "https://www.boursorama.com/bourse/trackers/recherche/", title: "Ouvrir la recherche ETF Boursorama ; saisir l’ISIN " + isin }
-  ];
+  const href = fortuneoQuoteUrl ?? "https://bourse.fortuneo.fr/trackers";
+  const title = fortuneoQuoteUrl
+    ? "Ouvrir la fiche de cotation Fortuneo pour l’ISIN " + isin
+    : "Rechercher l’ISIN " + isin + " dans le moteur ETF Fortuneo";
   return <div className="etf-external-links" aria-label={"Consulter la cotation de " + product.name}>
-    <span>Consulter sur :</span>
-    {links.map(link => <a key={link.label} href={link.href} title={link.title} aria-label={link.title} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}>{link.label}</a>)}
+    <span>Consulter la cotation :</span>
+    <a href={href} title={title} aria-label={title} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}>
+      {fortuneoQuoteUrl ? "Fortuneo · cotation" : "Fortuneo · recherche"}
+    </a>
   </div>;
 }
 
@@ -1061,12 +1062,16 @@ function App() {
       </>}
 
       {page==="etfs"&&<section className="catalog-page">
-        <div className="issuer-tabs" aria-label="Filtrer par émetteur">
-          <span className="issuer-tabs-label">ÉMETTEUR</span>
-          {issuerOptions.map(option=><button key={option.label} type="button" className={`${issuerFilter===option.label?"active":""} ${!option.connected?"not-connected":""}`} disabled={!option.connected} onClick={()=>setIssuerFilter(option.label)}>{option.label}{!option.connected&&<small> · à connecter</small>}</button>)}
-          <span className="issuer-scope">« Tous » regroupe les catalogues publics connectés ; HSBC et SPDR restent désactivés faute de source publique réutilisable validée.</span>
-        </div>
-        <div className="eligibility-tabs" aria-label="Filtrer par enveloppe">
+        <section className="issuer-selector" aria-label="Choisir un émetteur">
+          <div className="issuer-selector-heading">
+            <div><span className="eyebrow">CATALOGUES ETF</span><strong>Choisir un émetteur</strong><small>Les catalogues disponibles sont regroupés ici.</small></div>
+            <span className="issuer-source-count">4 sources connectées</span>
+          </div>
+          <div className="issuer-tabs" role="group" aria-label="Filtrer par émetteur">
+            {issuerOptions.map(option=><button key={option.label} type="button" className={issuerFilter===option.label?"active":""} aria-pressed={issuerFilter===option.label} onClick={()=>setIssuerFilter(option.label)}>{option.label==="Tous"?"Tous les émetteurs":option.label}</button>)}
+          </div>
+        </section>
+        <div className="eligibility-tabs" role="group" aria-label="Filtrer par enveloppe">
           <span className="eligibility-tabs-label">ENVELOPPE</span>
           <button type="button" className={eligibilityFilter==="all"?"active":""} onClick={()=>setEligibilityFilter("all")}>Tous les ETF</button>
           <button type="button" className={eligibilityFilter==="assurance-vie"?"active":""} onClick={()=>setEligibilityFilter("assurance-vie")}>Assurance-vie</button>
