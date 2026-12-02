@@ -1,8 +1,9 @@
 export type EtfRiskIndicator = { value: number; type: "SRI" | "SRRI"; sourceUrl: string; documentDate: string; checkedAt: string };
-export type EtfIssuer = "Amundi" | "BNP Paribas" | "iShares" | "Xtrackers" | "Other";
+export type EtfIssuer = "Amundi" | "BNP Paribas" | "Fortuneo" | "iShares" | "Xtrackers" | "Other";
 export type AmundiCatalogProduct = {
   issuer?: EtfIssuer;
   officialProductUrl?: string | null;
+  description?: string | null;
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   instrumentType?: "ETF" | "ETP";
   dividendDistribution?: "yes" | "no" | "unverified";
@@ -65,7 +66,7 @@ export function matchesAmundiSearch(product: AmundiCatalogProduct, query: string
   if (!tokens.length) return true;
   const searchable = normalizeSearchText([
     product.name, product.isin, product.ticker, product.wkn, product.exposure,
-    product.currency, product.sfdr
+    product.currency, product.sfdr, product.description
   ].filter(Boolean).join(" "));
   return tokens.every(token => searchable.includes(token));
 }
