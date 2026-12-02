@@ -18,6 +18,17 @@ describe("resolveVerifiedHistoryListing", () => {
     )).toEqual({ isin: "FR0010315770", ticker: "MWE FP" });
   });
 
+  it("resolves an iShares listing from its own verified catalogue by exact ISIN", () => {
+    const iSharesProduct = amundiProduct({
+      issuer: "iShares", name: "iShares Core MSCI World UCITS ETF",
+      isin: "IE00B4L5Y983", ticker: "IWDA NA", currency: "USD"
+    });
+    expect(resolveVerifiedHistoryListing(
+      { isin: "IE00B4L5Y983" },
+      [iSharesProduct]
+    )).toEqual({ isin: "IE00B4L5Y983", ticker: "IWDA NA" });
+  });
+
   it("uses an explicitly published listing when the primary ticker is absent", () => {
     expect(resolveVerifiedHistoryListing(
       { isin: "FR0010315770" },
