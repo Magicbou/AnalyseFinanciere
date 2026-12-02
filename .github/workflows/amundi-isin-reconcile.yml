@@ -1,0 +1,32 @@
+name: Amundi ISIN set reconciliation
+on:
+  push:
+    branches: [fix/amundi-finder-reconciliation]
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm init -y && npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Inspect ETP and live finder pagination
+        run: |
+          node <<'NODE'
+          const {chromium}=require("playwright");
+          (async()=>{
+            const context={countryName:"France",countryCode:"FRA",googleCountryCode:"FR",domainName:"www.amundietf.fr",languageName:"French",languageCode:"fr",userProfileName:"RETAIL",bcp47Code:"fr-FR"};
+            const chars=["ISIN","SHARE_MARKETING_NAME","SHARE_CLASS_TYPE","VISIBILITY_EXCEPTIONS","MAIN_LISTINGS"];
+            const api=await fetch("https://www.amundietf.fr/mapi/ProductAPI/getProductsData",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json",Origin:"https://www.amundietf.fr",Referer:"https://www.amundietf.fr/fr/particuliers/produits-etf/recherche","User-Agent":"Mozilla/5.0"},body:JSON.stringify({sortCriterias:[],characteristics:chars,metrics:[],context,productType:"ALL",historics:[],url:true,filters:[]})});
+            const data=await api.json();const products=data.products||[];
+            const etps=products.filter(p=>p.productType==="PRODUCT"&&String(p.characteristics?.SHARE_CLASS_TYPE||"").trim().toUpperCase()==="ETP").map(p=>({productId:p.productId,isin:p.characteristics?.ISIN,name:p.characteristics?.SHARE_MARKETING_NAME,shareClassType:p.characteristics?.SHARE_CLASS_TYPE,exceptions:p.characteristics?.VISIBILITY_EXCEPTIONS}));
+            const b=await chromium.launch({headless:true});const page=await b.newPage({locale:"fr-FR"});
+            await page.goto("https://www.amundietf.fr/fr/particuliers/produits-etf/recherche",{waitUntil:"domcontentloaded",timeout:120000});
+            await page.waitForSelector(".ResultsTop__NumberOfResults",{timeout:120000});await page.waitForTimeout(3000);
+            const info=await page.evaluate(()=>({count:document.querySelector(".ResultsTop__NumberOfResults")?.innerText,pagination:[...document.querySelectorAll("a,button")].filter(e=>/^(1|2|3|4|5|6|7|8|9|10|11|12|13|14|…|\.\.\.)$/.test(e.innerText.trim())).map(e=>({tag:e.tagName,text:e.innerText.trim(),cls:e.className,href:e.getAttribute("href"),aria:e.getAttribute("aria-label")})).slice(-30),inputs:[...document.querySelectorAll("input")].map(e=>({placeholder:e.placeholder,aria:e.getAttribute("aria-label"),type:e.type})),rows:[...document.querySelectorAll("table tbody tr")].map(e=>e.innerText).filter(t=>/ETC|GOLD|Code ISIN/i.test(t)).slice(0,20)}));
+            console.log(JSON.stringify({apiStatus:api.status,apiProducts:products.length,etps,liveFinder:info},null,2));await b.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          NODE
