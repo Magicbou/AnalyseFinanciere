@@ -388,7 +388,7 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       if (request.method !== "GET") return json({ status: "method_not_allowed" }, 405, { Allow: "GET" });
       if (url.pathname === "/api/health") {
-        return json({ status: "ok", service: "investpilot-api", version: "0.9.8", timestamp: new Date().toISOString() });
+        return json({ status: "ok", service: "investpilot-api", version: "0.9.9", timestamp: new Date().toISOString() });
       }
       if (url.pathname === "/api/catalog/amundi") return getAmundiCatalog(request);
       if (url.pathname === "/api/catalog/amundi-pea") return getAmundiPea({ request });
