@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeOfficialPerformancePct } from "./official-performance";
 import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, parseAmundiRows } from "./amundi-parser";
 const source = "https://www.amundietf.fr/fr/professionnels/produits-etf/recherche";
 const row = "<div>ETF_FINDER_SUMMARY</div><table><tbody><tr>" +
@@ -35,4 +36,21 @@ describe("Amundi public catalogue parser", () => {
     const html = '<a href="?page=1">1</a><a href="https://evil.example/?page=2">x</a><a href="/other?page=3">y</a>';
     expect(discoverAmundiPaginationLinks(html, source)).toEqual([source + "?page=1"]);
   });
+});
+
+it("parses the four official finder periods for LU0496786574 as numeric percentages", () => {
+  const html = "<table><tbody><tr>" +
+    "<td>SP5 FP</td><td>LYX0FS</td><td>Amundi Core S&P 500 Swap UCITS ETF EUR Dist Code ISIN LU0496786574</td>" +
+    "<td>EUR</td><td>0,05 %</td><td>29 368,22 M EUR</td><td>Article 6</td><td>140 contrats</td>" +
+    "<td>Etats-Unis</td><td>67.5582 19/11/2026</td><td>15,62 %</td><td>18,11 %</td>" +
+    "<td>66,83 %</td><td>71,95 %</td><td>276,87 %</td>" +
+    "</tr></tbody></table>";
+  const [product] = parseAmundiRows(html, source);
+  expect(product.isin).toBe("LU0496786574");
+  expect([
+    normalizeOfficialPerformancePct(product.performance1y, null),
+    normalizeOfficialPerformancePct(product.performance3y, null),
+    normalizeOfficialPerformancePct(product.performance5y, null),
+    normalizeOfficialPerformancePct(product.performance10y, null)
+  ]).toEqual([18.11, 66.83, 71.95, 276.87]);
 });
