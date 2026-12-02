@@ -52,7 +52,7 @@ export function extractAmundiTotal(html: string): number | null {
     .replace(/&eacute;|&#233;|&#xE9;/gi, "é")
     .replace(/&Eacute;|&#201;|&#xC9;/gi, "É")
     .replace(/\\s+/g, " ");
-  const match = text.match(/(?:^|\\D)([\\d][\\d\\s]*)\\s+produit(?:s|\\(s\\))?\\s+trouv(?:é|e)(?:s|\\(s\\))?/i);
+  const match = text.match(/(?:^|\\D)([\\d][\\d\\s]*)\\s+produit(?:s|\\(s\\))?\\s*trouv(?:é|e)(?:s|\\(s\\))?/i);
   return match ? Number(match[1].replace(/\\s/g, "")) : null;
 }
 export function discoverAmundiPaginationLinks(html: string, sourceUrl: string): string[] {
