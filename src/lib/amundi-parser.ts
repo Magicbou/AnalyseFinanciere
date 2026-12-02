@@ -53,5 +53,5 @@ export function discoverAmundiPaginationLinks(html: string, sourceUrl: string): 
       if (candidate.origin === base.origin && candidate.pathname === base.pathname && /(?:[?&])page=\d+/i.test(candidate.search)) links.add(candidate.toString());
     } catch { /* Ignore malformed links. */ }
   }
-  return [...links].slice(0, 20);
+  return [...links];
 }

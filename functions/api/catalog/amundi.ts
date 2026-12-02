@@ -2,29 +2,56 @@ import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundi
 
 type PagesContext = { request: Request };
 const SOURCE_URL = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+const MAX_PAGES = 100;
+const REQUEST_HEADERS = { Accept: "text/html", "User-Agent": "InvestPilot/0.1 (+catalogue source attribution)" };
 
 export async function onRequestGet({ request }: PagesContext): Promise<Response> {
   const search = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase();
   try {
-    const response = await fetch(SOURCE_URL, { headers: { Accept: "text/html", "User-Agent": "InvestPilot/0.1 (+catalogue source attribution)" } });
-    if (!response.ok) return Response.json({ status: "source_unavailable", source: SOURCE_URL, upstreamStatus: response.status, products: [] }, { status: 502 });
-    const firstPage = await response.text();
+    const firstResponse = await fetch(SOURCE_URL, { headers: REQUEST_HEADERS });
+    if (!firstResponse.ok) return Response.json({ status: "source_unavailable", source: SOURCE_URL, upstreamStatus: firstResponse.status, products: [] }, { status: 502 });
+
+    const firstPage = await firstResponse.text();
     const htmlPages = [firstPage];
-    for (const pageUrl of discoverAmundiPaginationLinks(firstPage, SOURCE_URL)) {
-      const pageResponse = await fetch(pageUrl, { headers: { Accept: "text/html", "User-Agent": "InvestPilot/0.1 (+catalogue source attribution)" } });
-      if (pageResponse.ok) htmlPages.push(await pageResponse.text());
+    const visited = new Set([SOURCE_URL]);
+    const pending = discoverAmundiPaginationLinks(firstPage, SOURCE_URL);
+    let failedPageCount = 0;
+
+    while (pending.length > 0 && htmlPages.length < MAX_PAGES) {
+      const pageUrl = pending.shift()!;
+      if (visited.has(pageUrl)) continue;
+      visited.add(pageUrl);
+      try {
+        const pageResponse = await fetch(pageUrl, { headers: REQUEST_HEADERS });
+        if (!pageResponse.ok) {
+          failedPageCount++;
+          continue;
+        }
+        const html = await pageResponse.text();
+        htmlPages.push(html);
+        for (const discoveredUrl of discoverAmundiPaginationLinks(html, SOURCE_URL)) {
+          if (!visited.has(discoveredUrl) && !pending.includes(discoveredUrl)) pending.push(discoveredUrl);
+        }
+      } catch {
+        failedPageCount++;
+      }
     }
+
     const rows = htmlPages.flatMap(html => parseAmundiRows(html, SOURCE_URL));
     const products = [...new Map(rows.map(product => [product.isin + "|" + product.ticker, product])).values()];
     const sourceTotal = extractAmundiTotal(firstPage);
     const productCount = countUniqueAmundiProducts(products);
     const filtered = search ? products.filter(product => [product.name, product.isin, product.ticker, product.wkn, product.exposure].some(value => value.toLowerCase().includes(search))) : products;
+    const paginationTruncated = pending.length > 0;
+    const completeness = sourceTotal !== null && productCount === sourceTotal && failedPageCount === 0 && !paginationTruncated ? "complete" : "partial";
+
     return Response.json({
       status: products.length ? "ok" : "unparsed_source",
       source: SOURCE_URL, retrievedAt: new Date().toISOString(), sourceTotal,
-      productCount, listingCount: products.length, returnedCount: filtered.length, pageCount: htmlPages.length,
-      completeness: sourceTotal !== null && productCount === sourceTotal ? "complete" : "partial",
-      notice: "Les valeurs liquidatives Amundi ne sont pas des cours de marché en temps réel. Aucun cours live n'est fourni par cet endpoint.",
+      productCount, listingCount: products.length, returnedCount: filtered.length,
+      pageCount: htmlPages.length, failedPageCount, paginationTruncated,
+      completeness,
+      notice: "Le compteur source est comparé au nombre d'ISIN distincts. listingCount compte les cotations distinctes (ISIN + ticker). Une pagination incomplète ou une page en échec empêche le statut complete. Les valeurs liquidatives ne sont pas des cours de marché en temps réel.",
       products: filtered
     }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900", "X-Content-Type-Options": "nosniff" } });
   } catch {
