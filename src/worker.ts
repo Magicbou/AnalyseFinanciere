@@ -180,7 +180,7 @@ async function getEuronextTrades(request: Request): Promise<Response> {
 async function getAmundiCatalog(request: Request): Promise<Response> {
   const search = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase();
   try {
-    const headers = { Accept: "text/html", "User-Agent": "InvestPilot/0.3 (+catalogue source attribution)" };
+    const headers = { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" };
     const firstResponse = await fetch(AMUNDI_SOURCE, { headers });
     if (!firstResponse.ok) {
       return json({ status: "source_unavailable", source: AMUNDI_SOURCE, upstreamStatus: firstResponse.status, products: [] }, 502);
@@ -258,6 +258,9 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         navWithoutPublicationDateCount: navWithoutDateCount,
         oldestNavDate: navDates[0]?.display ?? null,
         newestNavDate: navDates.at(-1)?.display ?? null,
+        sourceHtmlLength: firstPage.length,
+        sourceHtmlRowCount: (firstPage.match(/<tr\\b/gi) ?? []).length,
+        sourceSummarySnippet: firstPage.match(/.{0,60}produit.{0,60}/i)?.[0] ?? null,
         completenessRule: "Complete only when the official total equals the distinct ISIN count and every recursively discovered page was fetched."
       },
       notice: "Les valeurs liquidatives Amundi ne sont pas des cours de marché en temps réel. Aucun cours live n'est fourni par cet endpoint.",
