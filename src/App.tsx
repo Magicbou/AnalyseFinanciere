@@ -398,7 +398,7 @@ function App() {
   ];
 
   const todayLabel = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
-  const appVersion = "0.9.10";
+  const appVersion = "0.9.11";
 
   return <main className="app-shell">
     <aside className="sidebar">
