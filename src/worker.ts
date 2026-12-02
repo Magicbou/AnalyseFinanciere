@@ -188,11 +188,10 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
 
     // Amundi may expose only the next page in the current HTML. Discover links
     // recursively instead of fetching only the links found on page one.
-    const pages: string[] = [];
+    const firstPage = await firstResponse.text();
+    const pages: string[] = [firstPage];
     const visited = new Set<string>([AMUNDI_SOURCE]);
-    const pending = [ ...discoverAmundiPaginationLinks(await firstResponse.text(), AMUNDI_SOURCE) ];
-    const firstPage = await firstResponse.clone().text();
-    pages.push(firstPage);
+    const pending = [...discoverAmundiPaginationLinks(firstPage, AMUNDI_SOURCE)];
     let failedPageCount = 0;
     const MAX_PAGES = 100;
 
