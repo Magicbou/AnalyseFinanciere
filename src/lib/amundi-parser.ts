@@ -41,8 +41,19 @@ export function countUniqueAmundiProducts(rows: Pick<AmundiCatalogRow, "isin">[]
   return new Set(rows.map(row => row.isin.trim().toUpperCase()).filter(Boolean)).size;
 }
 export function extractAmundiTotal(html: string): number | null {
-  const match = html.match(/([\d\s]+)\s+produit\(s\)\s*trouvé(?:s|\(s\))?/i);
-  return match ? Number(match[1].replace(/\s/g, "")) : null;
+  // The official page has used several French labels over time:
+  // "654 produits trouvés", "654 produit(s) trouvé(s)", sometimes with HTML tags/NBSP.
+  const text = html
+    .replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;|&#xA0;/gi, " ")
+    .replace(/\\u00a0/g, " ")
+    .replace(/&eacute;|&#233;|&#xE9;/gi, "é")
+    .replace(/&Eacute;|&#201;|&#xC9;/gi, "É")
+    .replace(/\\s+/g, " ");
+  const match = text.match(/(?:^|\\D)([\\d][\\d\\s]*)\\s+produit(?:s|\\(s\\))?\\s+trouv(?:é|e)(?:s|\\(s\\))?/i);
+  return match ? Number(match[1].replace(/\\s/g, "")) : null;
 }
 export function discoverAmundiPaginationLinks(html: string, sourceUrl: string): string[] {
   const base = new URL(sourceUrl);
