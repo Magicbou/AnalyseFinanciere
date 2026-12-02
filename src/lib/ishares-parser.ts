@@ -1,47 +1,89 @@
 import { isValidIsin } from "./etf-product";
 
+type BlackRockValue = string | { d?: string; r?: number | null } | null | undefined;
+type BlackRockRecord = Record<string, unknown>;
+
 export type IsharesPublicProduct = {
   issuer: "iShares";
   name: string;
   ticker: string | null;
   isin: string;
-  shareCurrency: string | null;
+  baseCurrency: string | null;
   domicile: string | null;
+  terPct: number | null;
   assetsUnderManagement: string | null;
   aumDate: string | null;
   distributionType: string | null;
   sourceUrl: string;
+  productUrl: string | null;
 };
 
-function clean(value: string): string {
-  return value.replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/\s+/g, " ").trim();
+function isRecord(value: unknown): value is BlackRockRecord {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-/** Parses the public individual-investor BlackRock product list. Only ETF share classes with valid ISINs are retained. */
-export function parseIsharesPublicProducts(html: string, sourceUrl: string): IsharesPublicProduct[] {
-  const rows = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) ?? [];
+function textValue(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return !text || text === "-" ? null : text;
+}
+
+function displayValue(value: BlackRockValue): string | null {
+  if (typeof value === "string") return textValue(value);
+  return value && typeof value.d === "string" ? textValue(value.d) : null;
+}
+
+function numericValue(value: unknown): number | null {
+  if (!isRecord(value) || typeof value.r !== "number" || !Number.isFinite(value.r)) return null;
+  return value.r;
+}
+
+/**
+ * Parses the public BlackRock/iShares product-screener JSON.
+ * Only rows explicitly tagged in productView as "ishares", with an ETF name
+ * and a valid ISIN, are retained. Mutual funds, ETCs, ETNs and invalid rows
+ * are deliberately excluded.
+ */
+export function parseIsharesPublicProducts(payload: unknown, sourceUrl: string): IsharesPublicProduct[] {
+  if (!isRecord(payload)) return [];
   const products = new Map<string, IsharesPublicProduct>();
-  for (const row of rows) {
-    const cells = [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(match => clean(match[1]));
-    if (cells.length < 6) continue;
-    const ticker = cells[0] || null;
-    const name = (cells[1] ?? "").replace(/\s*Factsheet\s*$/i, "").trim();
-    const isin = (cells[5] ?? "").toUpperCase();
-    if (!/\bETF\b/i.test(name) || /\bETC\b/i.test(name) || !isValidIsin(isin)) continue;
+
+  for (const raw of Object.values(payload)) {
+    if (!isRecord(raw)) continue;
+    const views = Array.isArray(raw.productView) ? raw.productView : [];
+    if (!views.some(view => typeof view === "string" && view.toLowerCase() === "ishares")) continue;
+
+    const name = textValue(raw.fundName);
+    const isin = typeof raw.isin === "string" ? raw.isin.trim().toUpperCase() : "";
+    if (!name || !/\bETF\b/i.test(name) || /\b(?:ETC|ETN)\b/i.test(name) || !isValidIsin(isin)) continue;
+
+    const productPath = textValue(raw.productPageUrl);
+    const productUrl = productPath
+      ? (productPath.startsWith("http") ? productPath : new URL(productPath, "https://www.blackrock.com").toString())
+      : null;
+    const ticker = textValue(raw.localExchangeTicker);
+    const baseCurrency = textValue(raw.seriesBaseCurrency);
+    const domicile = textValue(raw.domicile);
+    const terPct = numericValue(raw.ter);
+    const aumValue = displayValue(raw.totalFundSizeInMillions as BlackRockValue);
+    const aumDate = displayValue(raw.totalFundSizeInMillionsAsOf as BlackRockValue);
+    const distributionType = textValue(raw.distributionFrequency);
+
     products.set(isin, {
-      issuer: "iShares", name, ticker, isin,
-      shareCurrency: cells[3] || null,
-      domicile: cells[4] || null,
-      assetsUnderManagement: cells[6] || null,
-      aumDate: cells[7] || null,
-      distributionType: cells[8] || null,
-      sourceUrl
+      issuer: "iShares",
+      name,
+      ticker,
+      isin,
+      baseCurrency,
+      domicile,
+      terPct,
+      assetsUnderManagement: aumValue ? `${aumValue} M` : null,
+      aumDate,
+      distributionType,
+      sourceUrl,
+      productUrl
     });
   }
+
   return [...products.values()];
 }
