@@ -97,3 +97,21 @@
 @media(max-width:760px){.issuer-tabs,.eligibility-tabs{align-items:flex-start}.issuer-tabs-label,.eligibility-tabs-label{width:100%}.issuer-scope{width:100%;margin:2px 0 0}}
 
 .issuer-tabs button:disabled{opacity:.55;cursor:not-allowed;background:#f7f8f6;border-style:dashed;color:#929b92}.issuer-tabs button:disabled small{font-size:8px;font-weight:500;color:#9aa39b}.issuer-tabs button.not-connected{border-style:dashed}
+
+
+/* Épargne salariale : tableau compact et contrôles homogènes avec le catalogue ETF. */
+.salary-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) repeat(4,minmax(120px,1fr)) auto;align-items:end;gap:10px;margin:18px 0 12px}
+.salary-toolbar .search-field{height:38px;min-width:0}
+.salary-toolbar .search-field input{font-size:11px}
+.salary-toolbar .filter-control select{height:38px;font-size:11px}
+.salary-toolbar .reset-button{white-space:nowrap;height:38px}
+.salary-table-wrap{overflow-x:auto;border:1px solid #e2e8e0;border-radius:9px;background:#fff}
+.salary-table{width:100%;border-collapse:collapse;font:400 10px/1.45 'DM Sans',sans-serif;color:#4e5d52}
+.salary-table th{padding:10px 11px;text-align:left;background:#f8faf7;border-bottom:1px solid #e8ede6;color:#849087;font-size:8px;font-weight:700;letter-spacing:.55px;white-space:nowrap}
+.salary-table td{padding:9px 11px;border-bottom:1px solid #edf0eb;vertical-align:top;font-size:10px;line-height:1.45}
+.salary-table tr:last-child td{border-bottom:0}
+.salary-table td strong{display:block;color:#354438;font-size:10px;line-height:1.4;font-weight:700}
+.salary-table td small{display:block;margin-top:3px;color:#89958b;font-size:9px;line-height:1.35}
+.salary-table td a{color:#607b51;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+@media(max-width:1100px){.salary-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}.salary-toolbar .search-field{grid-column:1/-1}}
+@media(max-width:760px){.salary-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.salary-toolbar .search-field{grid-column:1/-1}.salary-toolbar .reset-button{grid-column:1/-1;justify-self:start}.salary-table{min-width:850px}}
