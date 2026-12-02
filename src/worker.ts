@@ -9,6 +9,8 @@ import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
 import { fetchWithRetry } from "./lib/retry-fetch";
 import { APP_VERSION } from "./lib/app-version";
+import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
+import { calculateReturnPct } from "./lib/performance-consistency";
 
 
 
@@ -443,6 +445,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       return [{
         issuer: "Amundi" as const,
         instrumentType: String(data.SHARE_CLASS_TYPE ?? "").trim().toUpperCase() === "ETP" ? "ETP" as const : "ETF" as const,
+        dividendDistribution: classifyDividendDistributionPolicy(data.DISTRIBUTION_POLICY),
         ticker,
         exchangePlace: exchangeBySuffix[tickerSuffix] ?? null,
         listings: orderedListingRows,
@@ -1255,7 +1258,9 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       const previousYearEnd = displayYearEnds.get(year - 1);
       const currentYearEnd = displayYearEnds.get(year);
       if (!previousYearEnd || !currentYearEnd) return [];
-      return [{ year, returnPct: (currentYearEnd.close / previousYearEnd.close - 1) * 100,
+      const returnPct = calculateReturnPct(previousYearEnd.close, currentYearEnd.close);
+      if (returnPct === null) return [];
+      return [{ year, returnPct,
         fromDate: previousYearEnd.date, toDate: currentYearEnd.date,
         period: year === new Date().getUTCFullYear() ? "year_to_date" : "calendar_year" }];
     });

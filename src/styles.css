@@ -388,3 +388,8 @@
 .eligibility-tabs button:hover{background:#edf2e9;color:#435b40}
 .eligibility-tabs button.active{border-color:#d6e1d0;background:#e8efe3;color:#3f5b3b}
 @media(max-width:680px){.issuer-selector{padding:14px;gap:11px}.issuer-selector-heading{align-items:flex-start}.issuer-source-count{font-size:9px;padding:6px 8px}.issuer-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.issuer-tabs button{width:100%;padding:0 8px}.issuer-tabs button:first-child{grid-column:1/-1}.eligibility-tabs{gap:5px;padding:9px;align-items:center}.eligibility-tabs-label{width:100%;margin:0 0 2px}.eligibility-tabs button{flex:1;padding:0 7px}}
+
+
+/* Précision méthodologique des rendements historiques et politique de distribution ETF. */
+.history-method-note{margin:8px 0 0;padding:10px 12px;border-left:3px solid #c5d2bf;background:#f7f9f5;color:#657366;font-size:10px;line-height:1.55}
+.product-name>span>small strong,.listing-row.standalone>span:first-child>small strong{color:#405f42;font-weight:800}
