@@ -26,6 +26,12 @@ jobs:
           test -s dist/index.html
           test -s dist/_worker.js
           test -f dist/.assetsignore
+          grep -q "Boursorama" src/App.tsx
+          grep -q "Fortuneo" src/App.tsx
+          grep -q "performance3y" src/App.tsx
+          grep -q "performance10y" src/App.tsx
+          grep -q "function MarketHistoryChart" src/App.tsx
+          grep -q "onPointerMove" src/App.tsx
           setsid npx --yes wrangler@4 dev --local --ip 127.0.0.1 --port 8788 --log-level error > /tmp/investpilot-worker.log 2>&1 &
           server_pid=$!
           trap 'kill -- -"$server_pid" 2>/dev/null || true' EXIT
@@ -48,6 +54,7 @@ jobs:
           curl --silent --show-error --fail --max-time 30 http://127.0.0.1:8788/api/market/fx > /tmp/investpilot-fx.json
           # Exercise the live Amundi finder and every pagination page before allowing the PR to merge.
           curl --silent --show-error --fail --max-time 120 http://127.0.0.1:8788/api/catalog/amundi > /tmp/investpilot-amundi.json
+          node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("/tmp/investpilot-amundi.json","utf8")); const a=d.audit||{}; console.log("Amundi smoke diagnostics", JSON.stringify({status:d.status,completeness:d.completeness,sourceTotal:d.sourceTotal,productCount:d.productCount,audit:a,etp:(d.products||[]).filter(p=>p.instrumentType==="ETP").map(p=>({isin:p.isin,type:p.instrumentType}))},null,2));'
           node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("/tmp/investpilot-amundi.json","utf8")); const a=d.audit||{}; const isins=new Set((d.products||[]).map(p=>p.isin)); const valid=d.status==="ok" && d.completeness==="complete" && d.sourceTotal===d.productCount && d.productCount>500 && d.productCount===a.visibleProductRecords && d.productCount===a.uniqueVisibleIsinCount && d.productCount===a.activeProductRecords-a.excludedByFranceRetailVisibility && a.excludedNonEtfProducts===0 && a.includedEtpProducts>=1 && isins.size===d.productCount && a.apiDatasetConsistent===true && a.missingIsinCount===0 && a.duplicateIsinCount===0 && a.missingNameCount===0 && a.missingNavCount===0 && a.navWithoutPublicationDateCount===0 && a.productsWithTicker===d.productCount && a.productsWithCurrency===d.productCount && a.productsWithTer===d.productCount && a.productsWithListing===d.productCount && (d.products||[]).every(p=>p.issuer==="Amundi" && ["ETF","ETP"].includes(p.instrumentType)) && (d.products||[]).some(p=>p.isin==="XS3332092090" && p.instrumentType==="ETP"); if(!valid) { console.error("Live Amundi API catalogue integrity failed", {productCount:d.productCount,audit:a}); process.exit(1); } console.log("Live Amundi API catalogue verified", {products:d.productCount,records:a.apiProductRecords,navs:d.productCount-a.missingNavCount});'
           node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-fx.json","utf8")); if(!Array.isArray(data.observations) || data.observations.length!==4) { console.error(data); process.exit(1); }'
       - uses: actions/upload-artifact@v4
