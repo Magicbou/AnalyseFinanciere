@@ -8,7 +8,6 @@ type OfficialPerformanceFields = {
 export type IssuerCatalogRecord =
   | ({ issuer: "BNP Paribas"; name: string; isin: string; sourceUrl: string; productUrl: string } & OfficialPerformanceFields)
   | ({ issuer: "Fortuneo"; name: string; isin: string; assetClass: string | null; provider: string | null; description: string | null; sourceUrl: string; productUrl: string | null })
-  | ({ issuer: "Fortuneo"; name: string; isin: string; assetClass: string | null; provider: string | null; description: string | null; sourceUrl: string; productUrl: string | null })
   | ({ issuer: "iShares"; name: string; ticker: string | null; isin: string; baseCurrency: string | null; terPct: number | null; assetsUnderManagement: string | null; aumDate: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields)
   | ({ issuer: "Xtrackers"; name: string; isin: string; assetClass: string | null; terPct: number | null; shareCurrency: string | null; assetsUnderManagement: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields);
 
