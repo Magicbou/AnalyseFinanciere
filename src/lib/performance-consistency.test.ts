@@ -9,7 +9,7 @@ describe("performance consistency calculations", () => {
   });
   it("compounds annual returns instead of adding percentages", () => {
     expect(compoundAnnualReturns([10, -10])).toBeCloseTo(-1, 10);
-    expect(compoundAnnualReturns([5.1, -2.02, 31.1])).toBeCloseTo(33.24, 1);
+    expect(compoundAnnualReturns([3.73, -2.02, 31.1])).toBeCloseTo(33.24, 1);
     expect(compoundAnnualReturns([5, -100])).toBeNull();
   });
 });
