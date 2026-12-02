@@ -14,6 +14,8 @@ type EuronextResponse = { status:string; source?:string; sourceName?:string; ret
 type AssuranceRiskSupport = { isin:string; name:string; riskIndicator:EtfRiskIndicator|null };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null; riskSupports:AssuranceRiskSupport[] };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; contractCount?:number; contracts?:AssuranceContract[]; message?:string };
+type BnpProduct = { issuer:"BNP Paribas"; name:string; isin:string; sourceUrl:string; productUrl:string };
+type BnpResponse = { status:string; source:string; retrievedAt?:string; productCount?:number; completeness?:"partial"|"complete"; notice?:string; products:BnpProduct[] };
 type IsharesProduct = { issuer:"iShares"; name:string; ticker:string|null; isin:string; shareCurrency:string|null; domicile:string|null; assetsUnderManagement:string|null; aumDate:string|null; distributionType:string|null; sourceUrl:string };
 type IsharesResponse = { status:string; source:string; retrievedAt?:string; productCount?:number; completeness?:"partial"|"complete"; notice?:string; products:IsharesProduct[] };
 type XtrackersProduct = { issuer:"Xtrackers"; name:string; isin:string; assetClass:string|null; terPct:number|null; shareCurrency:string|null; assetsUnderManagement:string|null; currencyExposure:string|null; distributionPolicy:string|null; launchDate:string|null; sourceUrl:string };
@@ -24,7 +26,7 @@ type IssuerFilter = "Tous" | "Amundi" | "BNP Paribas" | "HSBC" | "iShares" | "SP
 const issuerOptions: { label: IssuerFilter; connected: boolean }[] = [
   { label: "Tous", connected: true },
   { label: "Amundi", connected: true },
-  { label: "BNP Paribas", connected: false },
+  { label: "BNP Paribas", connected: true },
   { label: "HSBC", connected: false },
   { label: "iShares", connected: true },
   { label: "SPDR", connected: false },
@@ -148,6 +150,9 @@ function App() {
   const [xtrackersData, setXtrackersData] = useState<XtrackersResponse|null>(null);
   const [xtrackersLoading, setXtrackersLoading] = useState(false);
   const [xtrackersError, setXtrackersError] = useState<string|null>(null);
+  const [bnpData, setBnpData] = useState<BnpResponse|null>(null);
+  const [bnpLoading, setBnpLoading] = useState(false);
+  const [bnpError, setBnpError] = useState<string|null>(null);
   const [isharesData, setIsharesData] = useState<IsharesResponse|null>(null);
   const [isharesLoading, setIsharesLoading] = useState(false);
   const [isharesError, setIsharesError] = useState<string|null>(null);
@@ -207,6 +212,17 @@ function App() {
     } catch(error) {
       setXtrackersError(error instanceof Error ? error.message : "Erreur de lecture du catalogue Xtrackers.");
     } finally { setXtrackersLoading(false); }
+  };
+  const loadBnpCatalog = async () => {
+    setBnpLoading(true); setBnpError(null);
+    try {
+      const response = await fetch("/api/catalog/bnp-paribas", {headers:{Accept:"application/json"}});
+      const data = await response.json() as BnpResponse;
+      if (!response.ok || data.status !== "ok") throw new Error("Sélection publique BNP Paribas indisponible ou format modifié.");
+      setBnpData(data);
+    } catch(error) {
+      setBnpError(error instanceof Error ? error.message : "Erreur de lecture de la sélection BNP Paribas.");
+    } finally { setBnpLoading(false); }
   };
   const loadIsharesCatalog = async () => {
     setIsharesLoading(true); setIsharesError(null);
@@ -268,13 +284,18 @@ function App() {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      await Promise.all([loadFx(), loadCatalog(), loadAssuranceVie(), loadXtrackersCatalog(), loadIsharesCatalog()]);
+      await Promise.all([loadFx(), loadCatalog(), loadAssuranceVie(), loadXtrackersCatalog(), loadIsharesCatalog(), loadBnpCatalog()]);
       setLastRefreshAt(new Date().toISOString());
     } finally { setRefreshing(false); }
   };
   useEffect(() => { if (page === "etfs" && catalog === null && !loading && !catalogError) void loadCatalog(); if (page === "assurance" && assuranceData === null && !assuranceLoading && !assuranceError) void loadAssuranceVie(); }, [page]);
 
   const products = catalog?.products ?? [];
+  const bnpMappedProducts = useMemo<AmundiCatalogProduct[]>(() => (bnpData?.products ?? []).map(item => ({
+    issuer: "BNP Paribas", ticker: "", wkn: "", name: item.name, isin: item.isin,
+    currency: "", ongoingCharges: null, assetsUnderManagement: null, sfdr: null, exposure: null,
+    nav: null, navDate: null, performanceYtd: null, performance1y: null, sourceUrl: item.productUrl, riskIndicator: null
+  })), [bnpData]);
   const isharesMappedProducts = useMemo<AmundiCatalogProduct[]>(() => (isharesData?.products ?? []).map(item => ({
     issuer: "iShares", ticker: item.ticker ?? "", wkn: "", name: item.name, isin: item.isin,
     currency: item.shareCurrency ?? "", ongoingCharges: null, assetsUnderManagement: item.assetsUnderManagement,
@@ -290,8 +311,8 @@ function App() {
     sourceUrl: item.sourceUrl, riskIndicator: null
   })), [xtrackersData]);
   const issuerScopedProducts = useMemo(
-    () => issuerFilter === "Xtrackers" ? xtrackersMappedProducts : issuerFilter === "iShares" ? isharesMappedProducts : issuerFilter === "Tous" ? [...products, ...xtrackersMappedProducts, ...isharesMappedProducts] : products.filter(product => product.issuer === issuerFilter),
-    [products, xtrackersMappedProducts, isharesMappedProducts, issuerFilter]
+    () => issuerFilter === "Xtrackers" ? xtrackersMappedProducts : issuerFilter === "iShares" ? isharesMappedProducts : issuerFilter === "BNP Paribas" ? bnpMappedProducts : issuerFilter === "Tous" ? [...products, ...xtrackersMappedProducts, ...isharesMappedProducts, ...bnpMappedProducts] : products.filter(product => product.issuer === issuerFilter),
+    [products, xtrackersMappedProducts, isharesMappedProducts, bnpMappedProducts, issuerFilter]
   );
   const documentedAvIsins = useMemo(() => new Set([...getDocumentedAvIsins(assuranceVieSeed), ...Object.keys(amundiAvContractCounts)]), [amundiAvContractCounts]);
   const avContractEvidence = useMemo(() => getAvContractEvidence(assuranceVieSeed), []);
@@ -363,11 +384,11 @@ function App() {
       </>}
 
       {page==="etfs"&&<section className="catalog-page">
-        <div className="issuer-tabs" aria-label="Filtrer par émetteur"><span className="issuer-tabs-label">ÉMETTEUR</span>{issuerOptions.map(option=><button key={option.label} type="button" className={`${issuerFilter===option.label?"active":""} ${!option.connected?"not-connected":""}`} onClick={()=>{if(option.connected){setIssuerFilter(option.label);if(option.label==="Xtrackers"&&!xtrackersData&&!xtrackersLoading)void loadXtrackersCatalog();if(option.label==="iShares"&&!isharesData&&!isharesLoading)void loadIsharesCatalog();}}} disabled={!option.connected} title={option.connected?"Afficher les ETF de cet émetteur":"Catalogue non connecté : aucune donnée affichée"} aria-label={option.connected?option.label:`${option.label}, catalogue non connecté`}>{option.label}{!option.connected&&<small> · à connecter</small>}</button>)}<span className="issuer-scope">« Tous » regroupe Amundi, Xtrackers et iShares. Couvertures Xtrackers et iShares partielles ; cotations non connectées pour ces sources.</span></div>
+        <div className="issuer-tabs" aria-label="Filtrer par émetteur"><span className="issuer-tabs-label">ÉMETTEUR</span>{issuerOptions.map(option=><button key={option.label} type="button" className={`${issuerFilter===option.label?"active":""} ${!option.connected?"not-connected":""}`} onClick={()=>{if(option.connected){setIssuerFilter(option.label);if(option.label==="Xtrackers"&&!xtrackersData&&!xtrackersLoading)void loadXtrackersCatalog();if(option.label==="iShares"&&!isharesData&&!isharesLoading)void loadIsharesCatalog();if(option.label==="BNP Paribas"&&!bnpData&&!bnpLoading)void loadBnpCatalog();}}} disabled={!option.connected} title={option.connected?"Afficher les ETF de cet émetteur":"Catalogue non connecté : aucune donnée affichée"} aria-label={option.connected?option.label:`${option.label}, catalogue non connecté`}>{option.label}{!option.connected&&<small> · à connecter</small>}</button>)}<span className="issuer-scope">« Tous » regroupe Amundi, Xtrackers, iShares et BNP Paribas. Sources autres qu'Amundi partielles ; cotations de marché non connectées.</span></div>
         <div className="eligibility-tabs" aria-label="Filtrer par enveloppe"><span className="eligibility-tabs-label">ENVELOPPE / ÉLIGIBILITÉ</span><button type="button" className={eligibilityFilter==="all"?"active":""} onClick={()=>setEligibilityFilter("all")}>Tous les ETF</button><button type="button" className={eligibilityFilter==="assurance-vie"?"active":""} onClick={()=>setEligibilityFilter("assurance-vie")}>Assurance-vie</button><button type="button" className={eligibilityFilter==="pea"?"active":""} onClick={()=>setEligibilityFilter("pea")}>PEA vérifié</button><button type="button" className={eligibilityFilter==="both"?"active":""} onClick={()=>setEligibilityFilter("both")}>Les deux</button></div>
         {eligibilityFilter!=="all"&&<div className="eligibility-notice">{eligibilityFilter==="assurance-vie"?"Liste partielle des ETF identifiés dans au moins un des référentiels contractuels Lucya CNP / Fortuneo Vie. La preuve reste propre au contrat concerné : cela ne vaut pas disponibilité dans tous les contrats.":eligibilityFilter==="pea"?`Référentiel Amundi officiel : ${verifiedPeaIsins.size} ISIN relevés (état : ${peaEvidenceStatus}). Il ne vaut pas preuve PEA pour les autres émetteurs.`:`Intersection stricte entre les preuves AV contractuelles et le filtre PEA officiel Amundi (${verifiedPeaIsins.size} ISIN ; ${peaEvidenceStatus}). Pas d'extrapolation aux autres émetteurs.`}</div>}
-        <div className="catalog-intro"><div><span className="eyebrow">{issuerFilter==="Xtrackers"?"XTRACKERS · SOURCE OFFICIELLE":issuerFilter==="iShares"?"ISHARES · SOURCE OFFICIELLE":issuerFilter==="Tous"?"AMUNDI + XTRACKERS + ISHARES · SOURCES OFFICIELLES":"AMUNDI · SOURCE OFFICIELLE"}</span><h2>Le catalogue, lisible à votre rythme.</h2><p>Produits identifiés par ISIN à partir des sources officielles. Les cotations et cours ne sont affichés que lorsqu'ils sont explicitement récupérés.</p></div><div className="catalog-count"><Layers3 size={19}/><span><strong>{issuerFilter==="Xtrackers"?(xtrackersData?.productCount??"—"):issuerFilter==="iShares"?(isharesData?.productCount??"—"):issuerFilter==="Tous"?(products.length+xtrackersMappedProducts.length+isharesMappedProducts.length):(catalog?.sourceTotal??"—")} produits référencés</strong><small>{catalog?.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"Synchronisation non effectuée"}</small></span></div></div>
-        <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><label className="filter-control sort-control"><span>Trier par rendement</span><select aria-label="Trier les ETF par rendement" value={performanceSort} onChange={e=>setPerformanceSort(e.target.value as "performance1y" | "performanceYtd")}><option value="performance1y">Performance 1 an (décroissant)</option><option value="performanceYtd">Performance depuis le début de l’année</option></select></label><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>{if(issuerFilter==="Xtrackers")void loadXtrackersCatalog();else if(issuerFilter==="iShares")void loadIsharesCatalog();else if(issuerFilter==="Tous"){void loadCatalog();void loadXtrackersCatalog();void loadIsharesCatalog();}else void loadCatalog();}} disabled={loading||xtrackersLoading||isharesLoading} title="Actualiser le catalogue"><RefreshCw size={16} className={loading||xtrackersLoading||isharesLoading?"spin":""}/></button></div>
+        <div className="catalog-intro"><div><span className="eyebrow">{issuerFilter==="Xtrackers"?"XTRACKERS · SOURCE OFFICIELLE":issuerFilter==="iShares"?"ISHARES · SOURCE OFFICIELLE":issuerFilter==="Tous"?"AMUNDI + XTRACKERS + ISHARES + BNP PARIBAS · SOURCES PUBLIQUES":"AMUNDI · SOURCE OFFICIELLE"}</span><h2>Le catalogue, lisible à votre rythme.</h2><p>Produits identifiés par ISIN à partir des sources officielles. Les cotations et cours ne sont affichés que lorsqu'ils sont explicitement récupérés.</p></div><div className="catalog-count"><Layers3 size={19}/><span><strong>{issuerFilter==="Xtrackers"?(xtrackersData?.productCount??"—"):issuerFilter==="iShares"?(isharesData?.productCount??"—"):issuerFilter==="BNP Paribas"?(bnpData?.productCount??"—"):issuerFilter==="Tous"?(products.length+xtrackersMappedProducts.length+isharesMappedProducts.length+bnpMappedProducts.length):(catalog?.sourceTotal??"—")} produits référencés</strong><small>{catalog?.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"Synchronisation non effectuée"}</small></span></div></div>
+        <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><label className="filter-control sort-control"><span>Trier par rendement</span><select aria-label="Trier les ETF par rendement" value={performanceSort} onChange={e=>setPerformanceSort(e.target.value as "performance1y" | "performanceYtd")}><option value="performance1y">Performance 1 an (décroissant)</option><option value="performanceYtd">Performance depuis le début de l’année</option></select></label><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>{if(issuerFilter==="Xtrackers")void loadXtrackersCatalog();else if(issuerFilter==="iShares")void loadIsharesCatalog();else if(issuerFilter==="BNP Paribas")void loadBnpCatalog();else if(issuerFilter==="Tous"){void loadCatalog();void loadXtrackersCatalog();void loadIsharesCatalog();void loadBnpCatalog();}else void loadCatalog();}} disabled={loading||xtrackersLoading||isharesLoading||bnpLoading} title="Actualiser le catalogue"><RefreshCw size={16} className={loading||xtrackersLoading||isharesLoading||bnpLoading?"spin":""}/></button></div>
         {showFilters&&<div className="filter-panel">
           <label className="filter-control"><span>Devise de la part</span><select value={filters.currency} onChange={e=>setFilters(p=>({...p,currency:e.target.value}))}><option>Toutes</option>{currencies.map(v=><option key={v}>{v}</option>)}</select></label>
           <label className="filter-control"><span>Place (uniquement si identifiée par le ticker)</span><select value={filters.venue} onChange={e=>setFilters(p=>({...p,venue:e.target.value}))}><option>Toutes</option>{venues.map(v=><option key={v}>{v}</option>)}</select></label>
@@ -388,6 +409,9 @@ function App() {
         {loading&&<div className="catalog-message"><RefreshCw className="spin" size={18}/> Chargement des données officielles Amundi…</div>}
         {xtrackersLoading&&<div className="catalog-message"><RefreshCw className="spin" size={18}/> Chargement du catalogue public Xtrackers…</div>}
         {isharesLoading&&<div className="catalog-message"><RefreshCw className="spin" size={18}/> Chargement du catalogue public iShares…</div>}
+        {bnpLoading&&<div className="catalog-message"><RefreshCw className="spin" size={18}/> Chargement de la sélection publique BNP Paribas…</div>}
+        {bnpError&&issuerFilter==="BNP Paribas"&&<div className="catalog-error"><CircleAlert size={18}/><span>{bnpError}</span><button onClick={()=>void loadBnpCatalog()}>Réessayer</button></div>}
+        {issuerFilter==="BNP Paribas"&&bnpData&&<div className="eligibility-notice">{bnpData.notice} Source : <a href={bnpData.source} target="_blank" rel="noreferrer">sélection particuliers BNP Paribas</a>.</div>}
         {isharesError&&issuerFilter==="iShares"&&<div className="catalog-error"><CircleAlert size={18}/><span>{isharesError}</span><button onClick={()=>void loadIsharesCatalog()}>Réessayer</button></div>}
         {issuerFilter==="iShares"&&isharesData&&<div className="eligibility-notice">{isharesData.notice} Source : <a href={isharesData.source} target="_blank" rel="noreferrer">catalogue public BlackRock/iShares</a>.</div>}
         {xtrackersError&&issuerFilter==="Xtrackers"&&<div className="catalog-error"><CircleAlert size={18}/><span>{xtrackersError}</span><button onClick={()=>void loadXtrackersCatalog()}>Réessayer</button></div>}
