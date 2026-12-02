@@ -1,0 +1,39 @@
+name: Amundi live finder browser audit
+on:
+  push:
+    branches: [fix/amundi-finder-reconciliation]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm init -y && npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Read live finder count and API responses
+        run: |
+          node <<'NODE'
+          const {chromium}=require("playwright");
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            const page=await browser.newPage({locale:"fr-FR"});
+            const responses=[];
+            page.on("response",async r=>{
+              if(r.url().includes("/mapi/ProductAPI/getProductsData")||r.url().includes("getProductsPagesUrlsByProductsIdsAndContext")){
+                let body=null;try{body=await r.json()}catch{}
+                responses.push({url:r.url(),status:r.status(),products:body?.products?.length,productTypes:body?.products?Object.fromEntries([...new Set(body.products.map(p=>p.productType))].map(t=>[t,body.products.filter(p=>p.productType===t).length])):undefined,keys:body?Object.keys(body):[]});
+              }
+            });
+            await page.goto("https://www.amundietf.fr/fr/particuliers/produits-etf/recherche",{waitUntil:"domcontentloaded",timeout:120000});
+            await page.waitForSelector(".ResultsTop__NumberOfResults",{timeout:120000});
+            await page.waitForTimeout(5000);
+            const count=await page.locator(".ResultsTop__NumberOfResults").first().innerText();
+            const rows=await page.locator("table tbody tr").evaluateAll(rs=>rs.slice(0,5).map(r=>r.innerText));
+            const body=await page.locator("body").innerText();
+            console.log(JSON.stringify({count,rows,responses,bodyEnd:body.slice(-1500)},null,2));
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          NODE
