@@ -46,3 +46,17 @@ describe("multi-issuer catalogue adapters", () => {
     });
   });
 });
+
+
+describe("official issuer performance passthrough", () => {
+  it("preserves explicitly supplied periods and leaves unpublished periods empty", () => {
+    const [product] = mapIssuerCatalogRecords([{
+      issuer: "iShares", name: "iShares Example UCITS ETF", ticker: "EXM", isin: "IE00B5BMR087",
+      baseCurrency: "USD", terPct: 0.1, assetsUnderManagement: null, aumDate: null,
+      sourceUrl: "https://www.blackrock.com/catalogue", productUrl: "https://www.blackrock.com/fr/particuliers/products/example",
+      performance1y: "12.34", performance3y: "35.67", performanceAsOf: "2026-11-30",
+      performanceSourceUrl: "https://www.blackrock.com/fr/particuliers/products/example"
+    }]);
+    expect(product).toMatchObject({ performance1y: "12.34", performance3y: "35.67", performance5y: null, performance10y: null });
+  });
+});
