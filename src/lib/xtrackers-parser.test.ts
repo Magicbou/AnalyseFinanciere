@@ -28,5 +28,12 @@ describe("Xtrackers public product parser", () => {
     const [product] = parseXtrackersPublicProducts(html, source);
     expect(product).not.toHaveProperty("ticker");
     expect(product).not.toHaveProperty("mic");
+    expect(product.productUrl).toBeNull();
+  });
+
+  it("rejects product links outside the official Xtrackers host", () => {
+    const malicious = html.replace("<a>Xtrackers MSCI World UCITS ETF 1C</a>", '<a href="https://example.com/IE00BJ0KDQ92">Xtrackers MSCI World UCITS ETF 1C</a>');
+    const [product] = parseXtrackersPublicProducts(malicious, source);
+    expect(product.productUrl).toBeNull();
   });
 });
