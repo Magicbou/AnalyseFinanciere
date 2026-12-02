@@ -24,6 +24,12 @@ describe("Xtrackers public product parser", () => {
     }]);
   });
 
+  it("accepts the current official DWS Xtrackers host when the ISIN is in the path", () => {
+    const currentHost = html.replace("<a>Xtrackers MSCI World UCITS ETF 1C</a>", '<a href="https://etf.dws.com/en/IE00BJ0KDQ92-msci-world-ucits-etf-1c/">Xtrackers MSCI World UCITS ETF 1C</a>');
+    const [product] = parseXtrackersPublicProducts(currentHost, source);
+    expect(product.productUrl).toBe("https://etf.dws.com/en/IE00BJ0KDQ92-msci-world-ucits-etf-1c/");
+  });
+
   it("does not invent missing trading listings", () => {
     const [product] = parseXtrackersPublicProducts(html, source);
     expect(product).not.toHaveProperty("ticker");
