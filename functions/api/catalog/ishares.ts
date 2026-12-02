@@ -11,7 +11,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     if (!response.ok) return Response.json({ status: "source_unavailable", source: SOURCE_URL, upstreamStatus: response.status, products: [] }, { status: 502 });
     const html = await response.text();
     const products = parseIsharesPublicProducts(html, SOURCE_URL);
-    if (!products.length) console.error("CATALOG_SOURCE_DIAGNOSTIC", "iShares", { htmlLength: html.length, trCount: (html.match(/<tr\b/gi) ?? []).length, tableCount: (html.match(/<table\b/gi) ?? []).length, preview: html.slice(0, 900) });
+    const debug = new URL(_context.request.url).searchParams.get("debug") === "1";
     return Response.json({
       status: products.length ? "ok" : "unparsed_source",
       source: SOURCE_URL,
@@ -19,7 +19,8 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
       productCount: products.length,
       completeness: "partial",
       notice: "Catalogue public BlackRock/iShares pour investisseurs individuels (version localisée Pologne). Seules les lignes ETF avec ISIN valide sont retenues. La source contient une pagination et d'autres familles de fonds ; la couverture est partielle. Cette liste n'est pas une preuve de commercialisation en France ni d'éligibilité PEA/assurance-vie. Aucun MIC ou cours de marché n'est déduit.",
-      products
+      products,
+      ...(debug ? { diagnostics: { htmlLength: html.length, trCount: (html.match(/<tr\\b/gi) ?? []).length, tableCount: (html.match(/<table\\b/gi) ?? []).length, preview: html.slice(0, 1200) } } : {})
     }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900", "X-Content-Type-Options": "nosniff" } });
   } catch {
     return Response.json({ status: "source_unavailable", source: SOURCE_URL, products: [] }, { status: 502 });
