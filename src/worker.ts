@@ -1110,6 +1110,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   apiUrl.searchParams.set("range", "10y");
   apiUrl.searchParams.set("interval", "1d");
   apiUrl.searchParams.set("events", "div,splits");
+  apiUrl.searchParams.set("includeAdjustedClose", "true");
   const retrievedAt = new Date().toISOString();
   try {
     const response = await fetch(apiUrl.toString(), {
