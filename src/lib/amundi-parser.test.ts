@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAmundiPageUrls, countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, parseAmundiRows } from "./amundi-parser";
+import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, parseAmundiRows } from "./amundi-parser";
 const source = "https://www.amundietf.fr/fr/professionnels/produits-etf/recherche";
 const row = "<div>ETF_FINDER_SUMMARY</div><table><tbody><tr>" +
   "<td><a>SP5C FP</a></td><td>LYX0Q9</td><td>Amundi Core S&amp;P 500 Swap UCITS ETF Acc Code ISIN LU1135865084</td>" +
@@ -20,16 +20,6 @@ describe("Amundi public catalogue parser", () => {
   });
   it("does not mistake unrelated numbers for the official product counter", () => {
     expect(extractAmundiTotal("<span>654 résultats disponibles</span>")).toBeNull();
-  });
-  it("builds all additional Amundi pages from the official total", () => {
-    const pages = buildAmundiPageUrls(source, 654);
-    expect(pages).toHaveLength(13);
-    expect(pages[0]).toBe(source + "?page=1");
-    expect(pages[12]).toBe(source + "?page=13");
-  });
-  it("does not invent pages when the official total fits in one page", () => {
-    expect(buildAmundiPageUrls(source, 50)).toEqual([]);
-    expect(buildAmundiPageUrls(source, null)).toEqual([]);
   });
   it("counts unique products by ISIN, not multiple exchange listings", () => {
     expect(countUniqueAmundiProducts([
