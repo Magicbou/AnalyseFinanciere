@@ -94,26 +94,15 @@ function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
   </span>;
 }
 
-function EtfExternalLinks({ product }: { product: Pick<AmundiCatalogProduct, "isin" | "name" | "ticker" | "exchangePlace"> }) {
+function EtfExternalLinks({ product }: { product: Pick<AmundiCatalogProduct, "isin" | "name" | "ticker"> }) {
   const isin = product.isin.trim().toUpperCase();
-  const tickerParts = product.ticker.trim().toUpperCase().split(/\s+/);
-  const symbol = tickerParts[0] ?? "";
-  const suffix = tickerParts[tickerParts.length - 1] ?? "";
-  // Boursorama's direct ETF quote route and Euronext's product route are
-  // only constructed for a confirmed Euronext Paris listing (ticker suffix FP).
-  const isParis = suffix === "FP"
-    && (!product.exchangePlace?.trim() || product.exchangePlace.toLocaleLowerCase("fr-FR").includes("euronext paris"));
-  const links = isParis ? [
-    { label: "Boursorama · cotation", href: `https://www.boursorama.com/bourse/trackers/cours/1rT${encodeURIComponent(symbol)}/`, title: "Ouvrir la cotation Boursorama de " + symbol + " · ISIN " + isin },
-    { label: "Euronext · cotation", href: `https://live.euronext.com/fr/product/etfs/${encodeURIComponent(isin)}-XPAR/market-information`, title: "Ouvrir la fiche de cotation Euronext Paris · ISIN " + isin },
-  ] : [];
-  return <div className="etf-external-links" aria-label={"Liens de cotation pour " + product.name}>
-    {links.length > 0 ? <>
-      <span>Cotation directe :</span>
-      {links.map(link => <a key={link.label} href={link.href} title={link.title} aria-label={link.title} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}>{link.label}</a>)}
-    </> : <span title={"Aucune URL de cotation directe n'est validée pour " + product.ticker + " (" + (product.exchangePlace || "place non confirmée") + ")"}>
-      Cotation directe non vérifiée pour cette place
-    </span>}
+  const links = [
+    { label: "Fortuneo", href: "https://bourse.fortuneo.fr/trackers", title: "Ouvrir le catalogue ETF Fortuneo puis rechercher l’ISIN " + isin },
+    { label: "Boursorama", href: "https://www.boursorama.com/bourse/trackers/", title: "Ouvrir le catalogue ETF Boursorama puis rechercher l’ISIN " + isin }
+  ];
+  return <div className="etf-external-links" aria-label={"Ouvrir les catalogues ETF pour " + product.name}>
+    <span>Consulter sur :</span>
+    {links.map(link => <a key={link.label} href={link.href} title={link.title} aria-label={link.title} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}>{link.label}</a>)}
   </div>;
 }
 
