@@ -2,15 +2,15 @@ import { parseIsharesPublicProducts } from "../../../src/lib/ishares-parser";
 
 type PagesContext = { request: Request };
 
-const SOURCE_PAGE = "https://www.blackrock.com/pl/inwestorzy-indywidualni/pl/produkty/lista-produktow";
-const SOURCE_API = "https://www.blackrock.com/varnish-api/blk-product-screener-server/api/v1/product-screener/product-data?country=pl&language=pl&siteName=one-pl&userType=individual";
+const SOURCE_PAGE = "https://www.blackrock.com/fr/particuliers/products/investment-funds";
+const SOURCE_API = "https://www.blackrock.com/varnish-api/blk-product-screener-server/api/v1/product-screener/product-data?country=fr&language=fr&siteName=one-fr&userType=individual";
 
 export async function onRequestGet(_context: PagesContext): Promise<Response> {
   try {
     const response = await fetch(SOURCE_API, {
       headers: {
         Accept: "application/json",
-        "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.8",
+        "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
         Referer: SOURCE_PAGE,
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
       }

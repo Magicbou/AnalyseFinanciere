@@ -16,7 +16,7 @@ describe("iShares official JSON catalogue parser", () => {
         totalFundSizeInMillions: { d: "1 032,70", r: 1032.7 },
         totalFundSizeInMillionsAsOf: { d: "01-déc-2026", r: 20261201 },
         distributionFrequency: "Pas de distribution",
-        productPageUrl: "/pl/inwestorzy-indywidualni/pl/produits/251381/ishares-msci-europe",
+        productPageUrl: "/fr/particuliers/products/251381/ishares-msci-europe",
         productView: ["all", "ishares"]
       },
       "251382": {
@@ -48,8 +48,30 @@ describe("iShares official JSON catalogue parser", () => {
       aumDate: "01-déc-2026",
       distributionType: "Pas de distribution",
       sourceUrl: source,
-      productUrl: "https://www.blackrock.com/pl/inwestorzy-indywidualni/pl/produits/251381/ishares-msci-europe"
+      productUrl: "https://www.blackrock.com/fr/particuliers/products/251381/ishares-msci-europe"
     }]);
+  });
+
+  it("does not expose a product URL from another locale or host", () => {
+    const [polish] = parseIsharesPublicProducts({
+      "251386": {
+        isin: "IE00B86MWN23",
+        fundName: "iShares Edge MSCI Europe Minimum Volatility UCITS ETF",
+        productPageUrl: "/pl/inwestorzy-indywidualni/pl/produits/251386/example",
+        productView: ["ishares"]
+      }
+    }, source);
+    expect(polish.productUrl).toBeNull();
+
+    const [foreignHost] = parseIsharesPublicProducts({
+      "251387": {
+        isin: "IE00B86MWN23",
+        fundName: "iShares Edge MSCI Europe Minimum Volatility UCITS ETF",
+        productPageUrl: "https://example.com/fr/particuliers/products/251387/example",
+        productView: ["ishares"]
+      }
+    }, source);
+    expect(foreignHost.productUrl).toBeNull();
   });
 
   it("deduplicates share classes by ISIN and safely rejects malformed payloads", () => {
