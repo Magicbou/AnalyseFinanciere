@@ -1,4 +1,4 @@
-import { parseIsharesPublicProducts } from "../../src/lib/ishares-parser";
+import { parseIsharesPublicProducts } from "../../../src/lib/ishares-parser";
 
 const SOURCE_PAGE = "https://www.blackrock.com/pl/inwestorzy-indywidualni/pl/produkty/lista-produktow";
 const SOURCE_API = "https://www.blackrock.com/varnish-api/blk-product-screener-server/api/v1/product-screener/product-data?country=pl&language=pl&siteName=one-pl&userType=individual";
