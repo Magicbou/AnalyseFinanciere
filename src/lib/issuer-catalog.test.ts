@@ -48,6 +48,25 @@ describe("multi-issuer catalogue adapters", () => {
 });
 
 
+
+  it("maps Fortuneo-listed products with the underlying manager and official description, without inventing market data", () => {
+    const [product] = mapIssuerCatalogRecords([{
+      issuer: "Fortuneo", name: "Amundi MSCI World II UCITS ETF DIST", instrumentType: "ETF",
+      isin: "FR0010315770", provider: "Amundi", assetClass: "ACTIONS Monde",
+      description: "Investit sur les marchés actions mondiaux.",
+      sourceUrl: "https://www.fortuneo.fr/assurance-vie/etf",
+      productUrl: "https://www.amundietf.fr/fr/particuliers/produits/fiche"
+    }]);
+    expect(product).toMatchObject({
+      issuer: "Fortuneo", isin: "FR0010315770", instrumentType: "ETF", provider: "Amundi",
+      exposure: "ACTIONS Monde", description: "Investit sur les marchés actions mondiaux.",
+      officialProductUrl: "https://www.amundietf.fr/fr/particuliers/produits/fiche",
+      currency: "", ticker: "", ongoingCharges: null, nav: null, navDate: null,
+      performance1y: null, performance3y: null, performance5y: null,
+      performance10y: null, certificationStatus: "partial"
+    });
+  });
+
 describe("official issuer performance passthrough", () => {
   it("preserves explicitly supplied periods and leaves unpublished periods empty", () => {
     const [product] = mapIssuerCatalogRecords([{

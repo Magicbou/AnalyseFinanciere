@@ -7,11 +7,12 @@ type OfficialPerformanceFields = {
 };
 export type IssuerCatalogRecord =
   | ({ issuer: "BNP Paribas"; name: string; isin: string; sourceUrl: string; productUrl: string } & OfficialPerformanceFields)
+  | ({ issuer: "Fortuneo"; name: string; isin: string; assetClass: string | null; provider: string | null; description: string | null; instrumentType: "ETF" | "ETP"; sourceUrl: string; productUrl: string | null })
   | ({ issuer: "iShares"; name: string; ticker: string | null; isin: string; baseCurrency: string | null; terPct: number | null; assetsUnderManagement: string | null; aumDate: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields)
   | ({ issuer: "Xtrackers"; name: string; isin: string; assetClass: string | null; terPct: number | null; shareCurrency: string | null; assetsUnderManagement: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields);
 
 function baseProduct(input: {
-  issuer: "BNP Paribas" | "iShares" | "Xtrackers";
+  issuer: "BNP Paribas" | "Fortuneo" | "iShares" | "Xtrackers";
   name: string;
   isin: string;
   ticker?: string | null;
@@ -21,6 +22,9 @@ function baseProduct(input: {
   exposure?: string | null;
   sourceUrl: string;
   officialProductUrl?: string | null;
+  description?: string | null;
+  provider?: string | null;
+  instrumentType?: "ETF" | "ETP";
   performanceYtd?: string | null; performance1y?: string | null; performance3y?: string | null;
   performance5y?: string | null; performance10y?: string | null;
   performanceAsOf?: string | null; performanceSourceUrl?: string | null;
@@ -45,6 +49,9 @@ function baseProduct(input: {
     performance10y: input.performance10y ?? null,
     sourceUrl: input.sourceUrl,
     officialProductUrl: input.officialProductUrl ?? null,
+    description: input.description ?? null,
+    provider: input.provider ?? null,
+    instrumentType: input.instrumentType,
     certificationStatus: "partial",
     certificationReason: "Identité issue d'une source publique de l'émetteur ; VL, performances, place et éligibilité non établies."
   };
@@ -61,6 +68,13 @@ export function mapIssuerCatalogRecords(records: readonly IssuerCatalogRecord[])
         performance3y: record.performance3y, performance5y: record.performance5y,
         performance10y: record.performance10y, performanceAsOf: record.performanceAsOf,
         performanceSourceUrl: record.performanceSourceUrl
+      });
+    }
+    if (record.issuer === "Fortuneo") {
+      return baseProduct({
+        issuer: record.issuer, name: record.name, isin: record.isin,
+        exposure: record.assetClass, description: record.description, provider: record.provider, instrumentType: record.instrumentType,
+        sourceUrl: record.sourceUrl, officialProductUrl: record.productUrl
       });
     }
     if (record.issuer === "iShares") {
