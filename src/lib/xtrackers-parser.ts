@@ -15,33 +15,33 @@ export type XtrackersPublicProduct = {
 };
 
 function clean(value: string): string {
-  return value.replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+  return value.replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/\\s+/g, " ").trim();
+    .replace(/\s+/g, " ").trim();
 }
 
 function parseNumber(value: string): number | null {
-  const normalized = value.replace(/\\s/g, "").replace(/%/g, "").replace(",", ".");
+  const normalized = value.replace(/\s/g, "").replace(/%/g, "").replace(",", ".");
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
 /** Parses only the public product table; no ticker, MIC or trading currency is inferred. */
 export function parseXtrackersPublicProducts(html: string, sourceUrl: string): XtrackersPublicProduct[] {
-  const rows = html.match(/<tr\\b[^>]*>[\\s\\S]*?<\\/tr>/gi) ?? [];
+  const rows = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) ?? [];
   const products = new Map<string, XtrackersPublicProduct>();
   for (const row of rows) {
-    const cells = [...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(match => clean(match[1]));
+    const cells = [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(match => clean(match[1]));
     if (cells.length < 8) continue;
     const identity = cells[1] ?? "";
-    const isinMatch = identity.match(/\\b[A-Z]{2}[A-Z0-9]{10}\\b/);
+    const isinMatch = identity.match(/\b[A-Z]{2}[A-Z0-9]{10}\b/);
     if (!isinMatch || !isValidIsin(isinMatch[0])) continue;
     const isin = isinMatch[0].toUpperCase();
-    const name = identity.replace(isinMatch[0], "").replace(/\\b(Core|ESG|Actif|Hybrid)\\b/gi, "").trim();
+    const name = identity.replace(isinMatch[0], "").replace(/\b(Core|ESG|Actif|Hybrid)\b/gi, "").trim();
     if (!name) continue;
     products.set(isin, {
       issuer: "Xtrackers", name, isin,
