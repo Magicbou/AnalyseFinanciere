@@ -22,7 +22,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
       completeness: "partial",
       notice: "Catalogue public Xtrackers. La page de recherche consultée n'expose qu'une partie des résultats dans le HTML récupéré ; le fichier XLSX officiel est proposé par l'émetteur mais n'est pas encore intégré. Aucune cotation, place ou devise de négociation n'est déduite.",
       products,
-      ...(debug ? { diagnostics: { htmlLength: html.length, trCount: (html.match(/<tr\\b/gi) ?? []).length, tableCount: (html.match(/<table\\b/gi) ?? []).length, preview: html.slice(0, 1200) } } : {})
+      ...(debug ? { diagnostics: { htmlLength: html.length, trCount: (html.match(/<tr\\b/gi) ?? []).length, tableCount: (html.match(/<table\\b/gi) ?? []).length, knownIsinIndex: html.indexOf("IE00BJ0KDQ92"), nearKnownIsin: (() => { const i = html.indexOf("IE00BJ0KDQ92"); return i >= 0 ? html.slice(Math.max(0, i - 700), i + 700) : html.slice(0, 1200); })() } } : {})
     }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900", "X-Content-Type-Options": "nosniff" } });
   } catch {
     return Response.json({ status: "source_unavailable", source: SOURCE_URL, products: [] }, { status: 502 });
