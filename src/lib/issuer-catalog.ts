@@ -8,7 +8,7 @@ type OfficialPerformanceFields = {
 export type IssuerCatalogRecord =
   | ({ issuer: "BNP Paribas"; name: string; isin: string; sourceUrl: string; productUrl: string } & OfficialPerformanceFields)
   | ({ issuer: "iShares"; name: string; ticker: string | null; isin: string; baseCurrency: string | null; terPct: number | null; assetsUnderManagement: string | null; aumDate: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields)
-  | ({ issuer: "Xtrackers"; name: string; isin: string; assetClass: string | null; terPct: number | null; shareCurrency: string | null; assetsUnderManagement: string | null; sourceUrl: string } & OfficialPerformanceFields);
+  | ({ issuer: "Xtrackers"; name: string; isin: string; assetClass: string | null; terPct: number | null; shareCurrency: string | null; assetsUnderManagement: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields);
 
 function baseProduct(input: {
   issuer: "BNP Paribas" | "iShares" | "Xtrackers";
@@ -81,7 +81,7 @@ export function mapIssuerCatalogRecords(records: readonly IssuerCatalogRecord[])
       currency: record.shareCurrency,
       ongoingCharges: record.terPct === null ? null : record.terPct.toLocaleString("fr-FR") + " %",
       assetsUnderManagement: record.assetsUnderManagement,
-      exposure: record.assetClass, sourceUrl: record.sourceUrl,
+      exposure: record.assetClass, sourceUrl: record.sourceUrl, officialProductUrl: record.productUrl,
       performanceYtd: record.performanceYtd, performance1y: record.performance1y,
       performance3y: record.performance3y, performance5y: record.performance5y,
       performance10y: record.performance10y, performanceAsOf: record.performanceAsOf,
