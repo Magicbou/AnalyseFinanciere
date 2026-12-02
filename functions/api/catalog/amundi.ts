@@ -41,7 +41,7 @@ export async function onRequestGet({ request }: PagesContext): Promise<Response>
     const products = [...new Map(rows.map(product => [product.isin + "|" + product.ticker, product])).values()];
     const sourceTotal = extractAmundiTotal(firstPage);
     const productCount = countUniqueAmundiProducts(products);
-    const filtered = search ? products.filter(product => [product.name, product.isin, product.ticker, product.wkn, product.exposure].some(value => value.toLowerCase().includes(search))) : products;
+    const filtered = search ? products.filter(product => [product.name, product.isin, product.ticker, product.wkn, product.exposure].filter((value): value is string => typeof value === "string").some(value => value.toLowerCase().includes(search))) : products;
     const paginationTruncated = pending.length > 0;
     const completeness = sourceTotal !== null && productCount === sourceTotal && failedPageCount === 0 && !paginationTruncated ? "complete" : "partial";
 
