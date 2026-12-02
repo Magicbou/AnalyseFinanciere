@@ -9,7 +9,7 @@ import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
 import { fetchWithRetry } from "./lib/retry-fetch";
 
-const APP_VERSION = "0.11.3";
+const APP_VERSION = "0.11.4";
 
 interface D1PreparedStatement { bind(...values: unknown[]): D1PreparedStatement; all<T = Record<string, unknown>>(): Promise<{ results: T[] }>; }
 interface D1Database { prepare(query: string): D1PreparedStatement; batch<T = unknown>(statements: D1PreparedStatement[]): Promise<T[]>; }

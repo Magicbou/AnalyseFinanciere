@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { mapIssuerCatalogRecords } from "./issuer-catalog";
+
+describe("multi-issuer catalogue adapters", () => {
+  it("maps BNP Paribas products without inventing trading or performance data", () => {
+    const [product] = mapIssuerCatalogRecords([{
+      issuer: "BNP Paribas", name: "BNP Paribas Easy CAC 40 ESG UCITS ETF",
+      isin: "FR0010150458", sourceUrl: "https://example.com/catalogue",
+      productUrl: "https://example.com/fund"
+    }]);
+    expect(product).toMatchObject({
+      issuer: "BNP Paribas", isin: "FR0010150458",
+      officialProductUrl: "https://example.com/fund",
+      ticker: "", currency: "", nav: null, navDate: null,
+      performance1y: null, performance3y: null, performance5y: null,
+      performance10y: null, certificationStatus: "partial"
+    });
+  });
+
+  it("preserves only fields explicitly published by iShares", () => {
+    const [product] = mapIssuerCatalogRecords([{
+      issuer: "iShares", name: "iShares Core S&P 500 UCITS ETF",
+      ticker: "CSPX", isin: "IE00B5BMR087", baseCurrency: "Euro",
+      terPct: 0.07, assetsUnderManagement: "157 792,21 M", aumDate: "01-déc-2026",
+      sourceUrl: "https://example.com/ishares", productUrl: "https://example.com/fund"
+    }]);
+    expect(product).toMatchObject({
+      issuer: "iShares", ticker: "CSPX", currency: "Euro",
+      officialProductUrl: "https://example.com/fund",
+      assetsUnderManagement: "157 792,21 M", ongoingCharges: "0,07 %",
+      nav: null, performance1y: null
+    });
+  });
+
+  it("keeps Xtrackers TER and asset class but does not infer a listing", () => {
+    const [product] = mapIssuerCatalogRecords([{
+      issuer: "Xtrackers", name: "Xtrackers MSCI World UCITS ETF",
+      isin: "IE00BJ0KDQ92", assetClass: "Equity", terPct: 0.19,
+      shareCurrency: "USD", assetsUnderManagement: null,
+      sourceUrl: "https://example.com/xtrackers"
+    }]);
+    expect(product).toMatchObject({
+      issuer: "Xtrackers", ticker: "", currency: "USD",
+      ongoingCharges: "0,19 %", exposure: "Equity",
+      assetsUnderManagement: null, nav: null, performance1y: null
+    });
+  });
+});

@@ -1,5 +1,8 @@
 export type EtfRiskIndicator = { value: number; type: "SRI" | "SRRI"; sourceUrl: string; documentDate: string; checkedAt: string };
+export type EtfIssuer = "Amundi" | "BNP Paribas" | "iShares" | "Xtrackers" | "Other";
 export type AmundiCatalogProduct = {
+  issuer?: EtfIssuer;
+  officialProductUrl?: string | null;
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   instrumentType?: "ETF" | "ETP";
   ongoingCharges: string | null; assetsUnderManagement: string | null; sfdr: string | null;
