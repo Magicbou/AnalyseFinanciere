@@ -33,6 +33,10 @@ jobs:
           grep -q "performance10y" src/App.tsx
           grep -q "function MarketHistoryChart" src/App.tsx
           grep -q "onPointerMove" src/App.tsx
+          grep -q 'performance3y: performance("THREE_YEARS")' src/worker.ts
+          grep -q 'performance5y: performance("FIVE_YEARS")' src/worker.ts
+          grep -q 'performance10y: performance("TEN_YEARS")' src/worker.ts
+          grep -q 'url.pathname === "/api/market/history"' src/worker.ts
           setsid npx --yes wrangler@4 dev --local --ip 127.0.0.1 --port 8788 --log-level error > /tmp/investpilot-worker.log 2>&1 &
           server_pid=$!
           trap 'kill -- -"$server_pid" 2>/dev/null || true' EXIT
@@ -53,6 +57,8 @@ jobs:
           curl --silent --show-error --fail --max-time 45 http://127.0.0.1:8788/api/assurance-vie/contracts > /tmp/investpilot-assurance.json
           node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-assurance.json","utf8")); const contract=data.contracts?.find(item=>item.slug==="linxea-spirit-2"); if(data.status!=="ok" || data.contractCount<10 || !contract || contract.entryFeePct!==0 || contract.ucManagementFeePct!==0.5) { console.error(data.message || data); process.exit(1); }'
           curl --silent --show-error --fail --max-time 30 http://127.0.0.1:8788/api/market/fx > /tmp/investpilot-fx.json
+          history_http=$(curl --silent --show-error --max-time 30 -o /tmp/investpilot-history.json -w "%{http_code}" "http://127.0.0.1:8788/api/market/history?isin=INVALID&ticker=INVALID" || true)
+          test "$history_http" = "400"
           # Exercise the live Amundi finder and every pagination page before allowing the PR to merge.
           amundi_http=$(curl --silent --show-error --max-time 120 -o /tmp/investpilot-amundi.json -w "%{http_code}" http://127.0.0.1:8788/api/catalog/amundi || true)
           echo "Amundi local Worker HTTP status: $amundi_http"
