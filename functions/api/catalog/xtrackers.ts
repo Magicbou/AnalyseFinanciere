@@ -14,6 +14,17 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     const html = await response.text();
     const products = parseXtrackersPublicProducts(html, SOURCE_URL);
     const debug = new URL(_context.request.url).searchParams.get("debug") === "1";
+    let appDiagnostics: Record<string, unknown> | null = null;
+    if (debug) {
+      const scriptPath = html.match(/<script[^>]+src=["']([^"']+\\.js)["']/i)?.[1];
+      if (scriptPath) {
+        const scriptUrl = new URL(scriptPath, SOURCE_URL).toString();
+        const scriptResponse = await fetch(scriptUrl, { headers: { Accept: "application/javascript,*/*;q=0.8", Referer: SOURCE_URL, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } });
+        const script = await scriptResponse.text();
+        const matches = [...script.matchAll(/.{0,100}(?:PDP_API_BASE_URL|AFP_BASE_URL|\\/api\\/|product.{0,40}api|api.{0,40}product|graphql).{0,160}/gi)].slice(0, 40).map(m => m[0]);
+        appDiagnostics = { httpStatus: scriptResponse.status, scriptUrl, length: script.length, matches: matches.join("\\n---\\n"), matchCount: matches.length };
+      }
+    }
     return Response.json({
       status: products.length ? "ok" : "unparsed_source",
       source: SOURCE_URL,
@@ -22,7 +33,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
       completeness: "partial",
       notice: "Catalogue public Xtrackers. La page de recherche consultée n'expose qu'une partie des résultats dans le HTML récupéré ; le fichier XLSX officiel est proposé par l'émetteur mais n'est pas encore intégré. Aucune cotation, place ou devise de négociation n'est déduite.",
       products,
-      ...(debug ? { diagnostics: { htmlLength: html.length, trCount: (html.match(/<tr\\b/gi) ?? []).length, tableCount: (html.match(/<table\\b/gi) ?? []).length, knownIsinIndex: html.indexOf("IE00BJ0KDQ92"), nearKnownIsin: (() => { const i = html.indexOf("IE00BJ0KDQ92"); return i >= 0 ? html.slice(Math.max(0, i - 700), i + 700) : html.slice(0, 1200); })() } } : {})
+      ...(debug ? { diagnostics: { htmlLength: html.length, preview: html, app: appDiagnostics } } : {})
     }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900", "X-Content-Type-Options": "nosniff" } });
   } catch {
     return Response.json({ status: "source_unavailable", source: SOURCE_URL, products: [] }, { status: 502 });
