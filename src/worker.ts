@@ -895,26 +895,30 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
     if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) return;
     verifiedProducts = catalogue.products;
     // Extend scheduled refresh verification to exact iShares ISIN/ticker pairs.
-    // Amundi remains authoritative when an ISIN exists in both catalogues.
-    const iSharesResponse = await getIshares({
-      request: new Request("https://investpilot.internal/api/catalog/ishares")
-    });
-    if (iSharesResponse.ok) {
-      const iSharesCatalogue = await iSharesResponse.json() as {
-        status?: string;
-        products?: Array<{ isin: string; ticker: string | null }>;
-      };
-      if (iSharesCatalogue.status === "ok" && Array.isArray(iSharesCatalogue.products)) {
-        const knownIsins = new Set(verifiedProducts.map(product => product.isin.toUpperCase()));
-        for (const product of iSharesCatalogue.products) {
-          const isin = product.isin.trim().toUpperCase();
-          const ticker = product.ticker?.trim() ?? "";
-          if (!knownIsins.has(isin) && /^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) && ticker) {
-            verifiedProducts.push({ isin, listings: [{ ticker, exchangePlace: null }] });
-            knownIsins.add(isin);
+    // An iShares outage must never block the already verified Amundi refresh.
+    try {
+      const iSharesResponse = await getIshares({
+        request: new Request("https://investpilot.internal/api/catalog/ishares")
+      });
+      if (iSharesResponse.ok) {
+        const iSharesCatalogue = await iSharesResponse.json() as {
+          status?: string;
+          products?: Array<{ isin: string; ticker: string | null }>;
+        };
+        if (iSharesCatalogue.status === "ok" && Array.isArray(iSharesCatalogue.products)) {
+          const knownIsins = new Set(verifiedProducts.map(product => product.isin.toUpperCase()));
+          for (const product of iSharesCatalogue.products) {
+            const isin = product.isin.trim().toUpperCase();
+            const ticker = product.ticker?.trim() ?? "";
+            if (!knownIsins.has(isin) && /^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) && ticker) {
+              verifiedProducts.push({ isin, listings: [{ ticker, exchangePlace: null }] });
+              knownIsins.add(isin);
+            }
           }
         }
       }
+    } catch {
+      // Keep Amundi verification active even if iShares is temporarily unavailable.
     }
   } catch {
     return;
