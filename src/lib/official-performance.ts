@@ -5,7 +5,7 @@
  */
 export function normalizeOfficialPerformancePct(value: unknown, unit: unknown): number | null {
   if (typeof value === "string") {
-    const raw = value.trim().replace(/\\s/g, "").replace(",", ".");
+    const raw = value.trim().replace(/\s/g, "").replace(",", ".");
     if (!raw) return null;
     if (raw.endsWith("%")) {
       const parsed = Number(raw.slice(0, -1));
@@ -19,14 +19,14 @@ export function normalizeOfficialPerformancePct(value: unknown, unit: unknown): 
   if (!Number.isFinite(parsed)) return null;
 
   const normalizedUnit = String(unit ?? "").trim().toUpperCase()
-    .replace(/[\\s_-]/g, "");
+    .replace(/[\s_-]/g, "");
   if (["%", "PCT", "PERCENT", "PERCENTAGE"].includes(normalizedUnit)) return parsed;
   if (["RATIO", "DECIMAL", "FRACTION", "UNITINTERVAL"].includes(normalizedUnit)) return parsed * 100;
   return null;
 }
 
 const normalizeKey = (value: unknown): string => String(value ?? "")
-  .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 const PERIOD_ALIASES: Record<string, string[]> = {
