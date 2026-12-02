@@ -37,7 +37,7 @@ describe("multi-issuer catalogue adapters", () => {
       issuer: "Xtrackers", name: "Xtrackers MSCI World UCITS ETF",
       isin: "IE00BJ0KDQ92", assetClass: "Equity", terPct: 0.19,
       shareCurrency: "USD", assetsUnderManagement: null,
-      sourceUrl: "https://example.com/xtrackers"
+      sourceUrl: "https://example.com/xtrackers", productUrl: null
     }]);
     expect(product).toMatchObject({
       issuer: "Xtrackers", ticker: "", currency: "USD",
