@@ -1,6 +1,6 @@
 export type EtfRiskIndicator = { value: number; type: "SRI" | "SRRI"; sourceUrl: string; documentDate: string; checkedAt: string };
 export type AmundiCatalogProduct = {
-  issuer: "Amundi" | "Xtrackers";
+  issuer: "Amundi" | "Xtrackers" | "iShares" | "BNP Paribas";
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   ongoingCharges: string | null; assetsUnderManagement: string | null; sfdr: string | null;
   exposure: string | null; nav: string | null; navDate: string | null;
@@ -10,7 +10,7 @@ export type AmundiCatalogProduct = {
 export type AmundiCatalogResponse = {
   status: "ok" | "source_unavailable" | "unparsed_source";
   source: string; retrievedAt?: string; sourceTotal?: number | null; productCount?: number;
-  listingCount?: number; returnedCount?: number; pageCount?: number;
+  listingCount?: number; returnedCount?: number; pageCount?: number; failedPageCount?: number; paginationTruncated?: boolean;
   completeness?: "complete" | "partial";
   audit?: {
     officialProductTotal: number | null;
