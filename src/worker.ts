@@ -4,6 +4,7 @@ import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-pari
 import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
 import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers";
 import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
+import { buildAmundiPageUrls, extractAmundiTotal, parseAmundiRows } from "./lib/amundi-parser";
 import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 import insuranceRiskRegistry from "../data/assurance-vie-uc-risk-verified.json";
 
@@ -12,9 +13,6 @@ interface Env {
 }
 
 const AMUNDI_SOURCE = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
-// Référence observée sur le finder officiel Amundi le 2 décembre 2026.
-// Elle sert uniquement au contrôle de complétude, jamais à fabriquer des produits.
-const AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT = 654;
 const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers } });
 
@@ -451,16 +449,103 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       }];
     });
 
-    // One product may expose several listings; the application compares funds by ISIN.
-    const uniqueProducts = [...new Map(mapped.map(product => [product.isin, product])).values()];
+    // ProductAPI can return only one batch. The official HTML finder exposes
+    // the total and its 50-row pages; crawl them to recover missing ISINs.
+    const apiUniqueProducts = [...new Map(mapped.map(product => [product.isin, product])).values()];
+    const htmlHeaders = {
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+      "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.11.1; +catalogue source attribution)",
+      Referer: AMUNDI_SOURCE,
+      "Cache-Control": "no-cache"
+    };
+    let officialSourceTotal: number | null = null;
+    let htmlPagesFetched = 0;
+    let failedHtmlPages = 0;
+    let paginationTruncated = false;
+    const htmlProducts: AmundiCatalogProduct[] = [];
+    try {
+      const firstHtmlResponse = await fetch(AMUNDI_SOURCE, { headers: htmlHeaders });
+      if (firstHtmlResponse.ok) {
+        const firstHtml = await firstHtmlResponse.text();
+        officialSourceTotal = extractAmundiTotal(firstHtml);
+        const pageUrls = buildAmundiPageUrls(AMUNDI_SOURCE, officialSourceTotal, 50);
+        const pageResults = await Promise.all(pageUrls.map(async pageUrl => {
+          try {
+            const pageResponse = await fetch(pageUrl, { headers: htmlHeaders });
+            return pageResponse.ok
+              ? { html: await pageResponse.text(), failed: false }
+              : { html: "", failed: true };
+          } catch {
+            return { html: "", failed: true };
+          }
+        }));
+        const htmlDocuments = [firstHtml];
+        const seenBodies = new Set([firstHtml]);
+        for (const result of pageResults) {
+          if (result.failed || !result.html) {
+            failedHtmlPages += 1;
+            continue;
+          }
+          if (seenBodies.has(result.html)) {
+            failedHtmlPages += 1;
+            continue;
+          }
+          seenBodies.add(result.html);
+          htmlDocuments.push(result.html);
+        }
+        htmlPagesFetched = htmlDocuments.length;
+        paginationTruncated = officialSourceTotal === null
+          || htmlPagesFetched !== Math.ceil(officialSourceTotal / 50)
+          || failedHtmlPages > 0;
+        const htmlRows = htmlDocuments.flatMap(html => parseAmundiRows(html, AMUNDI_SOURCE));
+        for (const row of htmlRows) {
+          htmlProducts.push({
+            issuer: "Amundi", ticker: row.ticker, wkn: row.wkn, name: row.name,
+            isin: row.isin, currency: row.currency, ongoingCharges: row.ongoingCharges,
+            assetsUnderManagement: row.assetsUnderManagement, sfdr: row.sfdr,
+            exposure: row.exposure, nav: row.nav, navDate: row.navDate,
+            performanceYtd: row.performanceYtd, performance1y: row.performance1y,
+            performance3y: null, performance5y: null, performance10y: null,
+            riskIndicator: getVerifiedEtfRiskIndicator(riskRegistry, row.isin),
+            sourceUrl: AMUNDI_SOURCE
+          });
+        }
+      } else {
+        failedHtmlPages += 1;
+        paginationTruncated = true;
+      }
+    } catch {
+      failedHtmlPages += 1;
+      paginationTruncated = true;
+    }
+
+    // ProductAPI fields take precedence; HTML fills missing products and dated NAVs.
+    const mergedByIsin = new Map(apiUniqueProducts.map(product => [product.isin, product]));
+    for (const htmlProduct of htmlProducts) {
+      const current = mergedByIsin.get(htmlProduct.isin);
+      if (!current) {
+        mergedByIsin.set(htmlProduct.isin, htmlProduct);
+        continue;
+      }
+      mergedByIsin.set(htmlProduct.isin, {
+        ...htmlProduct, ...current,
+        nav: current.nav ?? htmlProduct.nav,
+        navDate: current.navDate ?? htmlProduct.navDate,
+        performanceYtd: current.performanceYtd ?? htmlProduct.performanceYtd,
+        performance1y: current.performance1y ?? htmlProduct.performance1y
+      });
+    }
+    const uniqueProducts = [...mergedByIsin.values()];
     const missingIsinCount = visibleProducts.filter(product => {
       const isin = asText(product.characteristics?.ISIN).toUpperCase();
       return !/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin);
     }).length;
     const duplicateIsinCount = mapped.length - uniqueProducts.length;
     const missingNameCount = visibleProducts.filter(product => !asText(product.characteristics?.SHARE_MARKETING_NAME)).length;
-    const complete = uniqueProducts.length === AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT
-      && uniqueProducts.length === visibleProducts.length
+    const complete = officialSourceTotal !== null
+      && uniqueProducts.length === officialSourceTotal
+      && !paginationTruncated
       && missingIsinCount === 0
       && missingNameCount === 0
       && duplicateIsinCount === 0
@@ -479,17 +564,21 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       source: AMUNDI_SOURCE,
       apiSource: apiUrl,
       retrievedAt,
-      sourceTotal: AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT,
+      sourceTotal: officialSourceTotal,
       productCount: uniqueProducts.length,
-      listingCount: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
+      listingCount: Math.max(uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0), htmlProducts.length),
       returnedCount: filtered.length,
-      pageCount: 1,
-      failedPageCount: 0,
-      paginationTruncated: false,
+      pageCount: htmlPagesFetched,
+      failedPageCount: failedHtmlPages,
+      paginationTruncated,
       completeness: complete ? "complete" : "partial",
       audit: {
-        publicFinderReference: { productCount: AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT, checkedAt: "2026-12-02", difference: uniqueProducts.length - AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT, status: uniqueProducts.length === AMUNDI_PUBLIC_FINDER_EXPECTED_COUNT ? "count_matches" : "count_mismatch_unresolved" },
+        publicFinderReference: { productCount: officialSourceTotal, checkedAt: retrievedAt, difference: officialSourceTotal === null ? null : uniqueProducts.length - officialSourceTotal, status: officialSourceTotal !== null && uniqueProducts.length === officialSourceTotal ? "count_matches" : "count_mismatch" },
         apiProductRecords: allProducts.length,
+        htmlProductRecords: htmlProducts.length,
+        htmlPagesFetched,
+        failedHtmlPages,
+        paginationTruncated,
         activeProductRecords: activeProducts.length,
         excludedByFranceRetailVisibility: activeProducts.length - franceRetailVisibleProducts.length,
         excludedNonEtfProducts: franceRetailVisibleProducts.length - visibleProducts.length,
