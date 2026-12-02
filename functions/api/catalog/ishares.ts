@@ -11,6 +11,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     if (!response.ok) return Response.json({ status: "source_unavailable", source: SOURCE_URL, upstreamStatus: response.status, products: [] }, { status: 502 });
     const html = await response.text();
     const products = parseIsharesPublicProducts(html, SOURCE_URL);
+    if (!products.length) console.log("CATALOG_SOURCE_DIAGNOSTIC", "iShares", { htmlLength: html.length, trCount: (html.match(/<tr\\b/gi) ?? []).length, tableCount: (html.match(/<table\\b/gi) ?? []).length, preview: html.slice(0, 900) });
     return Response.json({
       status: products.length ? "ok" : "unparsed_source",
       source: SOURCE_URL,
