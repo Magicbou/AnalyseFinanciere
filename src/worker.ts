@@ -178,104 +178,332 @@ async function getEuronextTrades(request: Request): Promise<Response> {
 }
 
 async function getAmundiCatalog(request: Request): Promise<Response> {
-  const search = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase();
+  const search = (new URL(request.url).searchParams.get("q") || "").trim().toLocaleLowerCase("fr-FR");
+  const apiUrl = new URL("/mapi/ProductAPI/getProductsData", AMUNDI_SOURCE).toString();
+  const context = {
+    countryName: "France",
+    countryCode: "FRA",
+    languageName: "French",
+    languageCode: "fr",
+    userProfileName: "RETAIL",
+    bcp47Code: "fr-FR"
+  };
+  const characteristics = [
+    "ISIN", "TICKER", "TER", "IS_CLIMATE", "SHARE_MARKETING_NAME", "CURRENCY", "AUM", "WKN",
+    "MNEMO", "INDEX_TICKER", "EXCHANGE_PLACE", "INCEPTION_DATE", "AUM_IN_EURO", "FUND_AUM_IN_EURO",
+    "NAV", "NAV_DATE_DISPLAYED", "FUND_TYPE", "FUND_REPLICATION_METHODOLOGY", "FUND_SFDR_CLASSIFICATION",
+    "FUND_ISR_LABEL", "STRATEGY", "SUBASSET_CLASS", "ASSET_CLASS", "ESG_SCOPE", "ESG_SCOPES",
+    "INVESTMENT_ZONE", "IMPACT", "CATEGORY", "DISTRIBUTION_POLICY", "CURRENCY_HEDGE", "FUND_PEA",
+    "MAIN_LISTING", "CORE", "IS_ESG", "FUND_ISSUER", "IS_THEMATIC", "MAIN_LISTINGS", "ETF_CLASSIFICATION2",
+    "IS_CORE", "LEVERAGE", "OLD_ISINS", "OLD_WKNS", "OLD_SHARE_MARKETING_NAMES", "INSURANCE_CONTRACTS_COUNT",
+    "INSURANCE_PAGE_URL", "FUND_DOMICILIATION_COUNTRY", "SRRI", "LISTING_PLACES", "DESCRIPTIF",
+    "IS_BEING_ABSORBED", "IS_BEING_ABSORBED_BY", "MARKET", "SHARE_TYPE", "IS_ACTIVELY_MANAGED",
+    "SHARE_CLASS_TYPE", "VISIBILITY_EXCEPTIONS"
+  ];
+  const metrics = ["ONE_YEAR", "THREE_YEARS", "FIVE_YEARS", "YEAR_TO_DATE", "TEN_YEARS"]
+    .map(period => ({ indicator: "shareCumulativePerformance", period }));
+  const retrievedAt = new Date().toISOString();
+  const sourceHeaders = {
+    Accept: "application/json, text/plain, */*",
+    "Content-Type": "application/json",
+    Origin: new URL(AMUNDI_SOURCE).origin,
+    Referer: AMUNDI_SOURCE,
+    "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.5; +catalogue source attribution)"
+  };
+
   try {
-    const headers = { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Cache-Control": "no-cache" };
-    const firstResponse = await fetch(AMUNDI_SOURCE, { headers });
-    if (!firstResponse.ok) {
-      return json({ status: "source_unavailable", source: AMUNDI_SOURCE, upstreamStatus: firstResponse.status, products: [] }, 502);
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: sourceHeaders,
+      body: JSON.stringify({
+        sortCriterias: [],
+        characteristics,
+        metrics,
+        context,
+        productType: "ALL",
+        historics: [],
+        url: true,
+        filters: []
+      })
+    });
+    if (!response.ok) {
+      return json({
+        status: "source_unavailable",
+        source: AMUNDI_SOURCE,
+        apiSource: apiUrl,
+        retrievedAt,
+        upstreamStatus: response.status,
+        products: [],
+        message: "L'API officielle Amundi est indisponible. Aucun ancien catalogue ni chiffre de remplacement n'est affiché."
+      }, 502);
     }
 
-    // Amundi may expose only the next page in the current HTML. Discover links
-    // recursively instead of fetching only the links found on page one.
-    const firstPage = await firstResponse.text();
-    const pages: string[] = [firstPage];
-    const visited = new Set<string>([AMUNDI_SOURCE]);
-    const pending = [...discoverAmundiPaginationLinks(firstPage, AMUNDI_SOURCE)];
-    let failedPageCount = 0;
-    const MAX_PAGES = 100;
+    const payload = await response.json() as {
+      products?: Array<{
+        productId?: string;
+        productType?: string;
+        characteristics?: Record<string, unknown>;
+        metrics?: Array<{ indicator?: string; period?: string; value?: unknown }>;
+      }>;
+    };
+    if (!Array.isArray(payload.products)) {
+      return json({
+        status: "unparsed_source", source: AMUNDI_SOURCE, apiSource: apiUrl,
+        retrievedAt, products: [],
+        message: "Le format de réponse de l'API Amundi a changé. Aucune donnée n'a été importée."
+      }, 502);
+    }
 
-    while (pending.length > 0 && pages.length < MAX_PAGES) {
-      const pageUrl = pending.shift()!;
-      if (visited.has(pageUrl)) continue;
-      visited.add(pageUrl);
-      try {
-        const pageResponse = await fetch(pageUrl, { headers });
-        if (!pageResponse.ok) {
-          failedPageCount += 1;
-          continue;
-        }
-        const html = await pageResponse.text();
-        pages.push(html);
-        for (const discoveredUrl of discoverAmundiPaginationLinks(html, AMUNDI_SOURCE)) {
-          if (!visited.has(discoveredUrl) && !pending.includes(discoveredUrl)) pending.push(discoveredUrl);
-        }
-      } catch {
-        failedPageCount += 1;
+    const allProducts = payload.products;
+    const activeProducts = allProducts.filter(product => product.productType === "PRODUCT");
+    const visibleProducts = activeProducts.filter(product => {
+      const exceptions = product.characteristics?.VISIBILITY_EXCEPTIONS;
+      if (!Array.isArray(exceptions)) return true;
+      return !exceptions.some((exception: unknown) => {
+        if (!exception || typeof exception !== "object") return false;
+        const item = exception as { countryCode?: unknown; userProfileName?: unknown };
+        return String(item.countryCode ?? "").toUpperCase() === context.countryCode
+          && String(item.userProfileName ?? "").toUpperCase() === context.userProfileName;
+      });
+    });
+
+    const asText = (value: unknown): string => {
+      if (typeof value === "string") return value.trim();
+      if (typeof value === "number" && Number.isFinite(value)) return String(value);
+      return "";
+    };
+    const asNumberText = (value: unknown): string | null => {
+      if (typeof value === "number") return Number.isFinite(value) ? String(value) : null;
+      if (typeof value === "string") {
+        const cleaned = value.trim().replace(/\s/g, "").replace(/%$/, "").replace(",", ".");
+        if (!cleaned) return null;
+        const parsed = Number(cleaned);
+        return Number.isFinite(parsed) ? String(parsed) : null;
       }
-    }
+      if (value && typeof value === "object") {
+        const record = value as Record<string, unknown>;
+        for (const key of ["value", "amount", "number", "numericValue", "rawValue", "displayValue", "formattedValue"]) {
+          if (record[key] !== undefined && record[key] !== value) {
+            const parsed = asNumberText(record[key]);
+            if (parsed !== null) return parsed;
+          }
+        }
+      }
+      return null;
+    };
+    const formatDate = (value: unknown): string | null => {
+      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+      const date = new Date(value);
+      if (!Number.isFinite(date.getTime())) return null;
+      return new Intl.DateTimeFormat("fr-FR", {
+        timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric"
+      }).format(date);
+    };
 
-    const paginationTruncated = pending.length > 0;
-    const rawRows = pages.flatMap(html => parseAmundiRows(html, AMUNDI_SOURCE));
+    const exchangeBySuffix: Record<string, string> = {
+      FP: "Euronext Paris", GY: "Xetra", LN: "London Stock Exchange",
+      IM: "Borsa Italiana", SW: "SIX Swiss Exchange", NA: "Euronext Amsterdam",
+      BB: "Euronext Brussels", SM: "BME", GR: "Frankfurt", SS: "Nasdaq Stockholm",
+      BW: "BX Swiss", PW: "WSE"
+    };
     const riskRegistry = etfRiskRegistry.products as Record<string, unknown>;
-    const products = [...new Map(rawRows.map(row => [row.isin + "|" + row.ticker, row])).values()]
-      .map(row => ({ ...row, issuer: "Amundi" as const, riskIndicator: getVerifiedEtfRiskIndicator(riskRegistry, row.isin) }));
-    const sourceTotal = extractAmundiTotal(firstPage);
-    const productCount = countUniqueAmundiProducts(products);
-    const navMissingCount = products.filter(product => !product.nav).length;
-    const navWithoutDateCount = products.filter(product => Boolean(product.nav) && !product.navDate).length;
-    const navDates = products.map(product => product.navDate).filter((value): value is string => Boolean(value))
-      .map(value => {
-        const [day, month, year] = value.split("/");
-        return { display: value, iso: `${year}-${month}-${day}` };
-      }).sort((a, b) => a.iso.localeCompare(b.iso));
-    const complete = sourceTotal !== null && productCount === sourceTotal && failedPageCount === 0 && !paginationTruncated;
+    const mapped = visibleProducts.flatMap(product => {
+      const data = product.characteristics ?? {};
+      const isin = asText(data.ISIN).toUpperCase();
+      const name = asText(data.SHARE_MARKETING_NAME);
+      if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) || !name) return [];
+      const listings = data.MAIN_LISTINGS && typeof data.MAIN_LISTINGS === "object"
+        ? data.MAIN_LISTINGS as Record<string, unknown> : {};
+      const listingCountries = new Map<string, string[]>();
+      for (const [countryCode, rawTicker] of Object.entries(listings)) {
+        const listingTicker = asText(rawTicker);
+        if (!listingTicker) continue;
+        listingCountries.set(listingTicker, [...(listingCountries.get(listingTicker) ?? []), countryCode]);
+      }
+      const listingRows = [...listingCountries.entries()].map(([listingTicker, countryCodes]) => {
+        const suffix = listingTicker.trim().split(/\s+/).pop()?.toUpperCase() ?? "";
+        return { ticker: listingTicker, exchangePlace: exchangeBySuffix[suffix] ?? null, countryCodes };
+      });
+      const ticker = asText(listings[context.countryCode])
+        || asText(listings.DEU)
+        || asText(Object.values(listings)[0])
+        || asText(data.MNEMO);
+      const tickerSuffix = ticker.trim().split(/\s+/).pop()?.toUpperCase() ?? "";
+      const declaredListingPlaces = Array.isArray(data.LISTING_PLACES)
+        ? data.LISTING_PLACES.map(asText).filter(Boolean)
+        : [];
+      const normalizePlace = (place: string) => {
+        const value = place.trim().toUpperCase();
+        if (value === "LSE") return "LONDON STOCK EXCHANGE";
+        if (value === "SIX") return "SIX SWISS EXCHANGE";
+        if (value === "SIX SWISS EX") return "SIX SWISS EXCHANGE";
+        if (value === "OMX") return "NASDAQ STOCKHOLM";
+        return value;
+      };
+      const inferredPlaces = [...new Set(listingRows.map(listing => listing.exchangePlace).filter((place): place is string => Boolean(place)))];
+      const declaredPlaceSet = new Set(declaredListingPlaces.map(normalizePlace));
+      const inferredPlaceSet = new Set(inferredPlaces.map(normalizePlace));
+      // MAIN_LISTINGS ne contient que les tickers principaux par pays ;
+      // LISTING_PLACES peut légitimement déclarer des places supplémentaires.
+      // On vérifie donc que chaque place inférée est déclarée, sans exiger l'égalité des ensembles.
+      const listingPlaceMismatch = inferredPlaceSet.size > 0
+        && (declaredPlaceSet.size === 0
+          || [...inferredPlaceSet].some(place => !declaredPlaceSet.has(place)));
+      const primaryListing = listingRows.find(listing => listing.ticker === ticker);
+      const orderedListingRows = primaryListing
+        ? [primaryListing, ...listingRows.filter(listing => listing.ticker !== ticker)]
+        : listingRows;
+      const productMetrics = Array.isArray(product.metrics) ? product.metrics : [];
+      const performance = (period: string) => {
+        const aliases: Record<string, string[]> = {
+          YEAR_TO_DATE: ["YEAR_TO_DATE", "YTD", "YTD_PERFORMANCE"],
+          ONE_YEAR: ["ONE_YEAR", "1_YEAR", "1Y", "ONE_YEAR_PERFORMANCE"],
+          THREE_YEARS: ["THREE_YEARS", "3_YEARS", "3Y", "THREE_YEARS_PERFORMANCE"],
+          FIVE_YEARS: ["FIVE_YEARS", "5_YEARS", "5Y", "FIVE_YEARS_PERFORMANCE"],
+          TEN_YEARS: ["TEN_YEARS", "10_YEARS", "10Y", "TEN_YEARS_PERFORMANCE"]
+        };
+        const acceptedPeriods = aliases[period] ?? [period];
+        const metric = productMetrics.find(item =>
+          ["SHARECUMULATIVEPERFORMANCE", "PERFORMANCE"].includes(String(item.indicator ?? "").toUpperCase())
+          && acceptedPeriods.includes(String(item.period ?? "").toUpperCase())
+        ) as Record<string, unknown> | undefined;
+        const metricValue = metric?.value ?? metric?.values ?? metric?.performance ?? metric?.result;
+        const directValue = asNumberText(metricValue);
+        if (directValue !== null) {
+          const alreadyPercent = typeof metricValue === "string" && metricValue.includes("%");
+          return alreadyPercent ? directValue : String(Number(directValue) * 100);
+        }
+        const characteristicKeys = [
+          `PERFORMANCE_${period}`, `PERF_${period}`, period,
+          ...acceptedPeriods.map(alias => `PERFORMANCE_${alias}`)
+        ];
+        for (const key of characteristicKeys) {
+          const parsed = asNumberText(data[key]);
+          if (parsed !== null) return String(Number(parsed) * 100);
+        }
+        return null;
+      };
+      const exposure = asText(data.INVESTMENT_ZONE)
+        || asText(data.ETF_CLASSIFICATION2)
+        || asText(data.ASSET_CLASS)
+        || asText(data.SUBASSET_CLASS)
+        || asText(data.MARKET)
+        || asText(data.DESCRIPTIF);
+      const ter = asNumberText(data.TER);
+      return [{
+        issuer: "Amundi" as const,
+        ticker,
+        exchangePlace: exchangeBySuffix[tickerSuffix] ?? null,
+        listings: orderedListingRows,
+        declaredListingPlaces,
+        listingPlaceMismatch,
+        wkn: asText(data.WKN),
+        name,
+        isin,
+        currency: asText(data.CURRENCY) || asText((product as any).currencies?.CURRENCY) || "",
+        ongoingCharges: ter === null ? null : `${ter} %`,
+        assetsUnderManagement: asNumberText(data.FUND_AUM_IN_EURO)
+          ?? asNumberText(data.AUM_IN_EURO)
+          ?? asNumberText(data.AUM),
+        sfdr: asText(data.FUND_SFDR_CLASSIFICATION) || null,
+        exposure: exposure || null,
+        nav: asNumberText(data.NAV),
+        navDate: formatDate(data.NAV_DATE_DISPLAYED),
+        performanceYtd: performance("YEAR_TO_DATE"),
+        performance1y: performance("ONE_YEAR"),
+        performance3y: performance("THREE_YEARS"),
+        performance5y: performance("FIVE_YEARS"),
+        performance10y: performance("TEN_YEARS"),
+        // Amundi publishes the SRRI on the product characteristics. Keep only
+        // the official 1–7 scale; missing or malformed values remain unavailable.
+        srri: /^[1-7]$/.test(asText(data.SRRI)) ? asText(data.SRRI) : null,
+        riskIndicator: getVerifiedEtfRiskIndicator(riskRegistry, isin),
+        sourceUrl: AMUNDI_SOURCE,
+        sourceType: "amundi" as const
+      }];
+    });
+
+    // One product may expose several listings; the application compares funds by ISIN.
+    const uniqueProducts = [...new Map(mapped.map(product => [product.isin, product])).values()];
+    const missingIsinCount = visibleProducts.filter(product => {
+      const isin = asText(product.characteristics?.ISIN).toUpperCase();
+      return !/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin);
+    }).length;
+    const duplicateIsinCount = mapped.length - uniqueProducts.length;
+    const missingNameCount = visibleProducts.filter(product => !asText(product.characteristics?.SHARE_MARKETING_NAME)).length;
+    const complete = uniqueProducts.length > 500
+      && uniqueProducts.length === visibleProducts.length
+      && missingIsinCount === 0
+      && missingNameCount === 0
+      && duplicateIsinCount === 0
+      && uniqueProducts.every(product => Boolean(product.isin && product.name));
     const filtered = search
-      ? products.filter(product => [product.name, product.isin, product.ticker, product.wkn, product.exposure].some(value => value?.toLowerCase().includes(search) ?? false))
-      : products;
+      ? uniqueProducts.filter(product => [
+          product.name, product.isin, product.ticker, product.wkn, product.exposure,
+          product.currency, product.sfdr
+        ].some(value => (value ?? "").toLocaleLowerCase("fr-FR").includes(search)))
+      : uniqueProducts;
+
     return json({
-      status: products.length ? "ok" : "unparsed_source",
+      status: complete ? "ok" : "unparsed_source",
       source: AMUNDI_SOURCE,
-      retrievedAt: new Date().toISOString(),
-      sourceTotal,
-      productCount,
-      listingCount: products.length,
+      apiSource: apiUrl,
+      retrievedAt,
+      sourceTotal: uniqueProducts.length,
+      productCount: uniqueProducts.length,
+      listingCount: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
       returnedCount: filtered.length,
-      pageCount: pages.length,
-      failedPageCount,
-      paginationTruncated,
+      pageCount: 1,
+      failedPageCount: 0,
+      paginationTruncated: false,
       completeness: complete ? "complete" : "partial",
       audit: {
-        officialProductTotal: sourceTotal,
-        uniqueIsinCount: productCount,
-        parsedListingCount: rawRows.length,
-        uniqueListingCount: products.length,
-        duplicateListingRows: rawRows.length - products.length,
-        discoveredAdditionalPages: visited.size - 1,
-        fetchedPages: pages.length,
-        failedPages: failedPageCount,
-        missingNavCount: navMissingCount,
-        navWithoutPublicationDateCount: navWithoutDateCount,
-        oldestNavDate: navDates[0]?.display ?? null,
-        newestNavDate: navDates.at(-1)?.display ?? null,
-        upstreamFinalUrl: firstResponse.url,
-        upstreamContentType: firstResponse.headers.get("content-type"),
-        sourceHtmlLength: firstPage.length,
-        sourceHasSummaryMarker: firstPage.includes("ETF_FINDER_SUMMARY"),
-        sourceHtmlRowCount: (firstPage.match(/<tr\b/gi) ?? []).length,
-        sourceSummarySnippet: firstPage.match(/.{0,100}trouv.{0,100}/i)?.[0] ?? null,
-        sourceFirstTableSnippet: (() => { const index = firstPage.toLowerCase().indexOf("<table"); return index >= 0 ? firstPage.slice(index, index + 350) : null; })(),
-        sourceScriptUrls: [...firstPage.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["']/gi)].map(match => match[1]).slice(0, 30),
-        sourceApiHints: [...new Set(firstPage.match(/(?:https?:)?\\/\\/[^"'\\s<>]+|\\/[^"'\\s<>]*(?:api|graphql|search|product)[^"'\\s<>]*/gi) ?? [])].slice(0, 30),
-        completenessRule: "Complete only when the official total equals the distinct ISIN count and every recursively discovered page was fetched."
+        apiProductRecords: allProducts.length,
+        activeProductRecords: activeProducts.length,
+        excludedByFranceRetailVisibility: activeProducts.length - visibleProducts.length,
+        visibleProductRecords: visibleProducts.length,
+        uniqueVisibleIsinCount: uniqueProducts.length,
+        missingNavCount: uniqueProducts.filter(product => !product.nav).length,
+        navWithoutPublicationDateCount: uniqueProducts.filter(product => Boolean(product.nav) && !product.navDate).length,
+        productsWithTicker: uniqueProducts.filter(product => Boolean(product.ticker)).length,
+        productsWithCurrency: uniqueProducts.filter(product => /^[A-Z]{3}$/.test(product.currency)).length,
+        productsWithTer: uniqueProducts.filter(product => product.ongoingCharges !== null).length,
+        productsWithSrri: uniqueProducts.filter(product => product.srri !== null).length,
+        productsWithListing: uniqueProducts.filter(product => Boolean(product.listings?.length)).length,
+        productsWithListingPlaceMismatch: uniqueProducts.filter(product => product.listingPlaceMismatch).length,
+        missingNameCount,
+        totalDistinctListings: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
+        listingsWithoutRecognizedVenue: uniqueProducts.reduce((total, product) => total + (product.listings ?? []).filter(listing => !listing.exchangePlace).length, 0),
+        performanceCoverage: {
+          ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
+          oneYear: uniqueProducts.filter(product => product.performance1y !== null).length,
+          threeYears: uniqueProducts.filter(product => product.performance3y !== null).length,
+          fiveYears: uniqueProducts.filter(product => product.performance5y !== null).length,
+          tenYears: uniqueProducts.filter(product => product.performance10y !== null).length
+        },
+        missingIsinCount,
+        duplicateIsinCount,
+        country: context.countryName,
+        countryCode: context.countryCode,
+        profile: context.userProfileName,
+        completenessRule: "Catalogue complet si tous les produits actifs visibles pour le contexte France/RETAIL ont un ISIN valide et qu'aucun ISIN n'est dupliqué."
       },
-      notice: "Les valeurs liquidatives Amundi ne sont pas des cours de marché en temps réel. Aucun cours live n'est fourni par cet endpoint.",
+      notice: "Données issues de l'API officielle Amundi. Les valeurs liquidatives et performances sont celles publiées par l'émetteur, avec leur date propre ; elles ne constituent pas des cours de marché en temps réel.",
       products: filtered
     }, 200, { "Cache-Control": "public, max-age=300, s-maxage=900" });
-  } catch {
-    return json({ status: "source_unavailable", source: AMUNDI_SOURCE, products: [] }, 502);
+  } catch (error) {
+    return json({
+      status: "source_unavailable",
+      source: AMUNDI_SOURCE,
+      apiSource: apiUrl,
+      retrievedAt,
+      products: [],
+      message: error instanceof Error ? error.message : "Erreur de lecture de l'API officielle Amundi."
+    }, 502);
   }
 }
+
+
 
 const INSURANCE_FEES_CSV = "https://www.data.gouv.fr/api/1/datasets/r/3a1608bf-25e2-421f-bbd5-e46ae42256ab";
 const INSURANCE_EURO_CSV = "https://www.data.gouv.fr/api/1/datasets/r/d6c8853b-b38e-4aa3-a119-4cb7935429a6";
