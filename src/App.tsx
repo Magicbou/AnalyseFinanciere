@@ -922,7 +922,7 @@ function App() {
     ...getDocumentedAvIsins(assuranceVieSeed),
     ...Object.keys(amundiAvContractCounts).map(isin=>isin.toUpperCase()),
     ...(fortuneoData?.products ?? []).map(product=>product.isin.toUpperCase())
-  ]), [amundiAvContractCounts]);
+  ]), [amundiAvContractCounts, fortuneoData]);
   // Compteurs d'éligibilité calculés sur les ISIN distincts du périmètre émetteur affiché.
   const assuranceVieEligibleCount = useMemo(() => new Set(
     issuerScopedProducts.filter(product => documentedAvIsins.has(product.isin.toUpperCase())).map(product => product.isin.toUpperCase())
