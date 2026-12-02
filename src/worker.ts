@@ -1,4 +1,9 @@
 import { normalizeEsmaFirdsListings } from "./lib/esma-firds";
+import { onRequestGet as getAmundiPea } from "../functions/api/catalog/amundi-pea";
+import { onRequestGet as getAmundiAv } from "../functions/api/catalog/amundi-av";
+import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-paribas";
+import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
+import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
 import { fetchWithRetry } from "./lib/retry-fetch";
 
@@ -311,12 +316,24 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       return null;
     };
     const formatDate = (value: unknown): string | null => {
-      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
-      const date = new Date(value);
+      if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+        const milliseconds = value < 100_000_000_000 ? value * 1000 : value;
+        const date = new Date(milliseconds);
+        if (!Number.isFinite(date.getTime())) return null;
+        return new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+      }
+      if (typeof value !== "string") return null;
+      const raw = value.trim();
+      if (!raw) return null;
+      const frenchDate = raw.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);
+      if (frenchDate) {
+        const [, day, month, year] = frenchDate;
+        const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+        return date.getUTCDate() === Number(day) && date.getUTCMonth() === Number(month) - 1 ? raw : null;
+      }
+      const date = new Date(raw);
       if (!Number.isFinite(date.getTime())) return null;
-      return new Intl.DateTimeFormat("fr-FR", {
-        timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric"
-      }).format(date);
+      return new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
     };
 
     const exchangeBySuffix: Record<string, string> = {
@@ -409,6 +426,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         || asText(data.DESCRIPTIF);
       const ter = asNumberText(data.TER);
       return [{
+        issuer: "Amundi" as const,
         instrumentType: asText(data.SHARE_CLASS_TYPE).toUpperCase() === "ETP" ? "ETP" as const : "ETF" as const,
         ticker,
         exchangePlace: exchangeBySuffix[tickerSuffix] ?? null,
@@ -476,6 +494,9 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         apiProductRecords: allProducts.length,
         activeProductRecords: activeProducts.length,
         excludedByFranceRetailVisibility: activeProducts.length - visibleProducts.length,
+        excludedNonEtfProducts: 0,
+        includedEtpProducts: uniqueProducts.filter(product => product.instrumentType === "ETP").length,
+        apiDatasetConsistent: uniqueProducts.length === visibleProducts.length && missingIsinCount === 0 && missingNameCount === 0 && duplicateIsinCount === 0,
         visibleProductRecords: visibleProducts.length,
         uniqueVisibleIsinCount: uniqueProducts.length,
         missingNavCount: uniqueProducts.filter(product => !product.nav).length,
@@ -1459,6 +1480,11 @@ export default {
         return json({ status: "ok", service: "investpilot-api", version: APP_VERSION, timestamp: new Date().toISOString() });
       }
       if (url.pathname === "/api/catalog/amundi") return getAmundiCatalog(request);
+      if (url.pathname === "/api/catalog/amundi-pea") return getAmundiPea({ request });
+      if (url.pathname === "/api/catalog/amundi-av") return getAmundiAv({ request });
+      if (url.pathname === "/api/catalog/bnp-paribas") return getBnpParibas({ request });
+      if (url.pathname === "/api/catalog/ishares") return getIshares({ request });
+      if (url.pathname === "/api/catalog/xtrackers") return getXtrackers({ request });
       if (url.pathname === "/api/fcpe/history") return getAmundiFcpeHistory(request);
       if (url.pathname === "/api/market/fx") return getEcbFx();
       if (url.pathname === "/api/assurance-vie/contracts") return getAssuranceVieContracts(env);
