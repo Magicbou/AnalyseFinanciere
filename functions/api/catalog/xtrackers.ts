@@ -21,7 +21,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
         const scriptUrl = new URL(scriptPath, SOURCE_URL).toString();
         const scriptResponse = await fetch(scriptUrl, { headers: { Accept: "application/javascript,*/*;q=0.8", Referer: SOURCE_URL, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } });
         const script = await scriptResponse.text();
-        const matches = [...script.matchAll(/.{0,100}(?:PDP_API_BASE_URL|AFP_BASE_URL|\\/api\\/|product.{0,40}api|api.{0,40}product|graphql).{0,160}/gi)].slice(0, 40).map(m => m[0]);
+        const matches = [...script.matchAll(/.{0,100}(?:PDP_API_BASE_URL|AFP_BASE_URL|apiBase|apiUrl|product.{0,40}api|api.{0,40}product|graphql).{0,160}/gi)].slice(0, 40).map(m => m[0]);
         appDiagnostics = { httpStatus: scriptResponse.status, scriptUrl, length: script.length, matches: matches.join("\\n---\\n"), matchCount: matches.length };
       }
     }
