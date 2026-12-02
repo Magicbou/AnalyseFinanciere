@@ -33,7 +33,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
         const values = parsed ? Object.values(parsed) : [];
         attempts.push({ name, url, httpStatus: candidateResponse.status, contentType: candidateResponse.headers.get("content-type"), length: candidateText.length, preview: candidateText.slice(0, 900), topKeys: parsed ? Object.keys(parsed).slice(0, 20) : [], sample: values[0] ?? null, errors: parsed && Array.isArray(parsed.errors) ? parsed.errors : [], valueCount: values.length });
       }
-      screenerDiagnostics = { attempts, pageHints: [...html.matchAll(/.{0,100}(?:product-screener|dcrPath|data-dcr|product-list|screenerV3.1Api|product_screener_api|urlMap).{0,140}/gi)].slice(0, 30).map(m => m[0]) };
+      screenerDiagnostics = { attempts, dcrInput: html.match(/<input[^>]*class=["\'][^"\']*dcr-data[^"\']*["\'][^>]*>/i)?.[0] ?? null, siteNameContexts: [...html.matchAll(/.{0,100}siteName.{0,150}/gi)].slice(0, 10).map(m => m[0]), pageHints: [...html.matchAll(/.{0,100}(?:product-screener|dcrPath|data-dcr|product-list|screenerV3.1Api|product_screener_api|urlMap).{0,140}/gi)].slice(0, 30).map(m => m[0]) };
       const appScriptUrl = [...html.matchAll(/<script[^>]+src=["']([^"']+)/gi)].map(m => m[1]).find(url => url.includes("/main."));
       if (appScriptUrl) {
         const appScriptResponse = await fetch(appScriptUrl, { headers: { Accept: "application/javascript,*/*;q=0.8", Referer: SOURCE_URL, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } });
