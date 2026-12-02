@@ -18,6 +18,10 @@ describe("Amundi public catalogue parser", () => {
       { isin: "LU1135865084" }, { isin: "lu1135865084" }, { isin: "IE000BI8OT95" }, { isin: "" }
     ])).toBe(2);
   });
+  it("does not silently truncate official pagination beyond twenty pages", () => {
+    const html = Array.from({ length: 25 }, (_, page) => `<a href="?page=${page + 1}">${page + 1}</a>`).join("");
+    expect(discoverAmundiPaginationLinks(html, source)).toHaveLength(25);
+  });
   it("only follows pagination links on the official catalogue path", () => {
     const html = '<a href="?page=1">1</a><a href="https://evil.example/?page=2">x</a><a href="/other?page=3">y</a>';
     expect(discoverAmundiPaginationLinks(html, source)).toEqual([source + "?page=1"]);
