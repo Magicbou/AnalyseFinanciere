@@ -30,7 +30,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
         const appScriptResponse = await fetch(appScriptUrl, { headers: { Accept: "application/javascript,*/*;q=0.8", Referer: SOURCE_URL, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } });
         const appScriptText = await appScriptResponse.text();
         const matches = [...appScriptText.matchAll(/.{0,140}(?:product-screener-v3\\.1|productScreener|screener.{0,40}\\.jsn|\\.jsn).{0,180}/gi)].slice(0, 25).map(m => m[0]);
-        screenerDiagnostics = { ...screenerDiagnostics, appScript: { httpStatus: appScriptResponse.status, url: appScriptUrl, length: appScriptText.length, matches } };
+        screenerDiagnostics = { ...screenerDiagnostics, appScript: { httpStatus: appScriptResponse.status, url: appScriptUrl, length: appScriptText.length, matches: matches.join("\\n---\\n"), matchCount: matches.length } };
       }
     }
     return Response.json({
