@@ -13,6 +13,7 @@ describe("Amundi public catalogue parser", () => {
     expect(product.name).toContain("S&P 500");
   });
   it("recognizes the official result count format", () => expect(extractAmundiTotal("<span>654 produit(s)trouvé(s)</span>")).toBe(654));
+  it("recognizes the plural result count used by alternate source rendering", () => expect(extractAmundiTotal("<span>654 produits trouvés</span>")).toBe(654));
   it("counts unique products by ISIN, not multiple exchange listings", () => {
     expect(countUniqueAmundiProducts([
       { isin: "LU1135865084" }, { isin: "lu1135865084" }, { isin: "IE000BI8OT95" }, { isin: "" }
