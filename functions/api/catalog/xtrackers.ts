@@ -1,8 +1,9 @@
 import { parseXtrackersPublicProducts } from "../../../src/lib/xtrackers-parser";
 
+type PagesContext = { request: Request };
 const SOURCE_URL = "https://etf.deutsche-am.com/fr-fr/rechercher-des-produits/";
 
-export async function onRequestGet(): Promise<Response> {
+export async function onRequestGet(_context: PagesContext): Promise<Response> {
   try {
     const response = await fetch(SOURCE_URL, {
       headers: {
