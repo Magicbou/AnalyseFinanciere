@@ -181,27 +181,46 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
   const search = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase();
   try {
     const headers = { Accept: "text/html", "User-Agent": "InvestPilot/0.3 (+catalogue source attribution)" };
-    const upstream = await fetch(AMUNDI_SOURCE, { headers });
-    if (!upstream.ok) {
-      return json({ status: "source_unavailable", source: AMUNDI_SOURCE, upstreamStatus: upstream.status, products: [] }, 502);
+    const firstResponse = await fetch(AMUNDI_SOURCE, { headers });
+    if (!firstResponse.ok) {
+      return json({ status: "source_unavailable", source: AMUNDI_SOURCE, upstreamStatus: firstResponse.status, products: [] }, 502);
     }
-    const firstPage = await upstream.text();
-    const pageLinks = discoverAmundiPaginationLinks(firstPage, AMUNDI_SOURCE);
-    const pages = [firstPage];
+
+    // Amundi may expose only the next page in the current HTML. Discover links
+    // recursively instead of fetching only the links found on page one.
+    const pages: string[] = [];
+    const visited = new Set<string>([AMUNDI_SOURCE]);
+    const pending = [ ...discoverAmundiPaginationLinks(await firstResponse.text(), AMUNDI_SOURCE) ];
+    const firstPage = await firstResponse.clone().text();
+    pages.push(firstPage);
     let failedPageCount = 0;
-    for (const pageUrl of pageLinks) {
+    const MAX_PAGES = 100;
+
+    while (pending.length > 0 && pages.length < MAX_PAGES) {
+      const pageUrl = pending.shift()!;
+      if (visited.has(pageUrl)) continue;
+      visited.add(pageUrl);
       try {
         const pageResponse = await fetch(pageUrl, { headers });
-        if (pageResponse.ok) pages.push(await pageResponse.text());
-        else failedPageCount += 1;
+        if (!pageResponse.ok) {
+          failedPageCount += 1;
+          continue;
+        }
+        const html = await pageResponse.text();
+        pages.push(html);
+        for (const discoveredUrl of discoverAmundiPaginationLinks(html, AMUNDI_SOURCE)) {
+          if (!visited.has(discoveredUrl) && !pending.includes(discoveredUrl)) pending.push(discoveredUrl);
+        }
       } catch {
         failedPageCount += 1;
       }
     }
+
+    const paginationTruncated = pending.length > 0;
     const rawRows = pages.flatMap(html => parseAmundiRows(html, AMUNDI_SOURCE));
     const riskRegistry = etfRiskRegistry.products as Record<string, unknown>;
     const products = [...new Map(rawRows.map(row => [row.isin + "|" + row.ticker, row])).values()]
-      .map(row => ({ ...row, riskIndicator: getVerifiedEtfRiskIndicator(riskRegistry, row.isin) }));
+      .map(row => ({ ...row, issuer: "Amundi" as const, riskIndicator: getVerifiedEtfRiskIndicator(riskRegistry, row.isin) }));
     const sourceTotal = extractAmundiTotal(firstPage);
     const productCount = countUniqueAmundiProducts(products);
     const navMissingCount = products.filter(product => !product.nav).length;
@@ -211,7 +230,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         const [day, month, year] = value.split("/");
         return { display: value, iso: `${year}-${month}-${day}` };
       }).sort((a, b) => a.iso.localeCompare(b.iso));
-    const complete = sourceTotal !== null && productCount === sourceTotal && failedPageCount === 0 && pageLinks.length < 20;
+    const complete = sourceTotal !== null && productCount === sourceTotal && failedPageCount === 0 && !paginationTruncated;
     const filtered = search
       ? products.filter(product => [product.name, product.isin, product.ticker, product.wkn, product.exposure].some(value => value?.toLowerCase().includes(search) ?? false))
       : products;
@@ -224,6 +243,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       listingCount: products.length,
       returnedCount: filtered.length,
       pageCount: pages.length,
+      failedPageCount,
+      paginationTruncated,
       completeness: complete ? "complete" : "partial",
       audit: {
         officialProductTotal: sourceTotal,
@@ -231,14 +252,14 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         parsedListingCount: rawRows.length,
         uniqueListingCount: products.length,
         duplicateListingRows: rawRows.length - products.length,
-        discoveredAdditionalPages: pageLinks.length,
+        discoveredAdditionalPages: visited.size - 1,
         fetchedPages: pages.length,
         failedPages: failedPageCount,
         missingNavCount: navMissingCount,
         navWithoutPublicationDateCount: navWithoutDateCount,
         oldestNavDate: navDates[0]?.display ?? null,
         newestNavDate: navDates.at(-1)?.display ?? null,
-        completenessRule: "Complete only when the official total equals the distinct ISIN count and every discovered page was fetched."
+        completenessRule: "Complete only when the official total equals the distinct ISIN count and every recursively discovered page was fetched."
       },
       notice: "Les valeurs liquidatives Amundi ne sont pas des cours de marché en temps réel. Aucun cours live n'est fourni par cet endpoint.",
       products: filtered
@@ -247,7 +268,6 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     return json({ status: "source_unavailable", source: AMUNDI_SOURCE, products: [] }, 502);
   }
 }
-
 
 const INSURANCE_FEES_CSV = "https://www.data.gouv.fr/api/1/datasets/r/3a1608bf-25e2-421f-bbd5-e46ae42256ab";
 const INSURANCE_EURO_CSV = "https://www.data.gouv.fr/api/1/datasets/r/d6c8853b-b38e-4aa3-a119-4cb7935429a6";
