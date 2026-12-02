@@ -13,7 +13,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     }
     const html = await response.text();
     const products = parseXtrackersPublicProducts(html, SOURCE_URL);
-    if (!products.length) console.log("CATALOG_SOURCE_DIAGNOSTIC", "Xtrackers", { htmlLength: html.length, trCount: (html.match(/<tr\b/gi) ?? []).length, tableCount: (html.match(/<table\b/gi) ?? []).length, preview: html.slice(0, 900) });
+    if (!products.length) console.error("CATALOG_SOURCE_DIAGNOSTIC", "Xtrackers", { htmlLength: html.length, trCount: (html.match(/<tr\b/gi) ?? []).length, tableCount: (html.match(/<table\b/gi) ?? []).length, preview: html.slice(0, 900) });
     return Response.json({
       status: products.length ? "ok" : "unparsed_source",
       source: SOURCE_URL,
