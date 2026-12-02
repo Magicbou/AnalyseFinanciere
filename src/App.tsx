@@ -6,6 +6,9 @@ import { matchesAmundiFilters, matchesAmundiSearch, isEuronextParisListing, type
 import { getProductQualityReport } from "./lib/catalog-quality";
 import type { EsmaFirdsListing } from "./lib/esma-firds";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
+import assuranceVieSeed from "../data/assurance-vie-uc-risk-verified.json";
+import { mapIssuerCatalogRecords, type IssuerCatalogRecord } from "./lib/issuer-catalog";
+import { getDocumentedAvIsins } from "./lib/etf-eligibility";
 import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, type ThresholdSide } from "./lib/portfolio-alerts";
 
 type PortfolioPosition = {
@@ -52,6 +55,15 @@ type EsmaReferenceResponse = { status:string; isin:string; source:string; source
 type FcpeHistoryResponse = { status:string; isin?:string; label?:string; currency?:string; latestNav?:number; latestNavDate?:string; latestNavAgeDays?:number; freshness?:"fresh"|"stale"; freshnessPolicy?:string; firstNavDate?:string; observationCount?:number; duplicateRowsRemoved?:number; performances?:{oneYear:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;threeYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;fiveYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null}; observations?:{date:string;value:number;currency:string}[]; source?:{provider?:string;url?:string;retrievedAt?:string;method?:string}; reason?:string; message?:string };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; annualRates?:AnnualRate[]; euroPerformance:Record<AssuranceSortPeriod,AssurancePerformance>; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; performanceEndYear?:number; contractCount?:number; sourceCoverage?:{feeRows:number;feeAssuranceVieRows:number;euroRows:number;euroAssuranceVieRows:number;coverageNotice:string}; contracts?:AssuranceContract[]; message?:string };
+type IssuerFilter = "Tous" | "Amundi" | "BNP Paribas" | "HSBC" | "iShares" | "SPDR" | "Xtrackers";
+type IssuerResponse<T> = { status:string; source:string; retrievedAt?:string; productCount?:number; completeness?:string; notice?:string; products:T[] };
+type BnpRecord = Extract<IssuerCatalogRecord,{issuer:"BNP Paribas"}>;
+type IsharesRecord = Extract<IssuerCatalogRecord,{issuer:"iShares"}>;
+type XtrackersRecord = Extract<IssuerCatalogRecord,{issuer:"Xtrackers"}>;
+const issuerOptions: {label:IssuerFilter;connected:boolean}[] = [
+  {label:"Tous",connected:true},{label:"Amundi",connected:true},{label:"BNP Paribas",connected:true},
+  {label:"HSBC",connected:false},{label:"iShares",connected:true},{label:"SPDR",connected:false},{label:"Xtrackers",connected:true}
+];
 const emptyFilters: Filters = { currency: "Toutes", venue: "Toutes", sfdr: "Toutes", exposure: "Toutes" };
 
 function formatAmount(value: string | number | null | undefined): string {
@@ -437,6 +449,21 @@ function FixedHorizontalScrollbar() {
 function App() {
   const [page, setPage] = useState<Page>(() => { const candidate = window.location.hash.slice(1) as Page; return ["overview","etfs","epargne-salariale","assurance","portfolio","sources"].includes(candidate) ? candidate : "overview"; });
   const [search, setSearch] = useState("");
+  const [issuerFilter, setIssuerFilter] = useState<IssuerFilter>("Tous");
+  const [eligibilityFilter, setEligibilityFilter] = useState<"all"|"assurance-vie"|"pea"|"both">("all");
+  const [bnpData, setBnpData] = useState<IssuerResponse<BnpRecord>|null>(null);
+  const [isharesData, setIsharesData] = useState<IssuerResponse<IsharesRecord>|null>(null);
+  const [xtrackersData, setXtrackersData] = useState<IssuerResponse<XtrackersRecord>|null>(null);
+  const [bnpLoading, setBnpLoading] = useState(false);
+  const [isharesLoading, setIsharesLoading] = useState(false);
+  const [xtrackersLoading, setXtrackersLoading] = useState(false);
+  const [bnpError, setBnpError] = useState<string|null>(null);
+  const [isharesError, setIsharesError] = useState<string|null>(null);
+  const [xtrackersError, setXtrackersError] = useState<string|null>(null);
+  const [amundiAvContractCounts, setAmundiAvContractCounts] = useState<Record<string,number>>({});
+  const [verifiedPeaIsins, setVerifiedPeaIsins] = useState<Set<string>>(new Set());
+  const [amundiAvEvidenceStatus, setAmundiAvEvidenceStatus] = useState("non chargé");
+  const [peaEvidenceStatus, setPeaEvidenceStatus] = useState("non chargé");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(true);
   const [grouped, setGrouped] = useState(false);
@@ -751,9 +778,43 @@ function App() {
       if (!response.ok || data.status !== "ok") throw new Error(data.status === "unparsed_source" ? "La page Amundi a changé de format. Aucune donnée n'a été importée." : "La source Amundi est momentanément indisponible.");
       setCatalog(data);
       await loadEuronext(data.products);
+      void loadAmundiAvEvidence();
+      void loadPeaEligibility();
     } catch (error) {
       setCatalogError(error instanceof Error ? error.message : "Erreur inconnue lors du chargement.");
     } finally { setLoading(false); }
+  };
+  const loadIssuerSource = async <T,>(issuer:"BNP Paribas"|"iShares"|"Xtrackers",path:string,setData:(data:IssuerResponse<T>)=>void,setLoading:(value:boolean)=>void,setError:(value:string|null)=>void) => {
+    setLoading(true); setError(null);
+    try {
+      const response = await fetch(path,{headers:{Accept:"application/json"}});
+      const data = await response.json() as IssuerResponse<T>;
+      if (!response.ok || data.status !== "ok" || !Array.isArray(data.products)) throw new Error(data.notice || `Source publique ${issuer} indisponible ou format modifié.`);
+      setData(data);
+    } catch(error) {
+      setError(error instanceof Error ? error.message : `Erreur de lecture du catalogue ${issuer}.`);
+    } finally { setLoading(false); }
+  };
+  const loadBnpCatalog = () => loadIssuerSource<BnpRecord>("BNP Paribas","/api/catalog/bnp-paribas",setBnpData,setBnpLoading,setBnpError);
+  const loadIsharesCatalog = () => loadIssuerSource<IsharesRecord>("iShares","/api/catalog/ishares",setIsharesData,setIsharesLoading,setIsharesError);
+  const loadXtrackersCatalog = () => loadIssuerSource<XtrackersRecord>("Xtrackers","/api/catalog/xtrackers",setXtrackersData,setXtrackersLoading,setXtrackersError);
+  const loadAmundiAvEvidence = async () => {
+    try {
+      const response=await fetch("/api/catalog/amundi-av",{headers:{Accept:"application/json"}});
+      const data=await response.json() as {status:string;contractCounts?:Record<string,number>};
+      if(!response.ok||data.status!=="ok"||!data.contractCounts)throw new Error("Preuve AV Amundi indisponible.");
+      setAmundiAvContractCounts(data.contractCounts);
+      setAmundiAvEvidenceStatus("source émetteur récupérée");
+    } catch { setAmundiAvEvidenceStatus("indisponible"); }
+  };
+  const loadPeaEligibility = async () => {
+    try {
+      const response=await fetch("/api/catalog/amundi-pea",{headers:{Accept:"application/json"}});
+      const data=await response.json() as {status:string;isins?:string[]};
+      if(!response.ok||data.status!=="ok"||!Array.isArray(data.isins))throw new Error("Référentiel PEA Amundi indisponible.");
+      setVerifiedPeaIsins(new Set(data.isins.map(isin=>isin.toUpperCase())));
+      setPeaEvidenceStatus("source officielle Amundi récupérée");
+    } catch { setPeaEvidenceStatus("indisponible"); }
   };
   const loadAssuranceHistory = async (slug:string) => {
     if (assuranceHistoryLoadingBySlug[slug]) return;
@@ -798,7 +859,15 @@ function App() {
       setLastRefreshAt(new Date().toISOString());
     } finally { setRefreshing(false); }
   };
-  useEffect(() => { if (page === "etfs" && catalog === null && !loading && !catalogError) void loadCatalog(); if (page === "assurance" && assuranceData === null && !assuranceLoading && !assuranceError) void loadAssuranceVie(); }, [page]);
+  useEffect(() => {
+    if (page === "etfs") {
+      if (catalog === null && !loading && !catalogError) void loadCatalog();
+      if (!bnpData && !bnpLoading && !bnpError) void loadBnpCatalog();
+      if (!isharesData && !isharesLoading && !isharesError) void loadIsharesCatalog();
+      if (!xtrackersData && !xtrackersLoading && !xtrackersError) void loadXtrackersCatalog();
+    }
+    if (page === "assurance" && assuranceData === null && !assuranceLoading && !assuranceError) void loadAssuranceVie();
+  }, [page]);
 
   const filteredAssuranceContracts = useMemo(() => (assuranceData?.contracts ?? [])
     .filter(contract => [contract.name, contract.insurer, contract.distributor, contract.slug].some(value => value?.toLocaleLowerCase("fr-FR").includes(assuranceSearch.trim().toLocaleLowerCase("fr-FR"))))
@@ -816,14 +885,32 @@ function App() {
     const officialIsins = new Set(official.map(product => product.isin.toUpperCase()));
     return [...official, ...manualProducts.filter(product => !officialIsins.has(product.isin.toUpperCase()))];
   }, [catalog?.products, manualProducts]);
-  const filtered = useMemo(() => products.filter(p => {
+  const issuerProducts = useMemo(() => [
+    ...products,
+    ...mapIssuerCatalogRecords(bnpData?.products ?? []),
+    ...mapIssuerCatalogRecords(isharesData?.products ?? []),
+    ...mapIssuerCatalogRecords(xtrackersData?.products ?? [])
+  ], [products,bnpData,isharesData,xtrackersData]);
+  const issuerScopedProducts = useMemo(() => issuerFilter === "Tous"
+    ? issuerProducts
+    : issuerProducts.filter(product => (product.issuer ?? "Amundi") === issuerFilter),
+    [issuerProducts,issuerFilter]);
+  const documentedAvIsins = useMemo(() => new Set([
+    ...getDocumentedAvIsins(assuranceVieSeed),
+    ...Object.keys(amundiAvContractCounts).map(isin=>isin.toUpperCase())
+  ]), [amundiAvContractCounts]);
+  const filtered = useMemo(() => issuerScopedProducts.filter(p => {
     const matchesVenue = filters.venue === "Toutes"
       || (p.listings?.some(listing => (listing.exchangePlace || exchangeFromTicker(listing.ticker)) === filters.venue)
         ?? (p.exchangePlace === filters.venue || exchangeFromTicker(p.ticker) === filters.venue));
-    return matchesAmundiSearch(p, search)
+    const inAv = documentedAvIsins.has(p.isin.toUpperCase());
+    const inPea = (p.issuer ?? "Amundi") === "Amundi" && verifiedPeaIsins.has(p.isin.toUpperCase());
+    const eligible = eligibilityFilter === "all" || (eligibilityFilter === "assurance-vie" && inAv)
+      || (eligibilityFilter === "pea" && inPea) || (eligibilityFilter === "both" && inAv && inPea);
+    return eligible && matchesAmundiSearch(p, search)
       && matchesAmundiFilters(p, { ...filters, venue: "Toutes" }, exchangeFromTicker(p.ticker))
       && matchesVenue;
-  }), [products, search, filters]);
+  }), [issuerScopedProducts, search, filters, eligibilityFilter, documentedAvIsins, verifiedPeaIsins]);
   const sortedFiltered = useMemo(() => [...filtered].sort((a,b) => {
     const av = parsePerformance(a[performanceSort]);
     const bv = parsePerformance(b[performanceSort]);
@@ -844,7 +931,7 @@ function App() {
   const visibleEtfs = useMemo(() => sortedFiltered.slice(0, visibleEtfCount), [sortedFiltered, visibleEtfCount]);
   const resultCount = grouped ? groups.length : sortedFiltered.length;
   const visibleResultCount = grouped ? visibleGroups.length : visibleEtfs.length;
-  useEffect(() => { setVisibleEtfCount(30); }, [search, filters, performanceSort, grouped]);
+  useEffect(() => { setVisibleEtfCount(30); }, [search, filters, performanceSort, grouped, issuerFilter, eligibilityFilter]);
   const currencies = unique(products.map(p=>p.currency));
   const venues = unique(products.flatMap(p => p.listings?.length
     ? p.listings.map(listing => listing.exchangePlace || exchangeFromTicker(listing.ticker))
@@ -968,8 +1055,25 @@ function App() {
       </>}
 
       {page==="etfs"&&<section className="catalog-page">
-        <div className="catalog-intro"><div><span className="eyebrow">AMUNDI · SOURCE OFFICIELLE</span><h2>Le catalogue, lisible à votre rythme.</h2><p>Recherche et filtres sur les données publiées par Amundi. Les lignes sont regroupées par ISIN ; dépliez un produit pour voir ses cotations disponibles dans la source.</p></div><div className="catalog-count"><Layers3 size={19}/><span><strong>{catalog?.sourceTotal??"—"} produits référencés</strong><small>{catalog?.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"Synchronisation non effectuée"}</small></span></div></div>
-        <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><label className="filter-control sort-control"><span>Trier par rendement</span><select aria-label="Trier les ETF par rendement" value={performanceSort} onChange={e=>setPerformanceSort(e.target.value as "performance1y" | "performance3y" | "performance5y" | "performance10y")}><option value="performance1y">Performance sur 1 an</option><option value="performance3y">Performance sur 3 ans</option><option value="performance5y">Performance sur 5 ans</option><option value="performance10y">Performance sur 10 ans</option></select></label><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>void loadCatalog()} disabled={loading} title="Actualiser le catalogue"><RefreshCw size={16} className={loading?"spin":""}/></button></div>
+        <div className="issuer-tabs" aria-label="Filtrer par émetteur">
+          <span className="issuer-tabs-label">ÉMETTEUR</span>
+          {issuerOptions.map(option=><button key={option.label} type="button" className={`${issuerFilter===option.label?"active":""} ${!option.connected?"not-connected":""}`} disabled={!option.connected} onClick={()=>setIssuerFilter(option.label)}>{option.label}{!option.connected&&<small> · à connecter</small>}</button>)}
+          <span className="issuer-scope">« Tous » regroupe les catalogues publics connectés ; HSBC et SPDR restent désactivés faute de source publique réutilisable validée.</span>
+        </div>
+        <div className="eligibility-tabs" aria-label="Filtrer par enveloppe">
+          <span className="eligibility-tabs-label">ENVELOPPE</span>
+          <button type="button" className={eligibilityFilter==="all"?"active":""} onClick={()=>setEligibilityFilter("all")}>Tous les ETF</button>
+          <button type="button" className={eligibilityFilter==="assurance-vie"?"active":""} onClick={()=>setEligibilityFilter("assurance-vie")}>Assurance-vie</button>
+          <button type="button" className={eligibilityFilter==="pea"?"active":""} onClick={()=>setEligibilityFilter("pea")}>PEA</button>
+          <button type="button" className={eligibilityFilter==="both"?"active":""} onClick={()=>setEligibilityFilter("both")}>Les deux</button>
+        </div>
+        {eligibilityFilter!=="all"&&<div className="eligibility-notice">
+          {eligibilityFilter==="assurance-vie"?`Preuves AV : supports explicitement listés dans les référentiels Lucya CNP / Fortuneo Vie et ISIN avec accès AV publié par Amundi (${Object.keys(amundiAvContractCounts).length} références ; ${amundiAvEvidenceStatus}).`
+            :eligibilityFilter==="pea"?`PEA : référentiel officiel Amundi uniquement (${verifiedPeaIsins.size} ISIN ; ${peaEvidenceStatus}). Aucun classement PEA n'est extrapolé aux autres émetteurs.`
+            :`Intersection stricte des preuves Assurance-vie et PEA Amundi : ${verifiedPeaIsins.size} ISIN PEA ; ${peaEvidenceStatus}. Aucun classement n'est déduit.`}
+        </div>}
+        <div className="catalog-intro"><div><span className="eyebrow">{issuerFilter==="Tous"?"MULTI-ÉMETTEURS · SOURCES PUBLIQUES":issuerFilter.toUpperCase()+" · SOURCE PUBLIQUE"}</span><h2>Le catalogue, lisible à votre rythme.</h2><p>Produits identifiés par ISIN à partir des sources officielles disponibles. Les données de marché, performances et éligibilités ne sont affichées que lorsqu'elles sont justifiées.</p></div><div className="catalog-count"><Layers3 size={19}/><span><strong>{issuerScopedProducts.length} produits chargés</strong><small>{catalog?.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"Sources en cours de synchronisation"}</small></span></div></div>
+        <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><label className="filter-control sort-control"><span>Trier par rendement</span><select aria-label="Trier les ETF par rendement" value={performanceSort} onChange={e=>setPerformanceSort(e.target.value as "performance1y" | "performance3y" | "performance5y" | "performance10y")}><option value="performance1y">Performance sur 1 an</option><option value="performance3y">Performance sur 3 ans</option><option value="performance5y">Performance sur 5 ans</option><option value="performance10y">Performance sur 10 ans</option></select></label><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>{if(issuerFilter==="Amundi")void loadCatalog();else if(issuerFilter==="BNP Paribas")void loadBnpCatalog();else if(issuerFilter==="iShares")void loadIsharesCatalog();else if(issuerFilter==="Xtrackers")void loadXtrackersCatalog();else{void loadCatalog();void loadBnpCatalog();void loadIsharesCatalog();void loadXtrackersCatalog();}}} disabled={loading||bnpLoading||isharesLoading||xtrackersLoading} title="Actualiser les catalogues"><RefreshCw size={16} className={loading||bnpLoading||isharesLoading||xtrackersLoading?"spin":""}/></button></div>
         <div className="manual-entry-bar"><div><strong>Un ETF manque au catalogue ?</strong><small>Ajoute-le localement sans le faire passer pour une donnée Amundi vérifiée.</small></div><button className="secondary-button" onClick={()=>setShowManualForm(value=>!value)}>{showManualForm?"Fermer":"Ajouter un ETF manuellement"}</button></div>
         {showManualForm&&<section className="manual-entry-panel">
           <div className="manual-entry-heading"><strong>Ajout manuel d'un ETF</strong><span>Enregistré dans ce navigateur uniquement</span></div>
@@ -996,7 +1100,7 @@ function App() {
           <label className="filter-control"><span>Exposition publiée</span><select value={filters.exposure} onChange={e=>setFilters(p=>({...p,exposure:e.target.value}))}><option>Toutes</option>{exposures.map(v=><option key={v}>{v}</option>)}</select></label>
           <button className="reset-button" onClick={resetFilters} disabled={!hasFilters}><FilterX size={15}/> Réinitialiser</button>
         </div>}
-        <div className="catalog-summary"><div><strong>{visibleResultCount} résultats affichés sur {resultCount}</strong><span> · {groups.length} ISIN dans le résultat filtré</span></div><span className={`data-status ${catalog?.completeness==="complete"?"verified":"warning"}`}><i/>{catalog?.completeness==="complete"?"ISIN contrôlés : catalogue France / RETAIL":"Contrôle ISIN incomplet : exhaustivité non démontrée"}</span></div>
+        <div className="catalog-summary"><div><strong>{visibleResultCount} résultats affichés sur {resultCount}</strong><span> · {groups.length} ISIN dans le résultat filtré</span></div><span className={`data-status ${issuerFilter==="Amundi"&&catalog?.completeness==="complete"?"verified":"warning"}`}><i/>{issuerFilter==="Amundi"&&catalog?.completeness==="complete"?"Contrôle Amundi complet":"Couverture partielle : exhaustivité non démontrée"}</span></div>
         <div className="certification-legend" aria-label="Légende des statuts de vérification"><strong>Fiabilité des données</strong><span className="certification-label certification-certified"><i aria-hidden="true"/>Certifié</span><span className="certification-label certification-partial"><i aria-hidden="true"/>Partiellement vérifié</span><span className="certification-label certification-unverified"><i aria-hidden="true"/>Non vérifié</span><small>Les statuts sont attribués par famille de données : une VL ou un SRRI certifié ne certifie pas les cours ni les historiques.</small></div>
         {catalog?.audit&&<div className="catalog-audit-grid" aria-label="Contrôle d'exhaustivité du catalogue Amundi">
           <div><small>Enregistrements de l'API</small><strong>{catalog.audit.apiProductRecords}</strong></div>
@@ -1017,25 +1121,31 @@ function App() {
           <div><small>Performances 1 an</small><strong>{catalog.audit.performanceCoverage?.oneYear ?? "n.c."} / {catalog.audit.uniqueVisibleIsinCount}</strong></div>
           <p>Le contrôle ISIN valide le périmètre et l’unicité du catalogue ; la couverture des autres champs est mesurée séparément. Cela ne certifie pas les cours de marché ni les historiques.</p>
         </div>}
-        {loading&&<div className="catalog-message"><RefreshCw className="spin" size={18}/> Chargement des données officielles Amundi…</div>}
+        {(loading||bnpLoading||isharesLoading||xtrackersLoading)&&<div className="catalog-message"><RefreshCw className="spin" size={18}/> Chargement des catalogues officiels…</div>}
+        {bnpError&&issuerFilter==="BNP Paribas"&&<div className="catalog-error"><CircleAlert size={18}/><span>{bnpError}</span><button onClick={()=>void loadBnpCatalog()}>Réessayer</button></div>}
+        {isharesError&&issuerFilter==="iShares"&&<div className="catalog-error"><CircleAlert size={18}/><span>{isharesError}</span><button onClick={()=>void loadIsharesCatalog()}>Réessayer</button></div>}
+        {xtrackersError&&issuerFilter==="Xtrackers"&&<div className="catalog-error"><CircleAlert size={18}/><span>{xtrackersError}</span><button onClick={()=>void loadXtrackersCatalog()}>Réessayer</button></div>}
+        {issuerFilter==="BNP Paribas"&&bnpData?.notice&&<div className="eligibility-notice">{bnpData.notice}</div>}
+        {issuerFilter==="iShares"&&isharesData?.notice&&<div className="eligibility-notice">{isharesData.notice}</div>}
+        {issuerFilter==="Xtrackers"&&xtrackersData?.notice&&<div className="eligibility-notice">{xtrackersData.notice}</div>}
         {catalogError&&<div className="catalog-error"><CircleAlert size={18}/><span>{catalogError}</span><button onClick={()=>void loadCatalog()}>Réessayer</button></div>}
-        {!loading&&!catalogError&&catalog&&<div className="catalog-table-wrap">
+        {!loading&&!catalogError&&(catalog||issuerScopedProducts.length>0)&&<div className="catalog-table-wrap">
           <div className="catalog-table-head"><span>PRODUIT / COTATION</span><span>ISIN</span><span>DEVISE</span><span>FRAIS</span><span>VL AMUNDI / PART</span><span>DATE DE PUBLICATION</span><span>DERNIER COURS · EURONEXT PARIS</span><span>PERFORMANCES AMUNDI</span><span>RISQUE SRRI</span><span>ÉTAT</span></div>
           {grouped?visibleGroups.map(group=><div className="product-group" key={group.isin}>
-            <button className="product-parent" onClick={()=>setExpanded(old=>{const next=new Set(old);next.has(group.isin)?next.delete(group.isin):next.add(group.isin);return next;})}><span className="product-name"><span className="expand-icon">{expanded.has(group.isin)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span><span><strong>{group.product.name||"Produit sans nom"}</strong><small>{group.product.instrumentType==="ETP"?"ETP":"ETF"} · {group.listings.length} cotation(s) référencée(s) · {group.product.exposure||"Exposition non renseignée"}</small></span></span><span className="mono">{group.isin}</span><span>{group.product.currency||"—"}</span><span>{group.product.ongoingCharges||"—"}</span><span className="nav-value">{group.product.nav ? `${formatAmount(group.product.nav)} ${group.product.currency}` : "Indisponible"}</span><span className="nav-date">{group.product.navDate ? `VL du ${group.product.navDate}` : "Date non publiée"}</span><span className={`market-value ${isEuronextParisListing(group.product) && euronextTrades[group.isin]?.status==="trade_found"?"market-value-current":""}`}>{isEuronextParisListing(group.product) && euronextTrades[group.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[group.isin].price)} ${euronextTrades[group.isin].currency||"devise non confirmée"}` : isEuronextParisListing(group.product) && euronextLoading?"Chargement…":isEuronextParisListing(group.product)?"Indisponible":"Non coté à Paris"}<small>{isEuronextParisListing(group.product) ? (euronextTrades[group.isin]?.tradeTime?new Date(euronextTrades[group.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h") : "Flux Euronext Paris non applicable"}</small></span><span className="performance-value">{[["1 an",group.product.performance1y],["3 ans",group.product.performance3y],["5 ans",group.product.performance5y],["10 ans",group.product.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{group.product.srri&&/^[1-7]$/.test(group.product.srri)?<><strong>{group.product.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={group.product}/><span className={`source-tag ${group.product.sourceType==="manual"?"manual-source-tag":""}`}>{group.product.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}</span></span></button>
+            <button className="product-parent" onClick={()=>setExpanded(old=>{const next=new Set(old);next.has(group.isin)?next.delete(group.isin):next.add(group.isin);return next;})}><span className="product-name"><span className="expand-icon">{expanded.has(group.isin)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span><span><strong>{group.product.name||"Produit sans nom"}</strong><small>{group.product.instrumentType==="ETP"?"ETP":"ETF"} · {group.listings.length} cotation(s) référencée(s) · {group.product.exposure||"Exposition non renseignée"}</small></span></span><span className="mono">{group.isin}</span><span>{group.product.currency||"—"}</span><span>{group.product.ongoingCharges||"—"}</span><span className="nav-value">{group.product.nav ? `${formatAmount(group.product.nav)} ${group.product.currency}` : "Indisponible"}</span><span className="nav-date">{group.product.navDate ? `VL du ${group.product.navDate}` : "Date non publiée"}</span><span className={`market-value ${isEuronextParisListing(group.product) && euronextTrades[group.isin]?.status==="trade_found"?"market-value-current":""}`}>{isEuronextParisListing(group.product) && euronextTrades[group.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[group.isin].price)} ${euronextTrades[group.isin].currency||"devise non confirmée"}` : isEuronextParisListing(group.product) && euronextLoading?"Chargement…":isEuronextParisListing(group.product)?"Indisponible":"Non coté à Paris"}<small>{isEuronextParisListing(group.product) ? (euronextTrades[group.isin]?.tradeTime?new Date(euronextTrades[group.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h") : "Flux Euronext Paris non applicable"}</small></span><span className="performance-value">{[["1 an",group.product.performance1y],["3 ans",group.product.performance3y],["5 ans",group.product.performance5y],["10 ans",group.product.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{group.product.srri&&/^[1-7]$/.test(group.product.srri)?<><strong>{group.product.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell">{group.product.issuer==="Amundi"||!group.product.issuer?<CertificationLabel product={group.product}/>:<span className="source-tag">SOURCE {group.product.issuer.toUpperCase()}</span>}<span className={`source-tag ${group.product.sourceType==="manual"?"manual-source-tag":""}`}>{group.product.sourceType==="manual"?"AJOUT MANUEL":group.product.issuer? "SOURCE "+group.product.issuer.toUpperCase():"SOURCE AMUNDI"}</span></span></button>
             <EtfExternalLinks product={{ isin: group.product.isin, name: group.product.name, ticker: group.product.ticker }}/> 
             <button className="history-toggle text-button" onClick={()=>toggleEtfHistory(group.product)}>{historyOpenIsin===group.isin?"Masquer le graphique":"Graphique historique"}</button>
             <button className="history-toggle text-button" onClick={()=>toggleEsmaReference(group.isin)}>{esmaReferenceLoadingByIsin[group.isin] ? "Consultation ESMA…" : esmaReferenceOpenIsin===group.isin ? "Masquer les références ESMA" : "Places déclarées (ESMA)"}</button>
             {esmaReferenceOpenIsin===group.isin&&<EsmaReferenceContent loading={Boolean(esmaReferenceLoadingByIsin[group.isin])} error={esmaReferenceErrorByIsin[group.isin]??null} reference={esmaReferenceByIsin[group.isin]}/>}
             {group.product.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(group.isin)}>Retirer cet ajout manuel</button>}
-            {expanded.has(group.isin)&&<div className="listing-detail">{group.listings.map((item,i)=><Fragment key={item.ticker+"-"+i}><div className="listing-row"><span><strong>{item.ticker}</strong><small>{item.exchangePlace || exchangeFromTicker(item.ticker)}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${formatAmount(item.nav)} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[item.isin].price)} ${euronextTrades[item.isin].currency||"devise non confirmée"}` : isEuronextParisListing(item) && euronextLoading?"Chargement…":isEuronextParisListing(item)?"Indisponible":"Non coté à Paris"}<small>{isEuronextParisListing(item) ? (euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h") : "Flux Euronext Paris non applicable"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={item}/><span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}<button className="history-toggle text-button" onClick={()=>toggleEtfHistory(item)}>{historyOpenIsin===item.isin?"Masquer":"Graphique"}</button></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</span></div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}
+            {expanded.has(group.isin)&&<div className="listing-detail">{group.listings.map((item,i)=><Fragment key={item.ticker+"-"+i}><div className="listing-row"><span><strong>{item.ticker}</strong><small>{item.exchangePlace || exchangeFromTicker(item.ticker)}</small></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${formatAmount(item.nav)} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found" ? `${formatAmount(euronextTrades[item.isin].price)} ${euronextTrades[item.isin].currency||"devise non confirmée"}` : isEuronextParisListing(item) && euronextLoading?"Chargement…":isEuronextParisListing(item)?"Indisponible":"Non coté à Paris"}<small>{isEuronextParisListing(item) ? (euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h") : "Flux Euronext Paris non applicable"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell">{item.issuer==="Amundi"||!item.issuer?<CertificationLabel product={item}/>:<span className="source-tag">SOURCE {item.issuer.toUpperCase()}</span>}<span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":item.issuer? "SOURCE "+item.issuer.toUpperCase():"SOURCE AMUNDI"}<button className="history-toggle text-button" onClick={()=>toggleEtfHistory(item)}>{historyOpenIsin===item.isin?"Masquer":"Graphique"}</button></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</span></div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}
             {firstFilteredIndexByIsin.get(item.isin)===i&&<><button className="history-toggle text-button" onClick={()=>toggleEsmaReference(item.isin)}>{esmaReferenceLoadingByIsin[item.isin] ? "Consultation ESMA…" : esmaReferenceOpenIsin===item.isin ? "Masquer les références ESMA" : "Places déclarées (ESMA)"}</button>{esmaReferenceOpenIsin===item.isin&&<EsmaReferenceContent loading={Boolean(esmaReferenceLoadingByIsin[item.isin])} error={esmaReferenceErrorByIsin[item.isin]??null} reference={esmaReferenceByIsin[item.isin]}/>}</>}</Fragment>)}</div>}
             {historyOpenIsin===group.isin&&<div className="history-chart-wrap">{historyLoadingIsin===group.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[group.isin]?<MarketHistoryChart title={group.product.name} history={historyByIsin[group.isin]}/>:null}</div>}
           </div>):visibleEtfs.map((item,i)=><Fragment key={item.isin+"-"+item.ticker+"-"+i}><div className="listing-row standalone"><span><strong>{item.name}</strong><small>{item.instrumentType==="ETP"?"ETP":"ETF"} · {item.ticker} · {exchangeFromTicker(item.ticker)}</small><EtfExternalLinks product={item}/><button className="history-toggle text-button" type="button" aria-expanded={historyOpenIsin===item.isin} onClick={()=>toggleEtfHistory(item)}>{historyOpenIsin===item.isin?"Masquer le graphique":"Graphique historique"}</button></span><span className="mono">{item.isin}</span><span>{item.currency}</span><span>{item.ongoingCharges||"—"}</span><span className="nav-value">{item.nav ? `${item.nav} ${item.currency}` : "Indisponible"}</span><span className="nav-date">{item.navDate ? `VL du ${item.navDate}` : "Date non publiée"}</span><span className={`market-value ${isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found"?"market-value-current":""}`}>{isEuronextParisListing(item) && euronextTrades[item.isin]?.status==="trade_found" ? `${euronextTrades[item.isin].price} ${euronextTrades[item.isin].currency||"devise non confirmée"}` : isEuronextParisListing(item) && euronextLoading?"Chargement…":isEuronextParisListing(item)?"Indisponible":"Non coté à Paris"}<small>{isEuronextParisListing(item) ? (euronextTrades[item.isin]?.tradeTime?new Date(euronextTrades[item.isin].tradeTime!).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"Aucun échange identifié sur 1 h") : "Flux Euronext Paris non applicable"}</small></span><span className="performance-value">{[["1 an",item.performance1y],["3 ans",item.performance3y],["5 ans",item.performance5y],["10 ans",item.performance10y]].map(([label,value])=><span key={label}>{label} <strong>{value!==null&&value!==undefined?Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2})+" %":"—"}</strong></span>)}</span><span className="risk-value">{item.srri&&/^[1-7]$/.test(item.srri)?<><strong>{item.srri} / 7</strong><small>SRRI Amundi</small></>:"Indisponible"}</span><span className="source-status-cell"><CertificationLabel product={item}/><span className={`source-tag ${item.sourceType==="manual"?"manual-source-tag":""}`}>{item.sourceType==="manual"?"AJOUT MANUEL":"SOURCE AMUNDI"}</span></span>{item.sourceType==="manual"&&<button className="remove-manual-button" onClick={()=>removeManualProduct(item.isin)} aria-label={"Supprimer "+item.name}>Retirer</button>}</div>{historyOpenIsin===item.isin&&<div className="history-chart-wrap">{historyLoadingIsin===item.isin?<div className="history-empty">Chargement de l’historique du marché…</div>:historyByIsin[item.isin]?<MarketHistoryChart title={item.name} history={historyByIsin[item.isin]}/>:null}</div>}</Fragment>)}
           {filtered.length===0&&<div className="catalog-message">Aucun produit ne correspond à ces critères.</div>}
         </div>}
         {!loading&&!catalogError&&catalog&&resultCount>visibleResultCount&&<div className="catalog-pagination"><span>Affichage limité à {visibleResultCount} résultats pour garder le catalogue lisible.</span><button className="secondary-button" onClick={()=>setVisibleEtfCount(count=>Math.min(count+30,resultCount))}>Afficher les {Math.min(30,resultCount-visibleResultCount)} suivants</button></div>}
-        {!loading&&!catalogError&&!catalog&&<div className="catalog-message">Le catalogue officiel sera chargé à l'ouverture de cette page.</div>}
+        {!loading&&!catalogError&&!catalog&&issuerScopedProducts.length===0&&<div className="catalog-message">Les catalogues seront chargés à l'ouverture de cette page.</div>}
         {catalog&&<div className="catalog-footnote">{euronextError&&<p className="catalog-error">{euronextError}</p>}<p>Performances historiques 1, 3, 5 et 10 ans et SRRI 1–7 : caractéristiques publiées par Amundi, indisponibles lorsqu'aucune valeur n'est fournie. Ces performances ne sont pas des rendements annuels calendaires. Transactions Euronext : {euronextLoading?"actualisation…":euronextRetrievedAt?`collectées le ${new Date(euronextRetrievedAt).toLocaleString("fr-FR")}`:"non disponibles"}. Dernier échange Euronext sur la dernière heure, avec un délai de publication maximal annoncé de 15 minutes. Horodatages source UTC ; affichage en heure de Paris. Les absences de transaction ne sont jamais remplacées par une VL. <a href="https://marketdata.euronext.com/data-reporting-service/trades-file" target="_blank" rel="noreferrer">Source Euronext et conditions</a>. <button className="text-button" onClick={()=>void loadEuronext(catalog.products)} disabled={euronextLoading}>Actualiser les échanges</button></p><p className="catalog-legal-disclaimer">© 2026 Euronext N.V. All Rights Reserved. The information, data, analysis and delayed (pre- and post-)trade data contained herein (i) include the proprietary information of Euronext and its content providers, (ii) may not be copied or further disseminated, by any media whatsoever, except as specifically authorized by Euronext, (iii) do not constitute investment advice, (iv) are provided solely for informational purposes and (v) are not warranted to be complete, accurate or timely.</p>Source : <a href={catalog.source} target="_blank" rel="noreferrer">outil de recherche Amundi ETF</a>. Collecte : {catalog.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"non connue"}. La VL est publiée par Amundi et n'est pas le cours négocié en Bourse. Les cours temps réel ne sont pas encore connectés.</div>}
       </section>}
 
