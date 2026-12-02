@@ -71,15 +71,3 @@ export function discoverAmundiPaginationLinks(html: string, sourceUrl: string): 
   }
   return [...links];
 }
-
-/** Amundi's finder returns 50 products per HTML page; subsequent pages are zero-based. */
-export function buildAmundiPageUrls(sourceUrl: string, officialTotal: number | null, pageSize = 50): string[] {
-  if (officialTotal === null || officialTotal <= pageSize || !Number.isInteger(pageSize) || pageSize < 1) return [];
-  const base = new URL(sourceUrl);
-  const pageCount = Math.ceil(officialTotal / pageSize);
-  return Array.from({ length: pageCount - 1 }, (_, index) => {
-    const url = new URL(base);
-    url.searchParams.set("page", String(index + 1));
-    return url.toString();
-  });
-}
