@@ -69,7 +69,11 @@ export function mapIssuerCatalogRecords(records: readonly IssuerCatalogRecord[])
         ticker: record.ticker, currency: record.baseCurrency,
         ongoingCharges: record.terPct === null ? null : record.terPct.toLocaleString("fr-FR") + " %",
         assetsUnderManagement: record.assetsUnderManagement, sourceUrl: record.sourceUrl,
-        officialProductUrl: record.productUrl
+        officialProductUrl: record.productUrl,
+        performanceYtd: record.performanceYtd, performance1y: record.performance1y,
+        performance3y: record.performance3y, performance5y: record.performance5y,
+        performance10y: record.performance10y, performanceAsOf: record.performanceAsOf,
+        performanceSourceUrl: record.performanceSourceUrl
       });
     }
     return baseProduct({
@@ -77,7 +81,11 @@ export function mapIssuerCatalogRecords(records: readonly IssuerCatalogRecord[])
       currency: record.shareCurrency,
       ongoingCharges: record.terPct === null ? null : record.terPct.toLocaleString("fr-FR") + " %",
       assetsUnderManagement: record.assetsUnderManagement,
-      exposure: record.assetClass, sourceUrl: record.sourceUrl
+      exposure: record.assetClass, sourceUrl: record.sourceUrl,
+      performanceYtd: record.performanceYtd, performance1y: record.performance1y,
+      performance3y: record.performance3y, performance5y: record.performance5y,
+      performance10y: record.performance10y, performanceAsOf: record.performanceAsOf,
+      performanceSourceUrl: record.performanceSourceUrl
     });
   });
 }
