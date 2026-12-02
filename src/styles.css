@@ -368,3 +368,23 @@
 @media(max-width:700px){.salary-kpi-grid{grid-template-columns:1fr 1fr;gap:8px}.salary-kpi-grid article{padding:12px}.salary-kpi-grid article>strong{font-size:19px}.salary-allocation-grid,.salary-controls{grid-template-columns:1fr}}
 
 .history-basis-warning{display:grid;gap:4px;margin:10px 0;padding:11px 13px;border:1px solid #e8c98d;border-left:3px solid #c58a2c;border-radius:6px;background:#fff9ed;color:#6b4a1c;font-size:11px;line-height:1.5}.history-basis-warning strong{font-size:11px}.history-basis-warning span{color:#765d36}
+
+
+/* ETF issuer selector: clear hierarchy and compact responsive controls. */
+.issuer-selector{display:grid;gap:13px;padding:17px 19px;margin:0 0 13px;background:#fff;border:1px solid #e1e8de;border-radius:11px}
+.issuer-selector-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.issuer-selector-heading>div{display:grid;gap:4px}
+.issuer-selector-heading .eyebrow{font-size:9px;letter-spacing:1.15px;color:#829080}
+.issuer-selector-heading strong{font:700 14px Manrope,sans-serif;color:#2d3d30}
+.issuer-selector-heading small{font-size:10px;color:#849087}
+.issuer-source-count{flex:none;padding:7px 10px;border:1px solid #e0e9dc;border-radius:20px;background:#f5f8f2;color:#64785e;font-size:10px;font-weight:600}
+.issuer-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.issuer-tabs button{min-height:37px;padding:0 15px;border:1px solid #dfe6dc;border-radius:7px;background:#fbfcfa;color:#59685c;font:600 11px Manrope,sans-serif;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.issuer-tabs button:hover{border-color:#aab99f;background:#f3f6ef;color:#405b3d}
+.issuer-tabs button.active{border-color:#3e5b40;background:#3e5b40;color:#fff;box-shadow:0 2px 5px #304b371c}
+.eligibility-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:10px 13px;margin:0 0 18px;border:1px solid #e7ece4;border-radius:9px;background:#f7f9f5}
+.eligibility-tabs-label{margin-right:5px;color:#7a877b;font-size:9px;font-weight:700;letter-spacing:1px}
+.eligibility-tabs button{min-height:30px;padding:0 11px;border:1px solid transparent;border-radius:6px;background:transparent;color:#69766a;font-size:10px;font-weight:600;cursor:pointer}
+.eligibility-tabs button:hover{background:#edf2e9;color:#435b40}
+.eligibility-tabs button.active{border-color:#d6e1d0;background:#e8efe3;color:#3f5b3b}
+@media(max-width:680px){.issuer-selector{padding:14px;gap:11px}.issuer-selector-heading{align-items:flex-start}.issuer-source-count{font-size:9px;padding:6px 8px}.issuer-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.issuer-tabs button{width:100%;padding:0 8px}.issuer-tabs button:first-child{grid-column:1/-1}.eligibility-tabs{gap:5px;padding:9px;align-items:center}.eligibility-tabs-label{width:100%;margin:0 0 2px}.eligibility-tabs button{flex:1;padding:0 7px}}
