@@ -8,7 +8,7 @@ import type { EsmaFirdsListing } from "./lib/esma-firds";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
 import assuranceVieSeed from "../data/assurance-vie-uc-risk-verified.json";
 import { mapIssuerCatalogRecords, type IssuerCatalogRecord } from "./lib/issuer-catalog";
-import { getDocumentedAvIsins } from "./lib/etf-eligibility";
+import { getDocumentedAvIsins, isCtoOnlyEtf } from "./lib/etf-eligibility";
 import { APP_VERSION } from "./lib/app-version";
 import { buildFortuneoQuoteUrl } from "./lib/external-quote-links";
 import { evaluateThresholdCrossing, resolvePortfolioRawQuote, isFreshRawPortfolioQuote, resolveGlobalPortfolioValue, classifyThresholdSide, type ThresholdSide } from "./lib/portfolio-alerts";
@@ -454,7 +454,7 @@ function App() {
   const [page, setPage] = useState<Page>(() => { const candidate = window.location.hash.slice(1) as Page; return ["overview","etfs","epargne-salariale","assurance","portfolio","sources"].includes(candidate) ? candidate : "overview"; });
   const [search, setSearch] = useState("");
   const [issuerFilter, setIssuerFilter] = useState<IssuerFilter>("Tous");
-  const [eligibilityFilter, setEligibilityFilter] = useState<"all"|"assurance-vie"|"pea"|"both">("all");
+  const [eligibilityFilter, setEligibilityFilter] = useState<"all"|"assurance-vie"|"pea"|"both"|"cto-only">("all");
   const [bnpData, setBnpData] = useState<IssuerResponse<BnpRecord>|null>(null);
   const [isharesData, setIsharesData] = useState<IssuerResponse<IsharesRecord>|null>(null);
   const [xtrackersData, setXtrackersData] = useState<IssuerResponse<XtrackersRecord>|null>(null);
@@ -467,6 +467,8 @@ function App() {
   const [amundiAvContractCounts, setAmundiAvContractCounts] = useState<Record<string,number>>({});
   const [verifiedPeaIsins, setVerifiedPeaIsins] = useState<Set<string>>(new Set());
   const [amundiAvEvidenceStatus, setAmundiAvEvidenceStatus] = useState("non chargé");
+  const [amundiAvEvidenceComplete, setAmundiAvEvidenceComplete] = useState(false);
+  const [peaEvidenceComplete, setPeaEvidenceComplete] = useState(false);
   const [peaEvidenceStatus, setPeaEvidenceStatus] = useState("non chargé");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(true);
@@ -808,20 +810,24 @@ function App() {
   const loadAmundiAvEvidence = async () => {
     try {
       const response=await fetch("/api/catalog/amundi-av",{headers:{Accept:"application/json"}});
-      const data=await response.json() as {status:string;contractCounts?:Record<string,number>};
+      const data=await response.json() as {status:string;contractCounts?:Record<string,number>;completeness?:string;failedPageCount?:number;paginationTruncated?:boolean};
       if(!response.ok||data.status!=="ok"||!data.contractCounts)throw new Error("Preuve AV Amundi indisponible.");
       setAmundiAvContractCounts(data.contractCounts);
-      setAmundiAvEvidenceStatus("source émetteur récupérée");
-    } catch { setAmundiAvEvidenceStatus("indisponible"); }
+      const complete=data.completeness==="source_pages_fetched"&&data.failedPageCount===0&&!data.paginationTruncated;
+      setAmundiAvEvidenceComplete(complete);
+      setAmundiAvEvidenceStatus(complete?"source émetteur récupérée (pagination complète)":"source émetteur partielle");
+    } catch { setAmundiAvEvidenceComplete(false); setAmundiAvEvidenceStatus("indisponible"); }
   };
   const loadPeaEligibility = async () => {
     try {
       const response=await fetch("/api/catalog/amundi-pea",{headers:{Accept:"application/json"}});
-      const data=await response.json() as {status:string;isins?:string[]};
+      const data=await response.json() as {status:string;isins?:string[];completeness?:string;failedPageCount?:number;paginationTruncated?:boolean};
       if(!response.ok||data.status!=="ok"||!Array.isArray(data.isins))throw new Error("Référentiel PEA Amundi indisponible.");
       setVerifiedPeaIsins(new Set(data.isins.map(isin=>isin.toUpperCase())));
-      setPeaEvidenceStatus("source officielle Amundi récupérée");
-    } catch { setPeaEvidenceStatus("indisponible"); }
+      const complete=data.completeness==="source_pages_fetched"&&data.failedPageCount===0&&!data.paginationTruncated;
+      setPeaEvidenceComplete(complete);
+      setPeaEvidenceStatus(complete?"source officielle Amundi récupérée (pagination complète)":"source PEA partielle");
+    } catch { setPeaEvidenceComplete(false); setPeaEvidenceStatus("indisponible"); }
   };
   const loadAssuranceHistory = async (slug:string) => {
     if (assuranceHistoryLoadingBySlug[slug]) return;
@@ -913,18 +919,23 @@ function App() {
   const peaEligibleCount = useMemo(() => new Set(
     issuerScopedProducts.filter(product => (product.issuer ?? "Amundi") === "Amundi" && verifiedPeaIsins.has(product.isin.toUpperCase())).map(product => product.isin.toUpperCase())
   ).size, [issuerScopedProducts, verifiedPeaIsins]);
+  const ctoOnlyCount = useMemo(() => new Set(
+    issuerScopedProducts.filter(product => isCtoOnlyEtf(product.isin, product.issuer ?? "Amundi", documentedAvIsins, verifiedPeaIsins, amundiAvEvidenceComplete, peaEvidenceComplete)).map(product => product.isin.toUpperCase())
+  ).size, [issuerScopedProducts, documentedAvIsins, verifiedPeaIsins, amundiAvEvidenceComplete, peaEvidenceComplete]);
   const filtered = useMemo(() => issuerScopedProducts.filter(p => {
     const matchesVenue = filters.venue === "Toutes"
       || (p.listings?.some(listing => (listing.exchangePlace || exchangeFromTicker(listing.ticker)) === filters.venue)
         ?? (p.exchangePlace === filters.venue || exchangeFromTicker(p.ticker) === filters.venue));
     const inAv = documentedAvIsins.has(p.isin.toUpperCase());
     const inPea = (p.issuer ?? "Amundi") === "Amundi" && verifiedPeaIsins.has(p.isin.toUpperCase());
+    const ctoOnly = isCtoOnlyEtf(p.isin, p.issuer ?? "Amundi", documentedAvIsins, verifiedPeaIsins, amundiAvEvidenceComplete, peaEvidenceComplete);
     const eligible = eligibilityFilter === "all" || (eligibilityFilter === "assurance-vie" && inAv)
-      || (eligibilityFilter === "pea" && inPea) || (eligibilityFilter === "both" && inAv && inPea);
+      || (eligibilityFilter === "pea" && inPea) || (eligibilityFilter === "both" && inAv && inPea)
+      || (eligibilityFilter === "cto-only" && ctoOnly);
     return eligible && matchesAmundiSearch(p, search)
       && matchesAmundiFilters(p, { ...filters, venue: "Toutes" }, exchangeFromTicker(p.ticker))
       && matchesVenue;
-  }), [issuerScopedProducts, search, filters, eligibilityFilter, documentedAvIsins, verifiedPeaIsins]);
+  }), [issuerScopedProducts, search, filters, eligibilityFilter, documentedAvIsins, verifiedPeaIsins, amundiAvEvidenceComplete, peaEvidenceComplete]);
   const sortedFiltered = useMemo(() => [...filtered].sort((a,b) => {
     const av = parsePerformance(a[performanceSort]);
     const bv = parsePerformance(b[performanceSort]);
@@ -1084,11 +1095,13 @@ function App() {
           <button type="button" className={eligibilityFilter==="assurance-vie"?"active":""} onClick={()=>setEligibilityFilter("assurance-vie")}>Assurance-vie ({assuranceVieEligibleCount})</button>
           <button type="button" className={eligibilityFilter==="pea"?"active":""} onClick={()=>setEligibilityFilter("pea")}>PEA ({peaEligibleCount})</button>
           <button type="button" className={eligibilityFilter==="both"?"active":""} onClick={()=>setEligibilityFilter("both")}>Les deux</button>
+          <button type="button" className={eligibilityFilter==="cto-only"?"active":""} onClick={()=>setEligibilityFilter("cto-only")} disabled={!amundiAvEvidenceComplete||!peaEvidenceComplete}>CTO uniquement ({ctoOnlyCount})</button>
         </div>
         {eligibilityFilter!=="all"&&<div className="eligibility-notice">
           {eligibilityFilter==="assurance-vie"?`Preuves AV : supports explicitement listés dans les référentiels Lucya CNP / Fortuneo Vie et ISIN avec accès AV publié par Amundi (${Object.keys(amundiAvContractCounts).length} références ; ${amundiAvEvidenceStatus}).`
             :eligibilityFilter==="pea"?`PEA : référentiel officiel Amundi uniquement (${verifiedPeaIsins.size} ISIN ; ${peaEvidenceStatus}). Aucun classement PEA n'est extrapolé aux autres émetteurs.`
-            :`Intersection stricte des preuves Assurance-vie et PEA Amundi : ${verifiedPeaIsins.size} ISIN PEA ; ${peaEvidenceStatus}. Aucun classement n'est déduit.`}
+            :eligibilityFilter==="both"?`Intersection stricte des preuves Assurance-vie et PEA Amundi : ${verifiedPeaIsins.size} ISIN PEA ; ${peaEvidenceStatus}.`
+            :`CTO uniquement : ETF Amundi absent des référentiels AV et PEA Amundi collectés. Filtre désactivé si une collecte est partielle ou indisponible. Les autres émetteurs restent non classés faute de référentiel PEA vérifié.`}
         </div>}
         <div className="catalog-intro"><div><span className="eyebrow">{issuerFilter==="Tous"?"MULTI-ÉMETTEURS · SOURCES PUBLIQUES":issuerFilter.toUpperCase()+" · SOURCE PUBLIQUE"}</span><h2>Le catalogue, lisible à votre rythme.</h2><p>Produits identifiés par ISIN à partir des sources officielles disponibles. Les données de marché, performances et éligibilités ne sont affichées que lorsqu'elles sont justifiées.</p></div><div className="catalog-count"><Layers3 size={19}/><span><strong>{issuerScopedProducts.length} produits chargés</strong><small>{catalog?.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"Sources en cours de synchronisation"}</small></span></div></div>
         <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><label className="filter-control sort-control"><span>Trier par rendement</span><select aria-label="Trier les ETF par rendement" value={performanceSort} onChange={e=>setPerformanceSort(e.target.value as "performance1y" | "performance3y" | "performance5y" | "performance10y")}><option value="performance1y">Performance sur 1 an</option><option value="performance3y">Performance sur 3 ans</option><option value="performance5y">Performance sur 5 ans</option><option value="performance10y">Performance sur 10 ans</option></select></label><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>{if(issuerFilter==="Amundi")void loadCatalog();else if(issuerFilter==="BNP Paribas")void loadBnpCatalog();else if(issuerFilter==="iShares")void loadIsharesCatalog();else if(issuerFilter==="Xtrackers")void loadXtrackersCatalog();else{void loadCatalog();void loadBnpCatalog();void loadIsharesCatalog();void loadXtrackersCatalog();}}} disabled={loading||bnpLoading||isharesLoading||xtrackersLoading} title="Actualiser les catalogues"><RefreshCw size={16} className={loading||bnpLoading||isharesLoading||xtrackersLoading?"spin":""}/></button></div>

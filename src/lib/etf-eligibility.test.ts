@@ -3,7 +3,8 @@ import {
   filterByEligibility,
   getDocumentedAvIsins,
   getAvContractEvidence,
-  matchesEligibility
+  matchesEligibility,
+  isCtoOnlyEtf
 } from "./etf-eligibility";
 
 const avRegistry = {
@@ -66,4 +67,15 @@ describe("ETF eligibility evidence", () => {
     expect(filterByEligibility(products, "pea", av, new Set())).toEqual([]);
     expect(filterByEligibility(products, "both", av, new Set())).toEqual([]);
   });
+  it("classifies CTO-only ETFs only when both Amundi evidence collections are complete", () => {
+    const av = new Set(["FR0013380607"]);
+    const pea = new Set(["LU0000000000"]);
+    expect(isCtoOnlyEtf("IE00B4L5Y983", "Amundi", av, pea, true, true)).toBe(true);
+    expect(isCtoOnlyEtf("IE00B4L5Y983", "Amundi", av, pea, false, true)).toBe(false);
+    expect(isCtoOnlyEtf("IE00B4L5Y983", "Amundi", av, pea, true, false)).toBe(false);
+    expect(isCtoOnlyEtf("IE00B4L5Y983", "iShares", av, pea, true, true)).toBe(false);
+    expect(isCtoOnlyEtf("FR0013380607", "Amundi", av, pea, true, true)).toBe(false);
+    expect(isCtoOnlyEtf("LU0000000000", "Amundi", av, pea, true, true)).toBe(false);
+  });
+
 });

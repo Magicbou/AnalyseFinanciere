@@ -67,3 +67,18 @@ export function getAvContractEvidence(registry: unknown): Map<string, string[]> 
   }
   return result;
 }
+
+
+/** A conservative CTO-only classification: Amundi scope only, with complete AV and PEA source collections. */
+export function isCtoOnlyEtf(
+  isin: string,
+  issuer: string,
+  documentedAvIsins: ReadonlySet<string>,
+  verifiedPeaIsins: ReadonlySet<string>,
+  avEvidenceComplete: boolean,
+  peaEvidenceComplete: boolean
+): boolean {
+  const normalizedIsin = isin.trim().toUpperCase();
+  if (!normalizedIsin || issuer !== "Amundi" || !avEvidenceComplete || !peaEvidenceComplete) return false;
+  return !documentedAvIsins.has(normalizedIsin) && !verifiedPeaIsins.has(normalizedIsin);
+}
