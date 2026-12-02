@@ -1,0 +1,21 @@
+name: Amundi finder HTML inspection
+on:
+  push:
+    branches: [fix/amundi-finder-reconciliation]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect official finder page metadata
+        run: |
+          node <<'NODE'
+          const url="https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+          const r=await fetch(url,{headers:{"User-Agent":"Mozilla/5.0","Accept":"text/html"}});
+          const h=await r.text();
+          const scripts=[...h.matchAll(/<script[^>]+src=["']([^"']+)/gi)].map(m=>m[1]);
+          const allMatches=[...h.matchAll(/.{0,80}(?:654|ETF_FINDER_SUMMARY|getProductsData|download|pagination|pageSize|pageNumber|productType|API).{0,140}/gi)].slice(0,100).map(m=>m[0].replace(/\s+/g," "));
+          const isins=[...h.matchAll(/Code ISIN\s+([A-Z]{2}[A-Z0-9]{10})/g)].map(m=>m[1]);
+          console.log(JSON.stringify({status:r.status,bytes:h.length,scripts,isinCount:isins.length,firstIsins:isins.slice(0,60),matches:allMatches},null,2));
+          NODE
