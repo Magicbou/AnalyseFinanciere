@@ -4,6 +4,7 @@ export type AmundiCatalogProduct = {
   issuer?: EtfIssuer;
   officialProductUrl?: string | null;
   description?: string | null;
+  provider?: string | null;
   ticker: string; wkn: string; name: string; isin: string; currency: string;
   instrumentType?: "ETF" | "ETP";
   dividendDistribution?: "yes" | "no" | "unverified";
@@ -66,7 +67,7 @@ export function matchesAmundiSearch(product: AmundiCatalogProduct, query: string
   if (!tokens.length) return true;
   const searchable = normalizeSearchText([
     product.name, product.isin, product.ticker, product.wkn, product.exposure,
-    product.currency, product.sfdr, product.description
+    product.currency, product.sfdr, product.description, product.provider
   ].filter(Boolean).join(" "));
   return tokens.every(token => searchable.includes(token));
 }
