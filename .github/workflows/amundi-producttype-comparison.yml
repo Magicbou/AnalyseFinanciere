@@ -1,0 +1,18 @@
+name: Amundi ProductAPI type comparison
+on:
+  push:
+    branches: [fix/amundi-finder-reconciliation]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query Amundi ProductAPI product types
+        run: |
+          node <<'NODE'
+          const context={countryName:"France",countryCode:"FRA",googleCountryCode:"FR",domainName:"www.amundietf.fr",languageName:"French",languageCode:"fr",userProfileName:"RETAIL",bcp47Code:"fr-FR"};
+          const characteristics=["ISIN","SHARE_MARKETING_NAME","SHARE_TYPE","VISIBILITY_EXCEPTIONS","SHARE_CLASS_TYPE","IS_ACTIVELY_MANAGED"];
+          async function q(productType){const r=await fetch("https://www.amundietf.fr/mapi/ProductAPI/getProductsData",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json",Origin:"https://www.amundietf.fr",Referer:"https://www.amundietf.fr/fr/particuliers/produits-etf/recherche","User-Agent":"Mozilla/5.0"},body:JSON.stringify({sortCriterias:[],characteristics,metrics:[],context,productType,historics:[],url:true,filters:[]})});const d=await r.json();return {status:r.status,count:d.products?.length??null,types:Object.fromEntries([...new Set((d.products||[]).map(p=>p.productType))].map(t=>[t,d.products.filter(p=>p.productType===t).length])),valid:(d.products||[]).filter(p=>p.productType==="PRODUCT"&&/^[A-Z]{2}[A-Z0-9]{10}$/.test(String(p.characteristics?.ISIN||""))).length,first:(d.products||[]).slice(0,3).map(p=>p.characteristics?.ISIN)};}
+          for(const t of ["ALL","PRODUCT","ETF","FUND","ETP","UCITS_ETF","EXCHANGE_TRADED_FUND"])try{console.log(t,JSON.stringify(await q(t)))}catch(e){console.log(t,"ERROR",String(e))}
+          NODE
