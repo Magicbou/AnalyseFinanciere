@@ -821,8 +821,8 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
       apiUrl.searchParams.set("range", "5d");
       apiUrl.searchParams.set("interval", "1d");
       apiUrl.searchParams.set("events", "div,splits");
-  // Explicitly request Yahoo adjusted-close data; raw closes cannot safely update an adjusted archive.
-  apiUrl.searchParams.set("includeAdjustedClose", "true");
+      // Explicitly request adjusted closes so raw values cannot replace an adjusted archive.
+      apiUrl.searchParams.set("includeAdjustedClose", "true");
       const response = await fetch(apiUrl.toString(), { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.6)" } });
       if (!response.ok) continue;
       const payload = await response.json() as {
