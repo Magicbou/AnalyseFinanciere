@@ -38,6 +38,9 @@ jobs:
           grep -q "performance3y" src/App.tsx
           grep -q "performance10y" src/App.tsx
           grep -q "function MarketHistoryChart" src/App.tsx
+          grep -q "calculateTrailingReturns" src/worker.ts
+          grep -q "trailingReturns: calculateTrailingReturns(displayedPoints)" src/worker.ts
+          grep -q "history.trailingReturns" src/App.tsx
           grep -q "onPointerMove" src/App.tsx
           grep -q 'performance3y: performance("THREE_YEARS")' src/worker.ts
           grep -q 'performance5y: performance("FIVE_YEARS")' src/worker.ts
