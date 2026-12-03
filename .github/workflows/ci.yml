@@ -137,3 +137,11 @@ jobs:
             http_status=$(curl --silent --show-error --max-time 60 -o "/tmp/$endpoint.json" -w "%{http_code}" "$base/api/catalog/$endpoint" || true)
             node -e 'const fs=require("fs"); const endpoint=process.argv[1]; const http=Number(process.argv[2]); const d=JSON.parse(fs.readFileSync(process.argv[3],"utf8")); if(d.status==="source_unavailable") { if(http!==502) throw new Error(endpoint+" outage must be HTTP 502"); const empty=Array.isArray(d.products)?d.products.length===0:Array.isArray(d.isins)?d.isins.length===0:false; if(!empty) throw new Error(endpoint+" outage returned data"); console.warn(endpoint+" explicitly unavailable; no catalogue data exposed"); process.exit(0); } const count=d.products?.length ?? d.isins?.length ?? 0; if(http!==200 || d.status!=="ok" || count===0) { console.error(endpoint+" invalid response",d); process.exit(1); }' "$endpoint" "$http_status" "/tmp/$endpoint.json"
           done
+
+      - name: Deploy production to Cloudflare Workers
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npx --yes wrangler@4 deploy --config wrangler.toml
