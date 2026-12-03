@@ -277,7 +277,10 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         productId?: string;
         productType?: string;
         characteristics?: Record<string, unknown>;
-        metrics?: Array<{ indicator?: string; period?: string; value?: unknown }>;
+        metrics?: Array<{
+          indicator?: string; period?: string; value?: unknown;
+          unit?: unknown; units?: unknown; measureUnit?: unknown; unitOfMeasure?: unknown;
+        }>;
       }>;
     };
     if (!Array.isArray(payload.products)) {
