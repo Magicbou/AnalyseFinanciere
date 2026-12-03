@@ -165,6 +165,12 @@
 .dashboard-etf-chart-title>div{display:grid;gap:5px;min-width:0}
 .dashboard-etf-chart-title>div>strong{font:700 13px Manrope,sans-serif;color:#314236;line-height:1.4}
 .dashboard-etf-chart-title small{font-size:10px;color:#879389;overflow-wrap:anywhere}
+.dashboard-etf-returns{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;margin-top:8px}
+.dashboard-etf-returns-source{align-self:center;color:#71816f;font-size:9px;font-weight:700;letter-spacing:.35px;margin-right:3px}
+.dashboard-etf-return{display:grid;gap:2px;min-width:55px;padding:5px 8px;border:1px solid #e3e9df;border-radius:6px;background:#f8faf6}
+.dashboard-etf-return small{font-size:9px;color:#859187}
+.dashboard-etf-return strong{font:700 11px Manrope,sans-serif;color:#344638}
+.dashboard-etf-returns-date{display:block;margin-top:5px;color:#8a958b;font-size:9px}
 .dashboard-etf-chart-title .secondary-button{flex:none}
 .dashboard-etf-chart-placeholder{padding:18px 12px;border:1px dashed #d8e0d4;border-radius:8px;background:#fbfcfa;color:#7a877d;font-size:11px;text-align:center}
 @media(max-width:600px){.dashboard-etf-chart-card{padding:12px 9px}.dashboard-etf-chart-title{align-items:flex-start;flex-direction:column}.dashboard-etf-chart-title .secondary-button{width:100%;justify-content:center}}
@@ -413,3 +419,18 @@
 .history-trailing-performance .history-performance-source>strong.is-negative{color:#c62828}
 .history-trailing-performance .history-performance-source>strong.is-unavailable{color:#879389}
 @media(max-width:600px){.history-trailing-performance>div{grid-template-columns:repeat(2,minmax(0,1fr))}.history-trailing-performance .history-performance-comparison{grid-template-columns:1fr}}
+
+
+/* Code couleur des rendements : vert = valeur publiée par l’émetteur, orange = calcul InvestPilot, gris = indisponible. */
+.dashboard-etf-returns{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;margin-top:8px}
+.dashboard-etf-returns-legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:100%;font-size:9px;font-weight:700}
+.dashboard-etf-returns-legend .is-official{color:#287447}.dashboard-etf-returns-legend .is-calculated{color:#a86a12}.dashboard-etf-returns-legend .is-unavailable{color:#879187}
+.dashboard-etf-return{display:grid;gap:5px;min-width:100px;padding:6px 8px;border:1px solid #e3e9df;border-radius:6px;background:#f8faf6}
+.dashboard-etf-return>small{font-size:9px;color:#859187}
+.dashboard-etf-return-values{display:grid;gap:4px}
+.dashboard-etf-return-source{display:flex;justify-content:space-between;align-items:baseline;gap:5px}
+.dashboard-etf-return-source>small{font-size:8px;color:#879187}
+.dashboard-etf-return-source>strong{font:700 10px Manrope,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dashboard-etf-return-source.is-official>strong{color:#287447}
+.dashboard-etf-return-source.is-calculated>strong{color:#a86a12}
+.dashboard-etf-return-source.is-unavailable>strong{color:#879187}
