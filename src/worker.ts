@@ -1257,7 +1257,14 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   }
   const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(symbol) + "/history/";
   const apiUrl = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol));
-  apiUrl.searchParams.set("range", "10y");
+  // Request a 14-day buffer before the 10-year anniversary. Yahoo's range=10y
+  // starts at the request date, which can omit the prior trading close needed
+  // for a valid 10-year calculation when the latest session is not today.
+  const now = new Date();
+  const periodStart = new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 14));
+  const periodEnd = new Date(now.getTime() + 86400000);
+  apiUrl.searchParams.set("period1", String(Math.floor(periodStart.getTime() / 1000)));
+  apiUrl.searchParams.set("period2", String(Math.floor(periodEnd.getTime() / 1000)));
   apiUrl.searchParams.set("interval", "1d");
   apiUrl.searchParams.set("events", "div,splits");
   const retrievedAt = new Date().toISOString();
@@ -1334,7 +1341,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
         });
         if (storage.status === "stored") {
           const stored = await env.HISTORY_DB.prepare(
-            "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? AND observation_date >= date('now', '-10 years') ORDER BY observation_date"
+            "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? AND observation_date >= date('now', '-10 years', '-14 days') ORDER BY observation_date"
           ).bind(isin, symbol).all<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>();
           if (stored.results?.length) displayedPoints = stored.results;
         }
