@@ -313,7 +313,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         isin: String(product.characteristics?.ISIN ?? "").trim().toUpperCase(),
         navDate: product.characteristics?.NAV_DATE_DISPLAYED ?? null,
         metrics: (product.metrics ?? [])
-          .filter(metric => normalizePerformanceMetricName(metric.indicator) === "SHARECUMULATIVEPERFORMANCE")
+          .filter(metric => String(metric.indicator ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "") === "SHARECUMULATIVEPERFORMANCE")
           .map(metric => ({
             period: metric.period ?? null,
             value: metric.value ?? null,
