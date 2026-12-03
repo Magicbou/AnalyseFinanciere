@@ -36,6 +36,14 @@ describe("resolveVerifiedHistoryListing", () => {
     )).toEqual({ isin: "FR0010315770", ticker: "MWE FP" });
   });
 
+  it("skips an exact-ISIN row without a ticker and uses the next verified exact match", () => {
+    const noTicker = amundiProduct({ issuer: "Fortuneo", ticker: "" });
+    expect(resolveVerifiedHistoryListing(
+      { isin: "FR0010315770" },
+      [noTicker, amundiProduct({ ticker: "MWE FP" })]
+    )).toEqual({ isin: "FR0010315770", ticker: "MWE FP" });
+  });
+
   it("does not borrow a ticker from a different ISIN or trust the unverified row", () => {
     expect(resolveVerifiedHistoryListing(
       { isin: "LU0000000001" },
