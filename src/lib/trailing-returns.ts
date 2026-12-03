@@ -19,7 +19,7 @@ const PERIODS = [
 ] as const;
 
 function subtractCalendarYears(isoDate: string, years: number): string | null {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(isoDate)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
   const [year, month, day] = isoDate.split("-").map(Number);
   const original = new Date(Date.UTC(year, month - 1, day));
   if (original.getUTCFullYear() !== year || original.getUTCMonth() !== month - 1 || original.getUTCDate() !== day) return null;
@@ -43,7 +43,7 @@ export function calculateTrailingReturns(
 
   const points = input
     .filter(point => {
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(point.date)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(point.date)
         || !Number.isFinite(point.close) || point.close <= 0) return false;
       const [year, month, day] = point.date.split("-").map(Number);
       const parsed = new Date(Date.UTC(year, month - 1, day));
@@ -54,7 +54,6 @@ export function calculateTrailingReturns(
   if (!points.length) return empty;
 
   const end = points[points.length - 1];
-  const endTime = Date.parse(end.date + "T00:00:00Z");
   const result: TrailingReturns = { ...empty };
 
   for (const period of PERIODS) {
