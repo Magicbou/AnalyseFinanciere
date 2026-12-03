@@ -309,10 +309,11 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     const visibleProducts = franceRetailVisibleProducts;
 
     const mapiPerformanceMetricRecords = visibleProducts.flatMap(product =>
-      Array.isArray(product.metrics) ? product.metrics.filter(metric =>
-        ["SHARECUMULATIVEPERFORMANCE", "CUMULATIVEPERFORMANCE", "PERFORMANCE"]
-          .includes(String(metric.indicator ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, ""))
-      ) : []
+      Array.isArray(product.metrics) ? product.metrics
+        .filter(metric => ["SHARECUMULATIVEPERFORMANCE", "CUMULATIVEPERFORMANCE", "PERFORMANCE"]
+          .includes(String(metric.indicator ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "")))
+        .map(metric => ({ ...metric, auditIsin: String(product.characteristics?.ISIN ?? "").trim().toUpperCase() }))
+        : []
     );
     const mapiPerformanceUnitCounts = Object.fromEntries([...new Set(mapiPerformanceMetricRecords.map(metric => {
       const raw = metric.value;
@@ -326,7 +327,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         ?? nested.unit ?? nested.units ?? nested.measureUnit ?? "missing").trim() === unit;
     }).length]));
     const mapiPerformanceAudit = {
-      productsWithMetricRecords: new Set(mapiPerformanceMetricRecords.map(metric => metric.indicator)).size,
+      productsWithMetricRecords: new Set(mapiPerformanceMetricRecords.map(metric => metric.auditIsin).filter(Boolean)).size,
       metricRecordCount: mapiPerformanceMetricRecords.length,
       unitCounts: mapiPerformanceUnitCounts,
       formattedValueCount: mapiPerformanceMetricRecords.filter(metric => {
