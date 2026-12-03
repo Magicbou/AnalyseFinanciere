@@ -2,8 +2,8 @@ import { parseIsharesPublicProducts } from "../../../src/lib/ishares-parser";
 
 type PagesContext = { request: Request };
 
-const SOURCE_PAGE = "https://www.blackrock.com/fr/particuliers/products/investment-funds";
-const SOURCE_API = "https://www.blackrock.com/varnish-api/blk-product-screener-server/api/v1/product-screener/product-data?country=fr&language=fr&siteName=one-fr&userType=individual";
+const SOURCE_PAGE = "https://www.blackrock.com/es/profesionales/product-screener/product-screener-v3.1.jsn";
+const SOURCE_API = SOURCE_PAGE;
 
 export async function onRequestGet(_context: PagesContext): Promise<Response> {
   try {

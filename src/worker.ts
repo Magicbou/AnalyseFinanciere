@@ -40,6 +40,99 @@ interface Env {
 }
 
 const AMUNDI_SOURCE = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+
+type VerifiedHistoryCatalogProduct = {
+  isin: string;
+  ticker: string;
+  exchangePlace: string | null;
+  currency: string;
+  listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+  verificationSource?: string;
+};
+type CachedHistoryCatalogue = { expiresAt: number; products: VerifiedHistoryCatalogProduct[] };
+let amundiHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
+let amundiHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
+let iSharesHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
+let iSharesHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
+let bnpHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
+let bnpHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
+
+// The browser preloads hundreds of ETF histories. Cache each verified issuer
+// catalogue per Worker isolate and coalesce concurrent loads to avoid repeated
+// full-catalogue requests to free upstream sources.
+async function getCachedAmundiHistoryCatalogue(origin: string): Promise<VerifiedHistoryCatalogProduct[]> {
+  if (amundiHistoryCatalogueCache && amundiHistoryCatalogueCache.expiresAt > Date.now()) return amundiHistoryCatalogueCache.products;
+  if (amundiHistoryCataloguePending) return amundiHistoryCataloguePending;
+  amundiHistoryCataloguePending = (async () => {
+    try {
+      const response = await getAmundiCatalog(new Request(origin + "/api/catalog/amundi"));
+      const data = response.ok ? await response.json() as { status?: string; products?: VerifiedHistoryCatalogProduct[] } : null;
+      const products = data?.status === "ok" && Array.isArray(data.products) ? data.products : [];
+      amundiHistoryCatalogueCache = { products, expiresAt: Date.now() + (products.length ? 15 * 60_000 : 60_000) };
+      return products;
+    } catch {
+      amundiHistoryCatalogueCache = { products: [], expiresAt: Date.now() + 60_000 };
+      return [];
+    } finally {
+      amundiHistoryCataloguePending = null;
+    }
+  })();
+  return amundiHistoryCataloguePending;
+}
+async function getCachedIsharesHistoryCatalogue(origin: string): Promise<VerifiedHistoryCatalogProduct[]> {
+  if (iSharesHistoryCatalogueCache && iSharesHistoryCatalogueCache.expiresAt > Date.now()) return iSharesHistoryCatalogueCache.products;
+  if (iSharesHistoryCataloguePending) return iSharesHistoryCataloguePending;
+  iSharesHistoryCataloguePending = (async () => {
+    try {
+      const response = await getIshares({ request: new Request(origin + "/api/catalog/ishares") });
+      const data = response.ok ? await response.json() as {
+        status?: string;
+        products?: Array<{ isin: string; ticker: string | null; baseCurrency: string | null; sourceUrl: string }>;
+      } : null;
+      const products: VerifiedHistoryCatalogProduct[] = data?.status === "ok" && Array.isArray(data.products)
+        ? data.products.filter(item => typeof item.ticker === "string" && Boolean(item.ticker.trim()))
+          .map(item => ({ isin: item.isin, ticker: item.ticker as string, exchangePlace: null, currency: item.baseCurrency ?? "" }))
+        : [];
+      iSharesHistoryCatalogueCache = { products, expiresAt: Date.now() + (products.length ? 15 * 60_000 : 60_000) };
+      return products;
+    } catch {
+      iSharesHistoryCatalogueCache = { products: [], expiresAt: Date.now() + 60_000 };
+      return [];
+    } finally {
+      iSharesHistoryCataloguePending = null;
+    }
+  })();
+
+  return iSharesHistoryCataloguePending;
+}
+async function getCachedBnpHistoryCatalogue(origin: string): Promise<VerifiedHistoryCatalogProduct[]> {
+  if (bnpHistoryCatalogueCache && bnpHistoryCatalogueCache.expiresAt > Date.now()) return bnpHistoryCatalogueCache.products;
+  if (bnpHistoryCataloguePending) return bnpHistoryCataloguePending;
+  bnpHistoryCataloguePending = (async () => {
+    try {
+      const response = await getBnpParibas({ request: new Request(origin + "/api/catalog/bnp-paribas") });
+      const data = response.ok ? await response.json() as {
+        status?: string;
+        products?: Array<{ isin: string; ticker?: string | null; tickerSourceUrl?: string | null; productUrl?: string; sourceUrl?: string }>;
+      } : null;
+      const products: VerifiedHistoryCatalogProduct[] = data?.status === "ok" && Array.isArray(data.products)
+        ? data.products.filter(item => typeof item.ticker === "string" && Boolean(item.ticker.trim()))
+          .map(item => ({
+            isin: item.isin, ticker: item.ticker as string, exchangePlace: null, currency: "",
+            verificationSource: item.tickerSourceUrl ?? item.productUrl ?? item.sourceUrl ?? "https://www.bnpparibas-am.com/"
+          }))
+        : [];
+      bnpHistoryCatalogueCache = { products, expiresAt: Date.now() + (products.length ? 15 * 60_000 : 60_000) };
+      return products;
+    } catch {
+      bnpHistoryCatalogueCache = { products: [], expiresAt: Date.now() + 60_000 };
+      return [];
+    } finally {
+      bnpHistoryCataloguePending = null;
+    }
+  })();
+  return bnpHistoryCataloguePending;
+}
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -1149,6 +1242,8 @@ async function getEsmaInstrumentReference(request: Request): Promise<Response> {
 
 async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  const archiveRequested = url.searchParams.get("archive") !== "0";
+  const forceRefresh = url.searchParams.get("refresh") === "1";
   const isin = (url.searchParams.get("isin") ?? "").trim().toUpperCase();
   const requestedTicker = (url.searchParams.get("ticker") ?? "").trim().toUpperCase().replace(/\s+/g, " ");
   if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin)) {
@@ -1167,30 +1262,9 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     verificationSource: string;
   } | undefined;
   try {
-    const catalogueResponse = await getAmundiCatalog(
-      new Request(url.origin + "/api/catalog/amundi?q=" + encodeURIComponent(isin), { method: "GET" })
-    );
-    if (!catalogueResponse.ok) {
-      return json({
-        status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
-        message: "Le référentiel Amundi est indisponible. Aucun historique n'est demandé ni affiché."
-      }, 503);
-    }
-    const catalogue = await catalogueResponse.json() as {
-      status?: string;
-      products?: Array<{
-        isin: string; ticker: string; exchangePlace: string | null; currency: string;
-        listings?: Array<{ ticker: string; exchangePlace: string | null }>;
-      }>;
-    };
-    if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) {
-      return json({
-        status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
-        message: "Le catalogue Amundi n'a pas passé ses contrôles d'intégrité."
-      }, 503);
-    }
-    const amundiProduct = catalogue.products.find(product => product.isin.toUpperCase() === isin);
     const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
+    const amundiProducts = await getCachedAmundiHistoryCatalogue(url.origin);
+    const amundiProduct = amundiProducts.find(product => product.isin.toUpperCase() === isin);
     const amundiListing = amundiProduct && (
       amundiProduct.listings?.find(listing => normalizeTicker(listing.ticker) === requestedTicker)
       ?? (normalizeTicker(amundiProduct.ticker) === requestedTicker
@@ -1199,27 +1273,25 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     );
     if (amundiProduct && amundiListing) {
       verifiedProduct = { ...amundiProduct, ...amundiListing, verificationSource: AMUNDI_SOURCE };
-    } else {
-      const iSharesResponse = await getIshares({ request: new Request(url.origin + "/api/catalog/ishares") });
-      if (iSharesResponse.ok) {
-        const iSharesCatalogue = await iSharesResponse.json() as {
-          status?: string;
-          products?: Array<{ isin: string; ticker: string | null; baseCurrency: string | null; sourceUrl: string }>;
-        };
-        if (iSharesCatalogue.status === "ok" && Array.isArray(iSharesCatalogue.products)) {
-          const iSharesProduct = iSharesCatalogue.products.find(product =>
-            product.isin.trim().toUpperCase() === isin
-            && typeof product.ticker === "string"
-            && normalizeTicker(product.ticker) === requestedTicker
-          );
-          if (iSharesProduct?.ticker) {
-            verifiedProduct = {
-              isin, ticker: iSharesProduct.ticker, exchangePlace: null,
-              currency: iSharesProduct.baseCurrency ?? "",
-              verificationSource: iSharesProduct.sourceUrl
-            };
-          }
-        }
+    }
+
+    if (!verifiedProduct) {
+      const bnpProducts = await getCachedBnpHistoryCatalogue(url.origin);
+      const bnpProduct = bnpProducts.find(product =>
+        product.isin.trim().toUpperCase() === isin
+        && normalizeTicker(product.ticker) === requestedTicker
+      );
+      if (bnpProduct) verifiedProduct = { ...bnpProduct, verificationSource: bnpProduct.verificationSource ?? "https://www.bnpparibas-am.com/" };
+    }
+
+    if (!verifiedProduct) {
+      const iSharesProducts = await getCachedIsharesHistoryCatalogue(url.origin);
+      const iSharesProduct = iSharesProducts.find(product =>
+        product.isin.trim().toUpperCase() === isin
+        && normalizeTicker(product.ticker) === requestedTicker
+      );
+      if (iSharesProduct) {
+        verifiedProduct = { ...iSharesProduct, verificationSource: "https://www.ishares.com/" };
       }
     }
   } catch {
@@ -1244,23 +1316,30 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   if (!symbol) {
     return json({
       status: "unsupported_verified_listing", isin, ticker: verifiedTicker,
-      exchangePlace: verifiedExchangePlace, verificationSource: AMUNDI_SOURCE,
+      exchangePlace: verifiedExchangePlace, verificationSource: verifiedProduct.verificationSource,
       message: "La cotation est identifiée par l'émetteur, mais sa correspondance Yahoo n'est pas prise en charge. Aucun symbole de remplacement n'est inventé."
     }, 200);
   }
   const sourceUrl = "https://finance.yahoo.com/quote/" + encodeURIComponent(symbol) + "/history/";
   const apiUrl = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol));
-  apiUrl.searchParams.set("range", "10y");
+  // Request a 14-day buffer before the 10-year anniversary. Yahoo's range=10y
+  // starts at the request date, which can omit the prior trading close needed
+  // for a valid 10-year calculation when the latest session is not today.
+  const now = new Date();
+  const periodStart = new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 14));
+  const periodEnd = new Date(now.getTime() + 86400000);
+  apiUrl.searchParams.set("period1", String(Math.floor(periodStart.getTime() / 1000)));
+  apiUrl.searchParams.set("period2", String(Math.floor(periodEnd.getTime() / 1000)));
   apiUrl.searchParams.set("interval", "1d");
   apiUrl.searchParams.set("events", "div,splits");
   const retrievedAt = new Date().toISOString();
   try {
-    const response = await fetch(apiUrl.toString(), {
+    const response = await fetchWithRetry(apiUrl.toString(), {
       headers: {
         Accept: "application/json",
         "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.6)"
       }
-    });
+    }, { attempts: 2, timeoutMs: 15000, delaysMs: [1000], maxRetryAfterMs: 3000 });
     if (!response.ok) return json({
       status: "source_unavailable", source: sourceUrl, retrievedAt, points: [],
       upstreamStatus: response.status,
@@ -1315,9 +1394,11 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       status: "no_history", source: sourceUrl, retrievedAt, points: [],
       message: payload.chart?.error?.description || "Yahoo Finance n'a retourné aucun cours historique exploitable pour cette cotation."
     }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=3600" });
-    let storage: { status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null; archivedBasis?: string; incomingBasis?: string } = { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
+    let storage: { status: "stored" | "unavailable" | "basis_mismatch" | "skipped"; storedCount: number; totalCount: number; latestStoredDate: string | null; archivedBasis?: string; incomingBasis?: string } = archiveRequested
+      ? { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null }
+      : { status: "skipped", storedCount: 0, totalCount: points.length, latestStoredDate: null };
     let displayedPoints = points;
-    if (env.HISTORY_DB) {
+    if (archiveRequested && env.HISTORY_DB) {
       try {
         storage = await persistEtfMarketHistory(env, {
           isin, ticker: verifiedTicker, symbol, currency: result?.meta?.currency ?? null,
@@ -1325,7 +1406,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
         });
         if (storage.status === "stored") {
           const stored = await env.HISTORY_DB.prepare(
-            "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? AND observation_date >= date('now', '-10 years') ORDER BY observation_date"
+            "SELECT observation_date AS date, close_value AS close, raw_close AS rawClose, open_value AS open, high_value AS high, low_value AS low, volume FROM etf_market_history WHERE isin = ? AND yahoo_symbol = ? AND observation_date >= date('now', '-10 years', '-14 days') ORDER BY observation_date"
           ).bind(isin, symbol).all<{ date: string; close: number; rawClose: number | null; open: number | null; high: number | null; low: number | null; volume: number | null }>();
           if (stored.results?.length) displayedPoints = stored.results;
         }
@@ -1357,14 +1438,14 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
         yahooSymbol: symbol, verificationSource: verifiedProduct.verificationSource, verifiedAt: retrievedAt
       },
       shareClassCurrency: verifiedProduct.currency || null,
-      storage: { ...storage, layer: "etf_market_history", methodology: "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
+      storage: { ...storage, layer: "etf_market_history", methodology: storage.status === "skipped" ? "Préchargement automatique sans archivage D1 afin de préserver les quotas gratuits ; l'historique complet est utilisé pour calculer et afficher les rendements." : "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
       adjustedFallbackReason,
       methodology: adjusted
         ? "Cours de clôture ajustés retournés par la source, avec les événements de dividendes et de fractionnement demandés. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
         : adjustedFallbackReason
           ? "La série ajustée fournie par la source est incomplète. Toute la courbe utilise donc les clôtures brutes ; aucun point ajusté et non ajusté n'est mélangé."
           : "Cours de clôture bruts retournés par la source : la série n'intègre pas les distributions. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
-    }, 200, { "Cache-Control": "public, max-age=21600, s-maxage=21600" });
+    }, 200, { "Cache-Control": forceRefresh ? "no-store" : "public, max-age=21600, s-maxage=21600" });
   } catch (error) {
     return json({ status: "source_unavailable", source: sourceUrl, retrievedAt, points: [],
       message: error instanceof Error ? error.message : "Erreur de lecture de l'historique Yahoo Finance." }, 502);

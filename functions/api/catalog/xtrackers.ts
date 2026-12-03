@@ -1,7 +1,7 @@
 import { parseXtrackersPublicProducts } from "../../../src/lib/xtrackers-parser";
 
 type PagesContext = { request: Request };
-const SOURCE_URL = "https://etf.deutsche-am.com/fr-fr/rechercher-des-produits/";
+const SOURCE_URL = "https://etf.deutsche-am.com/en-be/product-finder/";
 
 export async function onRequestGet(_context: PagesContext): Promise<Response> {
   try {
@@ -11,7 +11,8 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
         "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
         Referer: "https://etf.deutsche-am.com/",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-      }
+      },
+      signal: AbortSignal.timeout(12000)
     });
     if (!response.ok) {
       return Response.json(
@@ -23,7 +24,8 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     const html = await response.text();
     const products = parseXtrackersPublicProducts(html, SOURCE_URL);
 
-    // The issuer now serves a JavaScript application shell, not the product table.
+    // Use the official server-rendered product finder. The former French
+    // search route now serves only an application shell to automated clients.
     // Never present an empty parse as a connected or valid catalogue.
     if (products.length === 0) {
       return Response.json(

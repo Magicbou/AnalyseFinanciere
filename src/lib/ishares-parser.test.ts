@@ -2,6 +2,42 @@ import { describe, expect, it } from "vitest";
 import { parseIsharesPublicProducts } from "./ishares-parser";
 
 describe("iShares official JSON catalogue parser", () => {
+  it("parses the current BlackRock EMEA screener contract", () => {
+    const [product] = parseIsharesPublicProducts({
+      "123456": {
+        productType: "ISHARES_FUND_DATA",
+        productView: ["etf"],
+        isin: "IE00B86MWN23",
+        fundName: "iShares Edge MSCI Europe Minimum Volatility UCITS ETF",
+        localExchangeTicker: "MVEU",
+        seriesBaseCurrency: "EUR",
+        domicile: "Ireland",
+        ter: { d: "0.25", r: 0.25 },
+        productPageUrl: "/es/profesionales/productos/123456/example"
+      },
+      "123457": {
+        productType: "ISHARES_FUND_DATA",
+        productView: ["mutualfund"],
+        isin: "LU0171306680",
+        fundName: "BGF World Gold Fund"
+      }
+    }, source);
+    expect(product).toMatchObject({
+      isin: "IE00B86MWN23",
+      ticker: "MVEU",
+      baseCurrency: "EUR",
+      productUrl: "https://www.blackrock.com/es/profesionales/productos/123456/example"
+    });
+    expect(parseIsharesPublicProducts({
+      "123457": {
+        productType: "ISHARES_FUND_DATA",
+        productView: ["mutualfund"],
+        isin: "LU0171306680",
+        fundName: "BGF World Gold Fund"
+      }
+    }, source)).toEqual([]);
+  });
+
   const source = "https://www.blackrock.com/varnish-api/product-data";
 
   it("extracts only official iShares ETF share classes and their published fields", () => {
