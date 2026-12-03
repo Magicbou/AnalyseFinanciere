@@ -6,7 +6,7 @@ type OfficialPerformanceFields = {
   performanceAsOf?: string | null; performanceSourceUrl?: string | null;
 };
 export type IssuerCatalogRecord =
-  | ({ issuer: "BNP Paribas"; name: string; isin: string; sourceUrl: string; productUrl: string } & OfficialPerformanceFields)
+  | ({ issuer: "BNP Paribas"; name: string; isin: string; sourceUrl: string; productUrl: string; ticker?: string | null; tickerSourceUrl?: string | null } & OfficialPerformanceFields)
   | ({ issuer: "Fortuneo"; name: string; isin: string; assetClass: string | null; provider: string | null; description: string | null; instrumentType: "ETF" | "ETP"; sourceUrl: string; productUrl: string | null })
   | ({ issuer: "iShares"; name: string; ticker: string | null; isin: string; baseCurrency: string | null; terPct: number | null; assetsUnderManagement: string | null; aumDate: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields)
   | ({ issuer: "Xtrackers"; name: string; isin: string; assetClass: string | null; terPct: number | null; shareCurrency: string | null; assetsUnderManagement: string | null; sourceUrl: string; productUrl: string | null } & OfficialPerformanceFields);
@@ -62,7 +62,7 @@ export function mapIssuerCatalogRecords(records: readonly IssuerCatalogRecord[])
   return records.map(record => {
     if (record.issuer === "BNP Paribas") {
       return baseProduct({
-        issuer: record.issuer, name: record.name, isin: record.isin,
+        issuer: record.issuer, name: record.name, isin: record.isin, ticker: record.ticker,
         sourceUrl: record.sourceUrl, officialProductUrl: record.productUrl,
         performanceYtd: record.performanceYtd, performance1y: record.performance1y,
         performance3y: record.performance3y, performance5y: record.performance5y,
