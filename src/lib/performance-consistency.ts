@@ -21,7 +21,7 @@ export type SinceLaunchReturn = { returnPct:number; startDate:string; endDate:st
 export function calculateSinceLaunchReturn(points: readonly { date:string; close:number }[]): SinceLaunchReturn | null {
   const valid = points.filter(point => /^\d{4}-\d{2}-\d{2}$/.test(point.date)
     && Number.isFinite(Date.parse(point.date + "T00:00:00Z")) && new Date(point.date + "T00:00:00Z").toISOString().slice(0, 10) === point.date
-    && Number.isFinite(point.close) && point.close > 0);
+    && Number.isFinite(point.close) && point.close > 0).sort((a, b) => a.date.localeCompare(b.date));
   if (valid.length < 2) return null;
   const first = valid[0];
   const last = valid[valid.length - 1];
