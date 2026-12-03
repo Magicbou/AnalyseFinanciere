@@ -13,7 +13,7 @@ import { fetchWithRetry } from "./lib/retry-fetch";
 import { APP_VERSION } from "./lib/app-version";
 import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
-import { extractOfficialPerformancePct, normalizeOfficialPerformancePct } from "./lib/official-performance";
+import { extractAmundiCumulativePerformancePct, normalizeOfficialPerformancePct } from "./lib/official-performance";
 
 
 
@@ -409,7 +409,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         ? [primaryListing, ...listingRows.filter(listing => listing.ticker !== ticker)]
         : listingRows;
       const performance = (period: string) => {
-        const value = extractOfficialPerformancePct(product.metrics, period);
+        const value = extractAmundiCumulativePerformancePct(product.metrics, period);
         return value === null ? null : String(value);
       };
       const exposure = asText(data.INVESTMENT_ZONE)
