@@ -1097,6 +1097,35 @@ function App() {
         <section className="intro"><div><div className="eyebrow pale">VOTRE COCKPIT D'INVESTISSEMENT</div><h2>Moins d'intuition.<br/><em>Plus de preuves.</em></h2><p>Comparer, comprendre et arbitrer à partir de données vérifiables — jamais à partir de chiffres inventés.</p></div><div className="intro-stamp"><BadgeCheck size={18}/><span>Engagement<br/><strong>zéro donnée inventée</strong></span></div></section>
         <section className="section-heading"><div><span className="eyebrow">SITUATION ACTUELLE</span><h2>Vos indicateurs</h2></div><span className="muted small">En attente de connexion aux sources</span></section>
         <div className="metric-grid"><article className="metric-card"><div className="metric-label">Portefeuille analysé <Wallet size={17}/></div><div className="metric-value">—</div><div className="metric-note">Aucune donnée importée</div></article><article className="metric-card"><div className="metric-label">ETF Amundi <FileSpreadsheet size={17}/></div><div className="metric-value">{catalog?.sourceTotal ?? "—"}</div><div className="metric-note">Catalogue officiel à synchroniser</div></article><article className="metric-card"><div className="metric-label">Dernière actualisation <Activity size={17}/></div><div className="metric-value">—</div><div className="metric-note">Pas de flux de marché connecté</div></article><article className="metric-card"><div className="metric-label">Alertes de fiabilité <CircleAlert size={17}/></div><div className="metric-value">—</div><div className="metric-note">Contrôles en cours de construction</div></article></div>
+        <section className="fx-section dashboard-etf-summary-section">
+          <div className="section-heading">
+            <div><span className="eyebrow">SÉLECTION ETF</span><h2>Performances et historique disponible</h2><p className="muted small">Les valeurs vertes proviennent du catalogue officiel Amundi. La performance depuis la première observation est calculée par InvestPilot sur les cours réellement disponibles ; elle reste orange et n’est jamais assimilée à une performance officielle.</p></div>
+            <button className="secondary-button" type="button" onClick={()=>{window.location.hash="etfs";setPage("etfs");}}>Voir le catalogue complet</button>
+          </div>
+          {!catalog&&!loading?<div className="history-empty">Le tableau sera disponible après le chargement du catalogue ETF.</div>:null}
+          {loading&&!catalog?<div className="history-empty">Chargement du catalogue ETF…</div>:null}
+          {catalog&&<div className="dashboard-etf-summary-scroll"><div className="dashboard-etf-summary-table">
+            <div className="dashboard-etf-summary-head"><span>ETF / PREMIÈRE OBSERVATION</span><span>1 AN</span><span>3 ANS</span><span>5 ANS</span><span>10 ANS</span><span>SOURCE</span></div>
+            {catalog.products.filter(product=>Boolean(product.ticker)).slice(0,30).map(product=>{
+              const history=historyByIsin[product.isin];
+              const sinceFirst=history?.points?.length?calculateSinceLaunchReturn(history.points):null;
+              const isLoading=historyLoadingIsin===product.isin;
+              const official=(product.issuer??"Amundi")==="Amundi";
+              const periods=[product.performance1y,product.performance3y,product.performance5y,product.performance10y];
+              return <div className="dashboard-etf-summary-row" key={product.isin+"-"+product.ticker}>
+                <span className="dashboard-etf-summary-name"><strong>{product.name}</strong><small>ISIN : {product.isin} · {product.ticker}</small>
+                  <small className="dashboard-etf-first-observation"><b>Depuis 1ère observation disponible :</b> {sinceFirst?new Date(sinceFirst.startDate+"T00:00:00Z").toLocaleDateString("fr-FR",{timeZone:"UTC"})+" · "+sinceFirst.returnPct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" % (calcul InvestPilot)":history?.points?.length?"Historique insuffisant pour calculer une performance":history?"Historique inexploitable":"Historique non chargé"}</small>
+                  {!sinceFirst&&<button className="history-toggle text-button" type="button" disabled={historyLoadingIsin!==null} onClick={()=>void loadEtfHistory(product)}>{isLoading?"Chargement de l’historique…":"Charger l’historique"}</button>}
+                </span>
+                {periods.map((value,index)=>{
+                  const available=official&&value!==null&&value!==undefined&&Number.isFinite(Number(value));
+                  return <span className={available?"dashboard-etf-summary-official":"dashboard-etf-summary-unavailable"} key={index}>{available?Number(value).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</span>;
+                })}
+                <span className="dashboard-etf-summary-source">{official&&periods.some(value=>value!==null&&value!==undefined)?"Amundi officiel":"Indisponible"}</span>
+              </div>;
+            })}
+          </div></div>}
+        </section>
         <section className="fx-section dashboard-history-section">
           <div className="section-heading"><div><span className="eyebrow">MARCHÉS · HISTORIQUES</span><h2>Un graphique par ETF</h2><p className="muted small">Chaque ETF dispose de son propre historique, identifié par ISIN et cotation. Les historiques sont chargés individuellement à la demande pour éviter 654 appels simultanés. Aucune valeur manquante ne sera inventée ou interpolée.</p></div></div>
           {!catalog&&!loading?<div className="history-empty">Les graphiques seront disponibles après le chargement du catalogue ETF.</div>:null}
