@@ -14,7 +14,8 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     const enrichedProducts = await Promise.all(products.map(async product => {
       try {
         const detailResponse = await fetch(product.productUrl, {
-          headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.12.8; official ticker verification)" }
+          headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.12.8; official ticker verification)" },
+          signal: AbortSignal.timeout(12000)
         });
         if (!detailResponse.ok) return product;
         const ticker = parseBnpBloombergTicker(await detailResponse.text(), product.isin);
