@@ -109,6 +109,7 @@ jobs:
           NODE
           node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-fx.json","utf8")); if(!Array.isArray(data.observations) || data.observations.length!==4) { console.error(data); process.exit(1); }'
           # Exercise every newly connected issuer and eligibility endpoint. Upstream outages are accepted only as explicit source_unavailable responses; malformed payloads and invented fields fail CI.
+          node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("/tmp/investpilot-bnp-paribas.json","utf8")); const p=d.products?.find(x=>x.isin==="FR0010150458"); if(d.status==="ok" && (!p || p.ticker!=="E40 FP" || p.tickerSourceUrl!==p.productUrl)) { console.error("BNP official Bloomberg ticker extraction failed",p); process.exit(1); } if(p?.ticker) console.log("BNP official ticker verified",{isin:p.isin,ticker:p.ticker,source:p.tickerSourceUrl}); else console.warn("BNP detail page did not publish an accessible ticker; row remains explicitly unavailable");'
           for endpoint in bnp-paribas ishares xtrackers amundi-av amundi-pea; do
             response_file="/tmp/investpilot-${endpoint}.json"
             http_status=$(curl --silent --show-error --max-time 90 -o "$response_file" -w "%{http_code}" "http://127.0.0.1:8788/api/catalog/$endpoint" || true)
