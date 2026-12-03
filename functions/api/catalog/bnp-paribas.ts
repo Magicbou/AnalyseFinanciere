@@ -24,11 +24,13 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
           },
           signal: AbortSignal.timeout(12000)
         });
-        if (!detailResponse.ok) return product;
+        if (!detailResponse.ok) return { ...product, tickerFetchStatus: detailResponse.status, tickerExtractionStatus: "fetch_unavailable" as const };
         const ticker = parseBnpBloombergTicker(await detailResponse.text(), product.isin);
-        return ticker ? { ...product, ticker, tickerSourceUrl: product.productUrl } : product;
+        return ticker
+          ? { ...product, ticker, tickerSourceUrl: product.productUrl, tickerFetchStatus: detailResponse.status, tickerExtractionStatus: "parsed" as const }
+          : { ...product, tickerFetchStatus: detailResponse.status, tickerExtractionStatus: "not_found" as const };
       } catch {
-        return product;
+        return { ...product, tickerFetchStatus: null, tickerExtractionStatus: "fetch_error" as const };
       }
     }));
     return Response.json({
