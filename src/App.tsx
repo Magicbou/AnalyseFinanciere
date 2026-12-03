@@ -1147,9 +1147,9 @@ function App() {
             <div><span className="eyebrow">SÉLECTION ETF</span><h2>Performances et historique disponible</h2><p className="muted small">Les performances 1, 3, 5 et 10 ans sont calculées automatiquement par InvestPilot à partir de l’historique vérifié de chaque cotation. Orange : calcul InvestPilot ; gris : historique trop court ou indisponible.</p></div>
             <button className="secondary-button" type="button" onClick={()=>{window.location.hash="etfs";setPage("etfs");}}>Voir le catalogue complet</button>
           </div>
-          {!catalog&&!loading?<div className="history-empty">Le tableau sera disponible après le chargement du catalogue ETF.</div>:null}
+          {!issuerProducts.length&&!loading?<div className="history-empty">Aucun catalogue émetteur disponible pour le moment.</div>:null}
           {loading&&!catalog?<div className="history-empty">Chargement du catalogue ETF…</div>:null}
-          {catalog&&<div className="dashboard-etf-summary-scroll"><div className="dashboard-etf-summary-table">
+          {issuerProducts.length>0&&<div className="dashboard-etf-summary-scroll"><div className="dashboard-etf-summary-table">
             <div className="dashboard-etf-summary-head"><span>ETF / PREMIÈRE OBSERVATION</span><span>1 AN</span><span>3 ANS</span><span>5 ANS</span><span>10 ANS</span><span>SOURCE</span></div>
             {issuerProducts.map(product=>{
               const history=historyByIsin[product.isin];
@@ -1173,9 +1173,9 @@ function App() {
         </section>
         <section className="fx-section dashboard-history-section">
           <div className="section-heading"><div><span className="eyebrow">MARCHÉS · HISTORIQUES</span><h2>Un graphique par ETF</h2><p className="muted small">Chaque historique est préchargé automatiquement après synchronisation des catalogues, avec une concurrence limitée. Les quatre rendements sont calculés sur la même série vérifiée ; aucune valeur manquante n'est inventée ou interpolée.</p></div></div>
-          {!catalog&&!loading?<div className="history-empty">Les graphiques seront disponibles après le chargement du catalogue ETF.</div>:null}
+          {!issuerProducts.length&&!loading?<div className="history-empty">Aucun catalogue émetteur disponible pour le moment.</div>:null}
           {loading&&!catalog?<div className="history-empty">Chargement du catalogue ETF…</div>:null}
-          {catalog&&<div className="dashboard-etf-chart-list">
+          {issuerProducts.length>0&&<div className="dashboard-etf-chart-list">
             {(issuerProducts).map(product=>{
               const history=historyByIsin[product.isin];
               const isLoading=Boolean(historyLoadingByIsin[product.isin]);
