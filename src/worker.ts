@@ -40,6 +40,67 @@ interface Env {
 }
 
 const AMUNDI_SOURCE = "https://www.amundietf.fr/fr/particuliers/produits-etf/recherche";
+
+type VerifiedHistoryCatalogProduct = {
+  isin: string;
+  ticker: string;
+  exchangePlace: string | null;
+  currency: string;
+  listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+};
+type CachedHistoryCatalogue = { expiresAt: number; products: VerifiedHistoryCatalogProduct[] };
+let amundiHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
+let amundiHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
+let iSharesHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
+let iSharesHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
+
+// The browser preloads hundreds of ETF histories. Cache each verified issuer
+// catalogue per Worker isolate and coalesce concurrent loads to avoid repeated
+// full-catalogue requests to free upstream sources.
+async function getCachedAmundiHistoryCatalogue(origin: string): Promise<VerifiedHistoryCatalogProduct[]> {
+  if (amundiHistoryCatalogueCache && amundiHistoryCatalogueCache.expiresAt > Date.now()) return amundiHistoryCatalogueCache.products;
+  if (amundiHistoryCataloguePending) return amundiHistoryCataloguePending;
+  amundiHistoryCataloguePending = (async () => {
+    try {
+      const response = await getAmundiCatalog(new Request(origin + "/api/catalog/amundi"));
+      const data = response.ok ? await response.json() as { status?: string; products?: VerifiedHistoryCatalogProduct[] } : null;
+      const products = data?.status === "ok" && Array.isArray(data.products) ? data.products : [];
+      amundiHistoryCatalogueCache = { products, expiresAt: Date.now() + (products.length ? 15 * 60_000 : 60_000) };
+      return products;
+    } catch {
+      amundiHistoryCatalogueCache = { products: [], expiresAt: Date.now() + 60_000 };
+      return [];
+    } finally {
+      amundiHistoryCataloguePending = null;
+    }
+  })();
+  return amundiHistoryCataloguePending;
+}
+async function getCachedIsharesHistoryCatalogue(origin: string): Promise<VerifiedHistoryCatalogProduct[]> {
+  if (iSharesHistoryCatalogueCache && iSharesHistoryCatalogueCache.expiresAt > Date.now()) return iSharesHistoryCatalogueCache.products;
+  if (iSharesHistoryCataloguePending) return iSharesHistoryCataloguePending;
+  iSharesHistoryCataloguePending = (async () => {
+    try {
+      const response = await getIshares({ request: new Request(origin + "/api/catalog/ishares") });
+      const data = response.ok ? await response.json() as {
+        status?: string;
+        products?: Array<{ isin: string; ticker: string | null; baseCurrency: string | null; sourceUrl: string }>;
+      } : null;
+      const products: VerifiedHistoryCatalogProduct[] = data?.status === "ok" && Array.isArray(data.products)
+        ? data.products.filter(item => typeof item.ticker === "string" && Boolean(item.ticker.trim()))
+          .map(item => ({ isin: item.isin, ticker: item.ticker as string, exchangePlace: null, currency: item.baseCurrency ?? "" }))
+        : [];
+      iSharesHistoryCatalogueCache = { products, expiresAt: Date.now() + (products.length ? 15 * 60_000 : 60_000) };
+      return products;
+    } catch {
+      iSharesHistoryCatalogueCache = { products: [], expiresAt: Date.now() + 60_000 };
+      return [];
+    } finally {
+      iSharesHistoryCataloguePending = null;
+    }
+  })();
+  return iSharesHistoryCataloguePending;
+}
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -1170,31 +1231,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   } | undefined;
   try {
     const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
-    let amundiProducts: Array<{
-      isin: string; ticker: string; exchangePlace: string | null; currency: string;
-      listings?: Array<{ ticker: string; exchangePlace: string | null }>;
-    }> = [];
-    // An Amundi outage must not prevent verification against another issuer's
-    // own public catalogue (currently iShares exposes a usable ticker).
-    try {
-      const catalogueResponse = await getAmundiCatalog(
-        new Request(url.origin + "/api/catalog/amundi?q=" + encodeURIComponent(isin), { method: "GET" })
-      );
-      if (catalogueResponse.ok) {
-        const catalogue = await catalogueResponse.json() as {
-          status?: string;
-          products?: Array<{
-            isin: string; ticker: string; exchangePlace: string | null; currency: string;
-            listings?: Array<{ ticker: string; exchangePlace: string | null }>;
-          }>;
-        };
-        if (catalogue.status === "ok" && Array.isArray(catalogue.products)) {
-          amundiProducts = catalogue.products;
-        }
-      }
-    } catch {
-      // Continue with the other issuer catalogues; no unverified ticker is used.
-    }
+    const amundiProducts = await getCachedAmundiHistoryCatalogue(url.origin);
     const amundiProduct = amundiProducts.find(product => product.isin.toUpperCase() === isin);
     const amundiListing = amundiProduct && (
       amundiProduct.listings?.find(listing => normalizeTicker(listing.ticker) === requestedTicker)
@@ -1207,26 +1244,13 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     }
 
     if (!verifiedProduct) {
-      const iSharesResponse = await getIshares({ request: new Request(url.origin + "/api/catalog/ishares") });
-      if (iSharesResponse.ok) {
-        const iSharesCatalogue = await iSharesResponse.json() as {
-          status?: string;
-          products?: Array<{ isin: string; ticker: string | null; baseCurrency: string | null; sourceUrl: string }>;
-        };
-        if (iSharesCatalogue.status === "ok" && Array.isArray(iSharesCatalogue.products)) {
-          const iSharesProduct = iSharesCatalogue.products.find(product =>
-            product.isin.trim().toUpperCase() === isin
-            && typeof product.ticker === "string"
-            && normalizeTicker(product.ticker) === requestedTicker
-          );
-          if (iSharesProduct?.ticker) {
-            verifiedProduct = {
-              isin, ticker: iSharesProduct.ticker, exchangePlace: null,
-              currency: iSharesProduct.baseCurrency ?? "",
-              verificationSource: iSharesProduct.sourceUrl
-            };
-          }
-        }
+      const iSharesProducts = await getCachedIsharesHistoryCatalogue(url.origin);
+      const iSharesProduct = iSharesProducts.find(product =>
+        product.isin.trim().toUpperCase() === isin
+        && normalizeTicker(product.ticker) === requestedTicker
+      );
+      if (iSharesProduct) {
+        verifiedProduct = { ...iSharesProduct, verificationSource: "https://www.ishares.com/" };
       }
     }
   } catch {
