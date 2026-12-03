@@ -1,7 +1,7 @@
 import { parseXtrackersPublicProducts } from "../../../src/lib/xtrackers-parser";
 
 type PagesContext = { request: Request };
-const SOURCE_URL = "https://etf.deutsche-am.com/fr-fr/rechercher-des-produits/";
+const SOURCE_URL = "https://etf.deutsche-am.com/en-be/product-finder/";
 
 export async function onRequestGet(_context: PagesContext): Promise<Response> {
   try {
@@ -23,7 +23,8 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     const html = await response.text();
     const products = parseXtrackersPublicProducts(html, SOURCE_URL);
 
-    // The issuer now serves a JavaScript application shell, not the product table.
+    // Use the official server-rendered product finder. The former French
+    // search route now serves only an application shell to automated clients.
     // Never present an empty parse as a connected or valid catalogue.
     if (products.length === 0) {
       return Response.json(
