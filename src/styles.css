@@ -403,3 +403,13 @@
 .history-trailing-performance small{font-size:9px;color:#879389;line-height:1.4}
 .history-trailing-performance .is-unavailable strong{color:#879389}
 @media(max-width:600px){.history-trailing-performance>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Comparaison côte à côte des rendements officiels et calculés */
+.history-trailing-performance .history-performance-comparison{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-content:start}
+.history-trailing-performance .history-performance-source{display:grid;gap:3px;min-width:0;padding:6px 7px;border-radius:5px;background:#f8faf8}
+.history-trailing-performance .history-performance-source>small{font-size:9px;color:#7a877d}
+.history-trailing-performance .history-performance-source>strong{font:700 13px Manrope,sans-serif;color:#2f7048}
+.history-trailing-performance .history-performance-source>strong.is-negative{color:#c62828}
+.history-trailing-performance .history-performance-source>strong.is-unavailable{color:#879389}
+@media(max-width:600px){.history-trailing-performance>div{grid-template-columns:repeat(2,minmax(0,1fr))}.history-trailing-performance .history-performance-comparison{grid-template-columns:1fr}}
