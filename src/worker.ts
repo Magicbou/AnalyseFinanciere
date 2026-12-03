@@ -14,6 +14,7 @@ import { APP_VERSION } from "./lib/app-version";
 import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
 import { extractAmundiCumulativePerformancePct, normalizeOfficialPerformancePct } from "./lib/official-performance";
+import { isCompleteAmundiFinderPayload } from "./lib/amundi-parser";
 
 
 
@@ -489,6 +490,11 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         if (publicResponse.ok) {
           const publicPayload = await publicResponse.json() as {
             status?: string;
+            completeness?: string | null;
+            sourceTotal?: number | null;
+            productCount?: number | null;
+            failedPageCount?: number | null;
+            paginationTruncated?: boolean | null;
             products?: Array<{
               isin: string;
               performanceYtd?: string | null;
@@ -498,7 +504,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
               performance10y?: string | null;
             }>;
           };
-          if (publicPayload.status === "ok" && Array.isArray(publicPayload.products)) {
+          if (isCompleteAmundiFinderPayload(publicPayload) && Array.isArray(publicPayload.products)) {
             const publishedByIsin = new Map(publicPayload.products.map(product => [product.isin.toUpperCase(), product]));
             uniqueProducts = uniqueProducts.map(product => {
               const published = publishedByIsin.get(product.isin.toUpperCase());
