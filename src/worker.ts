@@ -1704,6 +1704,12 @@ export default {
     }
     const response = await env.ASSETS.fetch(request);
     const headers = new Headers(response.headers);
+    // Always revalidate the SPA document so browsers cannot keep an old
+    // app-version bundle after a successful Worker deployment. Hashed assets
+    // retain their normal cache policy.
+    if ((headers.get("Content-Type") ?? "").toLowerCase().includes("text/html")) {
+      headers.set("Cache-Control", "no-store, max-age=0");
+    }
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       if (!headers.has(name)) headers.set(name, value);
     }
