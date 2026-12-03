@@ -419,3 +419,18 @@
 .history-trailing-performance .history-performance-source>strong.is-negative{color:#c62828}
 .history-trailing-performance .history-performance-source>strong.is-unavailable{color:#879389}
 @media(max-width:600px){.history-trailing-performance>div{grid-template-columns:repeat(2,minmax(0,1fr))}.history-trailing-performance .history-performance-comparison{grid-template-columns:1fr}}
+
+
+/* Code couleur des rendements : vert = valeur publiée par l’émetteur, orange = calcul InvestPilot, gris = indisponible. */
+.dashboard-etf-returns{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;margin-top:8px}
+.dashboard-etf-returns-legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:100%;font-size:9px;font-weight:700}
+.dashboard-etf-returns-legend .is-official{color:#287447}.dashboard-etf-returns-legend .is-calculated{color:#a86a12}.dashboard-etf-returns-legend .is-unavailable{color:#879187}
+.dashboard-etf-return{display:grid;gap:5px;min-width:100px;padding:6px 8px;border:1px solid #e3e9df;border-radius:6px;background:#f8faf6}
+.dashboard-etf-return>small{font-size:9px;color:#859187}
+.dashboard-etf-return-values{display:grid;gap:4px}
+.dashboard-etf-return-source{display:flex;justify-content:space-between;align-items:baseline;gap:5px}
+.dashboard-etf-return-source>small{font-size:8px;color:#879187}
+.dashboard-etf-return-source>strong{font:700 10px Manrope,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dashboard-etf-return-source.is-official>strong{color:#287447}
+.dashboard-etf-return-source.is-calculated>strong{color:#a86a12}
+.dashboard-etf-return-source.is-unavailable>strong{color:#879187}
