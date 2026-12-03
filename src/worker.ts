@@ -303,6 +303,23 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     // Mirror the live Amundi finder: all PRODUCT records visible for France/RETAIL
     // are listed, including products explicitly classified by Amundi as ETP.
     const visibleProducts = franceRetailVisibleProducts;
+    const diagnosticPerformanceIsins = new Set([
+      "FR0007052782", "FR0013380607", "LU0496786574", "LU2439735890",
+      "LU2611732046", "LU3206583067", "FR0010655704", "FR001400ZGQ9"
+    ]);
+    const mapiReferenceSamples = visibleProducts
+      .filter(product => diagnosticPerformanceIsins.has(String(product.characteristics?.ISIN ?? "").trim().toUpperCase()))
+      .map(product => ({
+        isin: String(product.characteristics?.ISIN ?? "").trim().toUpperCase(),
+        navDate: product.characteristics?.NAV_DATE_DISPLAYED ?? null,
+        metrics: (product.metrics ?? [])
+          .filter(metric => normalizePerformanceMetricName(metric.indicator) === "SHARECUMULATIVEPERFORMANCE")
+          .map(metric => ({
+            period: metric.period ?? null,
+            value: metric.value ?? null,
+            unit: metric.unit ?? metric.units ?? metric.measureUnit ?? metric.unitOfMeasure ?? null
+          }))
+      }));
 
     const asText = (value: unknown): string => {
       if (typeof value === "string") return value.trim();
@@ -578,6 +595,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         performanceSource: "API MAPI Amundi, complétée par le tableau public officiel du finder lorsque des périodes sont absentes",
         publicPerformanceStatus,
         productsWithPublicPerformance: publicPerformanceCoverage,
+        mapiReferenceSamples,
         performanceCoverage: {
           ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
           oneYear: uniqueProducts.filter(product => product.performance1y !== null).length,
