@@ -1149,6 +1149,8 @@ async function getEsmaInstrumentReference(request: Request): Promise<Response> {
 
 async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  const archiveRequested = url.searchParams.get("archive") !== "0";
+  const forceRefresh = url.searchParams.get("refresh") === "1";
   const isin = (url.searchParams.get("isin") ?? "").trim().toUpperCase();
   const requestedTicker = (url.searchParams.get("ticker") ?? "").trim().toUpperCase().replace(/\s+/g, " ");
   if (!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin)) {
@@ -1320,9 +1322,11 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       status: "no_history", source: sourceUrl, retrievedAt, points: [],
       message: payload.chart?.error?.description || "Yahoo Finance n'a retourné aucun cours historique exploitable pour cette cotation."
     }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=3600" });
-    let storage: { status: "stored" | "unavailable" | "basis_mismatch"; storedCount: number; totalCount: number; latestStoredDate: string | null; archivedBasis?: string; incomingBasis?: string } = { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null };
+    let storage: { status: "stored" | "unavailable" | "basis_mismatch" | "skipped"; storedCount: number; totalCount: number; latestStoredDate: string | null; archivedBasis?: string; incomingBasis?: string } = archiveRequested
+      ? { status: "unavailable", storedCount: 0, totalCount: 0, latestStoredDate: null }
+      : { status: "skipped", storedCount: 0, totalCount: points.length, latestStoredDate: null };
     let displayedPoints = points;
-    if (env.HISTORY_DB) {
+    if (archiveRequested && env.HISTORY_DB) {
       try {
         storage = await persistEtfMarketHistory(env, {
           isin, ticker: verifiedTicker, symbol, currency: result?.meta?.currency ?? null,
@@ -1362,14 +1366,14 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
         yahooSymbol: symbol, verificationSource: verifiedProduct.verificationSource, verifiedAt: retrievedAt
       },
       shareClassCurrency: verifiedProduct.currency || null,
-      storage: { ...storage, layer: "etf_market_history", methodology: "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
+      storage: { ...storage, layer: "etf_market_history", methodology: storage.status === "skipped" ? "Préchargement automatique sans archivage D1 afin de préserver les quotas gratuits ; l'historique complet est utilisé pour calculer et afficher les rendements." : "Observations quotidiennes Yahoo Finance archivées dans D1 par ISIN, symbole de cotation et date. La première consultation importe l'historique fourni par la source ; les consultations suivantes actualisent uniquement la séance courante et conservent les dates historiques." },
       adjustedFallbackReason,
       methodology: adjusted
         ? "Cours de clôture ajustés retournés par la source, avec les événements de dividendes et de fractionnement demandés. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
         : adjustedFallbackReason
           ? "La série ajustée fournie par la source est incomplète. Toute la courbe utilise donc les clôtures brutes ; aucun point ajusté et non ajusté n'est mélangé."
           : "Cours de clôture bruts retournés par la source : la série n'intègre pas les distributions. Historique disponible jusqu'à dix ans selon l'ancienneté de la cotation."
-    }, 200, { "Cache-Control": "public, max-age=21600, s-maxage=21600" });
+    }, 200, { "Cache-Control": forceRefresh ? "no-store" : "public, max-age=21600, s-maxage=21600" });
   } catch (error) {
     return json({ status: "source_unavailable", source: sourceUrl, retrievedAt, points: [],
       message: error instanceof Error ? error.message : "Erreur de lecture de l'historique Yahoo Finance." }, 502);
