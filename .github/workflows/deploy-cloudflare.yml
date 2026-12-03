@@ -1,5 +1,7 @@
 name: Deploy InvestPilot to Cloudflare Workers
 on:
+  push:
+    branches: [develop]
   workflow_dispatch:
     inputs:
       confirm_production:
