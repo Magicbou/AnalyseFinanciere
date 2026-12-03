@@ -56,7 +56,7 @@ type AssuranceHistoryObservation = { slug:string; fundName:string|null; year:num
 type AssuranceHistoryResponse = { status:string; slug?:string; count?:number; observations?:AssuranceHistoryObservation[]; methodology?:string; message?:string };
 type EuronextHistoryPoint = { date:string; close:number; rawClose:number|null; open:number|null; high:number|null; low:number|null; volume:number|null };
 type TrailingReturn = { years:1|3|5|10; returnPct:number; startDate:string; endDate:string; startValue:number; endValue:number };
-type EuronextHistory = { status:string; source?:string; sourceName?:string; retrievedAt?:string; from?:string; to?:string; currency?:string|null; exchangeName?:string|null; adjusted?:boolean; adjustedFallbackReason?:string|null; storage?:{status:"stored"|"unavailable"|"basis_mismatch";storedCount:number;totalCount:number;latestStoredDate:string|null;archivedBasis?:string;incomingBasis?:string}; points?:EuronextHistoryPoint[]; annualReturns?:{year:number;returnPct:number;fromDate:string;toDate:string;period:string}[]; trailingReturns?:{oneYear:TrailingReturn|null;threeYears:TrailingReturn|null;fiveYears:TrailingReturn|null;tenYears:TrailingReturn|null}; methodology?:string; message?:string };
+type EuronextHistory = { status:string; source?:string; sourceName?:string; retrievedAt?:string; from?:string; to?:string; currency?:string|null; exchangeName?:string|null; adjusted?:boolean; adjustedFallbackReason?:string|null; storage?:{status:"stored"|"unavailable"|"basis_mismatch"|"skipped";storedCount:number;totalCount:number;latestStoredDate:string|null;archivedBasis?:string;incomingBasis?:string}; points?:EuronextHistoryPoint[]; annualReturns?:{year:number;returnPct:number;fromDate:string;toDate:string;period:string}[]; trailingReturns?:{oneYear:TrailingReturn|null;threeYears:TrailingReturn|null;fiveYears:TrailingReturn|null;tenYears:TrailingReturn|null}; methodology?:string; message?:string };
 type EsmaReferenceResponse = { status:string; isin:string; source:string; sourceName?:string; retrievedAt?:string; coverage?:string; referenceCount?:number; listingCount?:number; activeListingCount?:number; inactiveListingCount?:number; unknownStatusCount?:number; listings?:EsmaFirdsListing[]; methodology?:string; limitations?:string[]; message?:string };
 type FcpeHistoryResponse = { status:string; isin?:string; label?:string; currency?:string; latestNav?:number; latestNavDate?:string; latestNavAgeDays?:number; freshness?:"fresh"|"stale"; freshnessPolicy?:string; firstNavDate?:string; observationCount?:number; duplicateRowsRemoved?:number; performances?:{oneYear:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;threeYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;fiveYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null}; observations?:{date:string;value:number;currency:string}[]; source?:{provider?:string;url?:string;retrievedAt?:string;method?:string}; reason?:string; message?:string };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; annualRates?:AnnualRate[]; euroPerformance:Record<AssuranceSortPeriod,AssurancePerformance>; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null };
@@ -716,7 +716,7 @@ function App() {
     } finally { setEuronextLoading(false); }
   };
 
-  const loadEtfHistory = async (product: AmundiCatalogProduct) => {
+  const loadEtfHistory = async (product: AmundiCatalogProduct, options: { archive?: boolean; forceRefresh?: boolean } = {}) => {
     setHistoryLoadingByIsin(current=>({...current,[product.isin]:true}));
     try {
       const verifiedHistoryProducts = [
@@ -737,6 +737,8 @@ function App() {
         return;
       }
       const params = new URLSearchParams(verifiedListing);
+      if (options.archive === false) params.set("archive", "0");
+      if (options.forceRefresh) params.set("refresh", "1");
       const response = await fetch("/api/market/history?"+params.toString(),{headers:{Accept:"application/json"}});
       const data = await response.json() as EuronextHistory;
       if (!response.ok && data.status!=="no_history") throw new Error(data.message||"Historique indisponible.");
@@ -1023,7 +1025,7 @@ function App() {
         const isin = product.isin.toUpperCase();
         if (historyAutoLoadedIsins.current.has(isin)) continue;
         historyAutoLoadedIsins.current.add(isin);
-        await loadEtfHistory(product);
+        await loadEtfHistory(product, { archive: false, forceRefresh: historyAutoLoadGeneration > 0 });
       }
     };
     void Promise.all(Array.from({ length: Math.min(3, uniqueProducts.length) }, () => worker()));
