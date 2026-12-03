@@ -455,7 +455,7 @@
 .dashboard-etf-summary-section .section-heading p{max-width:760px;margin-top:6px}
 .dashboard-etf-summary-scroll{width:100%;overflow-x:auto}
 .dashboard-etf-summary-table{min-width:760px;border:1px solid var(--border,#e3e8e2);border-radius:10px;overflow:hidden;background:var(--surface,#fff)}
-.dashboard-etf-summary-head,.dashboard-etf-summary-row{display:grid;grid-template-columns:minmax(320px,3fr) repeat(4,minmax(72px,.65fr)) minmax(105px,.8fr);align-items:center;gap:12px;padding:12px 15px}
+.dashboard-etf-summary-head,.dashboard-etf-summary-row{display:grid;grid-template-columns:minmax(320px,3fr) repeat(4,minmax(72px,.65fr)) minmax(90px,.7fr) minmax(105px,.8fr);align-items:center;gap:12px;padding:12px 15px}
 .dashboard-etf-summary-head{background:#f3f6f3;color:#68776c;font-size:10px;font-weight:800;letter-spacing:.07em}
 .dashboard-etf-summary-row{border-top:1px solid #e8ede8;font-size:12px}
 .dashboard-etf-summary-name{display:grid;gap:3px;min-width:0}
@@ -468,6 +468,7 @@
 .dashboard-etf-summary-calculated{color:#c77726;font-weight:750;font-variant-numeric:tabular-nums}
 .dashboard-etf-summary-unavailable{color:#89918b}
 .dashboard-etf-summary-source{color:#237a45;font-size:10px;font-weight:700}
+.dashboard-etf-summary-risk{display:grid;gap:3px;color:#526357;font-variant-numeric:tabular-nums}.dashboard-etf-summary-risk strong{font-size:12px;color:#263b2d}.dashboard-etf-summary-risk small{font-size:9px;color:#849087}
 @media(max-width:700px){.dashboard-etf-summary-section>.section-heading{align-items:flex-start;flex-direction:column}.dashboard-etf-summary-section>.section-heading .secondary-button{width:100%}}
 
 
