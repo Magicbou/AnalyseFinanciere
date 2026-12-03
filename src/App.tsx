@@ -494,6 +494,7 @@ function App() {
   const [showFilters, setShowFilters] = useState(true);
   const [grouped, setGrouped] = useState(false);
   const [performanceSort, setPerformanceSort] = useState<"performance1y" | "performance3y" | "performance5y" | "performance10y">("performance1y");
+  const [overviewPerformanceSort, setOverviewPerformanceSort] = useState<"performance1y" | "performance3y" | "performance5y" | "performance10y">("performance1y");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [manualProducts, setManualProducts] = useState<AmundiCatalogProduct[]>(() => {
     try { return JSON.parse(localStorage.getItem("investpilot.manualEtfs") || "[]") as AmundiCatalogProduct[]; }
@@ -1002,6 +1003,14 @@ function App() {
     if (bv === null) return -1;
     return bv - av;
   }), [filtered, performanceSort, historyByIsin]);
+  const overviewSortedProducts = useMemo(() => [...issuerProducts].sort((a,b) => {
+    const av = calculatedPerformance(a, overviewPerformanceSort);
+    const bv = calculatedPerformance(b, overviewPerformanceSort);
+    if (av === null && bv === null) return a.name.localeCompare(b.name, "fr");
+    if (av === null) return 1;
+    if (bv === null) return -1;
+    return bv - av;
+  }), [issuerProducts, overviewPerformanceSort, historyByIsin]);
   useEffect(() => {
     if (page !== "overview" && page !== "etfs") return;
     if (!catalog && !catalogError) return;
@@ -1144,13 +1153,13 @@ function App() {
         <section className="fx-section dashboard-etf-summary-section">
           <div className="section-heading">
             <div><span className="eyebrow">SÉLECTION ETF</span><h2>Performances et historique disponible</h2><p className="muted small">Les performances 1, 3, 5 et 10 ans sont calculées automatiquement par InvestPilot à partir de l’historique vérifié de chaque cotation. Orange : calcul InvestPilot ; gris : historique trop court ou indisponible.</p></div>
-            <button className="secondary-button" type="button" onClick={()=>{window.location.hash="etfs";setPage("etfs");}}>Voir le catalogue complet</button>
+            <label className="filter-control sort-control"><span>Meilleure performance</span><select aria-label="Classer la vue d’ensemble par meilleure performance" value={overviewPerformanceSort} onChange={e=>setOverviewPerformanceSort(e.target.value as "performance1y" | "performance3y" | "performance5y" | "performance10y")}><option value="performance1y">Sur 1 an</option><option value="performance3y">Sur 3 ans</option><option value="performance5y">Sur 5 ans</option><option value="performance10y">Sur 10 ans</option></select></label><button className="secondary-button" type="button" onClick={()=>{window.location.hash="etfs";setPage("etfs");}}>Voir le catalogue complet</button>
           </div>
           {!issuerProducts.length&&!loading?<div className="history-empty">Aucun catalogue émetteur disponible pour le moment.</div>:null}
           {loading&&!catalog?<div className="history-empty">Chargement du catalogue ETF…</div>:null}
           {issuerProducts.length>0&&<div className="dashboard-etf-summary-scroll"><div className="dashboard-etf-summary-table">
             <div className="dashboard-etf-summary-head"><span>ETF / PREMIÈRE OBSERVATION</span><span>1 AN</span><span>3 ANS</span><span>5 ANS</span><span>10 ANS</span><span>SOURCE</span></div>
-            {issuerProducts.map(product=>{
+            {overviewSortedProducts.map(product=>{
               const history=historyByIsin[product.isin];
               const sinceFirst=history?.points?.length?calculateSinceLaunchReturn(history.points):null;
               const isLoading=Boolean(historyLoadingByIsin[product.isin]);
@@ -1175,7 +1184,7 @@ function App() {
           {!issuerProducts.length&&!loading?<div className="history-empty">Aucun catalogue émetteur disponible pour le moment.</div>:null}
           {loading&&!catalog?<div className="history-empty">Chargement du catalogue ETF…</div>:null}
           {issuerProducts.length>0&&<div className="dashboard-etf-chart-list">
-            {(issuerProducts).map(product=>{
+            {(overviewSortedProducts).map(product=>{
               const history=historyByIsin[product.isin];
               const isLoading=Boolean(historyLoadingByIsin[product.isin]);
               const period=dashboardHistoryPeriods[product.isin]??"year";
