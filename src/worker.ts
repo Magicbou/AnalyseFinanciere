@@ -47,12 +47,15 @@ type VerifiedHistoryCatalogProduct = {
   exchangePlace: string | null;
   currency: string;
   listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+  verificationSource?: string;
 };
 type CachedHistoryCatalogue = { expiresAt: number; products: VerifiedHistoryCatalogProduct[] };
 let amundiHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
 let amundiHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
 let iSharesHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
 let iSharesHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
+let bnpHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
+let bnpHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
 
 // The browser preloads hundreds of ETF histories. Cache each verified issuer
 // catalogue per Worker isolate and coalesce concurrent loads to avoid repeated
@@ -99,7 +102,36 @@ async function getCachedIsharesHistoryCatalogue(origin: string): Promise<Verifie
       iSharesHistoryCataloguePending = null;
     }
   })();
+
   return iSharesHistoryCataloguePending;
+}
+async function getCachedBnpHistoryCatalogue(origin: string): Promise<VerifiedHistoryCatalogProduct[]> {
+  if (bnpHistoryCatalogueCache && bnpHistoryCatalogueCache.expiresAt > Date.now()) return bnpHistoryCatalogueCache.products;
+  if (bnpHistoryCataloguePending) return bnpHistoryCataloguePending;
+  bnpHistoryCataloguePending = (async () => {
+    try {
+      const response = await getBnpParibas({ request: new Request(origin + "/api/catalog/bnp-paribas") });
+      const data = response.ok ? await response.json() as {
+        status?: string;
+        products?: Array<{ isin: string; ticker?: string | null; tickerSourceUrl?: string | null; productUrl?: string; sourceUrl?: string }>;
+      } : null;
+      const products: VerifiedHistoryCatalogProduct[] = data?.status === "ok" && Array.isArray(data.products)
+        ? data.products.filter(item => typeof item.ticker === "string" && Boolean(item.ticker.trim()))
+          .map(item => ({
+            isin: item.isin, ticker: item.ticker as string, exchangePlace: null, currency: "",
+            verificationSource: item.tickerSourceUrl ?? item.productUrl ?? item.sourceUrl ?? "https://www.bnpparibas-am.com/"
+          }))
+        : [];
+      bnpHistoryCatalogueCache = { products, expiresAt: Date.now() + (products.length ? 15 * 60_000 : 60_000) };
+      return products;
+    } catch {
+      bnpHistoryCatalogueCache = { products: [], expiresAt: Date.now() + 60_000 };
+      return [];
+    } finally {
+      bnpHistoryCataloguePending = null;
+    }
+  })();
+  return bnpHistoryCataloguePending;
 }
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -1241,6 +1273,15 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     );
     if (amundiProduct && amundiListing) {
       verifiedProduct = { ...amundiProduct, ...amundiListing, verificationSource: AMUNDI_SOURCE };
+    }
+
+    if (!verifiedProduct) {
+      const bnpProducts = await getCachedBnpHistoryCatalogue(url.origin);
+      const bnpProduct = bnpProducts.find(product =>
+        product.isin.trim().toUpperCase() === isin
+        && normalizeTicker(product.ticker) === requestedTicker
+      );
+      if (bnpProduct) verifiedProduct = bnpProduct;
     }
 
     if (!verifiedProduct) {
