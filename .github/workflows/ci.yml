@@ -100,7 +100,7 @@ jobs:
             if (history.storage?.status !== "skipped" || response.headers.get("cache-control") !== "no-store") {
               throw new Error("Automatic history preload did not respect D1 quota/cache policy");
             }
-            console.log("Reference ETF calculated 1/3/5/10 year returns verified", Object.fromEntries(Object.entries(periods).map(([key, value]) => [key, {returnPct:value.returnPct,startDate:value.startDate,endDate:value.endDate}])));
+            console.log("Reference ETF calculated trailing returns verified", Object.fromEntries(Object.entries(periods).map(([key, value]) => [key, value ? {returnPct:value.returnPct,startDate:value.startDate,endDate:value.endDate} : null])));
           } else if (history.status !== "source_unavailable" && history.status !== "instrument_verification_unavailable") {
             throw new Error("Unexpected reference ETF history status: " + JSON.stringify(history));
           } else {
