@@ -1167,30 +1167,33 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     verificationSource: string;
   } | undefined;
   try {
-    const catalogueResponse = await getAmundiCatalog(
-      new Request(url.origin + "/api/catalog/amundi?q=" + encodeURIComponent(isin), { method: "GET" })
-    );
-    if (!catalogueResponse.ok) {
-      return json({
-        status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
-        message: "Le référentiel Amundi est indisponible. Aucun historique n'est demandé ni affiché."
-      }, 503);
-    }
-    const catalogue = await catalogueResponse.json() as {
-      status?: string;
-      products?: Array<{
-        isin: string; ticker: string; exchangePlace: string | null; currency: string;
-        listings?: Array<{ ticker: string; exchangePlace: string | null }>;
-      }>;
-    };
-    if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) {
-      return json({
-        status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
-        message: "Le catalogue Amundi n'a pas passé ses contrôles d'intégrité."
-      }, 503);
-    }
-    const amundiProduct = catalogue.products.find(product => product.isin.toUpperCase() === isin);
     const normalizeTicker = (value: string) => value.trim().toUpperCase().replace(/\s+/g, " ");
+    let amundiProducts: Array<{
+      isin: string; ticker: string; exchangePlace: string | null; currency: string;
+      listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+    }> = [];
+    // An Amundi outage must not prevent verification against another issuer's
+    // own public catalogue (currently iShares exposes a usable ticker).
+    try {
+      const catalogueResponse = await getAmundiCatalog(
+        new Request(url.origin + "/api/catalog/amundi?q=" + encodeURIComponent(isin), { method: "GET" })
+      );
+      if (catalogueResponse.ok) {
+        const catalogue = await catalogueResponse.json() as {
+          status?: string;
+          products?: Array<{
+            isin: string; ticker: string; exchangePlace: string | null; currency: string;
+            listings?: Array<{ ticker: string; exchangePlace: string | null }>;
+          }>;
+        };
+        if (catalogue.status === "ok" && Array.isArray(catalogue.products)) {
+          amundiProducts = catalogue.products;
+        }
+      }
+    } catch {
+      // Continue with the other issuer catalogues; no unverified ticker is used.
+    }
+    const amundiProduct = amundiProducts.find(product => product.isin.toUpperCase() === isin);
     const amundiListing = amundiProduct && (
       amundiProduct.listings?.find(listing => normalizeTicker(listing.ticker) === requestedTicker)
       ?? (normalizeTicker(amundiProduct.ticker) === requestedTicker
@@ -1199,7 +1202,9 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     );
     if (amundiProduct && amundiListing) {
       verifiedProduct = { ...amundiProduct, ...amundiListing, verificationSource: AMUNDI_SOURCE };
-    } else {
+    }
+
+    if (!verifiedProduct) {
       const iSharesResponse = await getIshares({ request: new Request(url.origin + "/api/catalog/ishares") });
       if (iSharesResponse.ok) {
         const iSharesCatalogue = await iSharesResponse.json() as {
@@ -1244,7 +1249,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   if (!symbol) {
     return json({
       status: "unsupported_verified_listing", isin, ticker: verifiedTicker,
-      exchangePlace: verifiedExchangePlace, verificationSource: AMUNDI_SOURCE,
+      exchangePlace: verifiedExchangePlace, verificationSource: verifiedProduct.verificationSource,
       message: "La cotation est identifiée par l'émetteur, mais sa correspondance Yahoo n'est pas prise en charge. Aucun symbole de remplacement n'est inventé."
     }, 200);
   }
