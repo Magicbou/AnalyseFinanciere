@@ -1,3 +1,5 @@
+import { calculateReturnPct } from "./performance-consistency";
+
 export type HistoricalClosePoint = { date: string; close: number };
 
 export type TrailingReturn = {
@@ -68,8 +70,8 @@ export function calculateTrailingReturns(
     if (!start) continue;
     const ageDays = (targetTime - Date.parse(start.date + "T00:00:00Z")) / 86400000;
     if (ageDays < 0 || ageDays > maxBaselineAgeDays) continue;
-    const returnPct = (end.close / start.close - 1) * 100;
-    if (!Number.isFinite(returnPct)) continue;
+    const returnPct = calculateReturnPct(start.close, end.close);
+    if (returnPct === null) continue;
     result[period.key] = {
       years: period.years,
       returnPct,
