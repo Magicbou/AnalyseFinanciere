@@ -42,9 +42,13 @@ export function calculateTrailingReturns(
   if (!Array.isArray(input) || !input.length || !Number.isInteger(maxBaselineAgeDays) || maxBaselineAgeDays < 0) return empty;
 
   const points = input
-    .filter(point => /^\\d{4}-\\d{2}-\\d{2}$/.test(point.date)
-      && Number.isFinite(Date.parse(point.date + "T00:00:00Z"))
-      && Number.isFinite(point.close) && point.close > 0)
+    .filter(point => {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(point.date)
+        || !Number.isFinite(point.close) || point.close <= 0) return false;
+      const [year, month, day] = point.date.split("-").map(Number);
+      const parsed = new Date(Date.UTC(year, month - 1, day));
+      return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+    })
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date));
   if (!points.length) return empty;
