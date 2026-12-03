@@ -16,6 +16,7 @@ describe("performance consistency calculations", () => {
     expect(calculateSinceLaunchReturn([{ date:"2026-04-24", close:10 }])).toBeNull();
     expect(calculateSinceLaunchReturn([{ date:"2026-04-24", close:10 }, { date:"2026-04-24", close:12 }])).toBeNull();
     expect(calculateSinceLaunchReturn([{ date:"invalid", close:10 }, { date:"2026-05-01", close:12 }])).toBeNull();
+    expect(calculateSinceLaunchReturn([{ date:"2026-01-01", close:0 }, { date:"2026-04-24", close:10 }, { date:"2026-03-01", close:8 }, { date:"2026-12-02", close:12.5 }])).toMatchObject({ startDate:"2026-03-01", endDate:"2026-12-02", returnPct:56.25 });
     expect(calculateSinceLaunchReturn([{ date:"2026-04-24", close:0 }, { date:"2026-05-01", close:12 }])).toBeNull();
   });
   it("compounds annual returns instead of adding percentages", () => {
