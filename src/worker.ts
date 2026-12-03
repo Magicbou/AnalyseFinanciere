@@ -277,7 +277,11 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         productId?: string;
         productType?: string;
         characteristics?: Record<string, unknown>;
-        metrics?: Array<{ indicator?: string; period?: string; value?: unknown }>;
+        metrics?: Array<{
+          indicator?: string; period?: string; value?: unknown;
+          unit?: unknown; units?: unknown; measureUnit?: unknown; unitOfMeasure?: unknown;
+          formattedValue?: unknown; displayValue?: unknown;
+        }>;
       }>;
     };
     if (!Array.isArray(payload.products)) {
@@ -303,6 +307,43 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     // Mirror the live Amundi finder: all PRODUCT records visible for France/RETAIL
     // are listed, including products explicitly classified by Amundi as ETP.
     const visibleProducts = franceRetailVisibleProducts;
+
+    const mapiPerformanceMetricRecords = visibleProducts.flatMap(product =>
+      Array.isArray(product.metrics) ? product.metrics.filter(metric =>
+        ["SHARECUMULATIVEPERFORMANCE", "CUMULATIVEPERFORMANCE", "PERFORMANCE"]
+          .includes(String(metric.indicator ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, ""))
+      ) : []
+    );
+    const mapiPerformanceUnitCounts = Object.fromEntries([...new Set(mapiPerformanceMetricRecords.map(metric => {
+      const raw = metric.value;
+      const nested = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+      return String(metric.unit ?? metric.units ?? metric.measureUnit ?? metric.unitOfMeasure
+        ?? nested.unit ?? nested.units ?? nested.measureUnit ?? "missing").trim() || "missing";
+    }))].map(unit => [unit, mapiPerformanceMetricRecords.filter(metric => {
+      const raw = metric.value;
+      const nested = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+      return String(metric.unit ?? metric.units ?? metric.measureUnit ?? metric.unitOfMeasure
+        ?? nested.unit ?? nested.units ?? nested.measureUnit ?? "missing").trim() === unit;
+    }).length]));
+    const mapiPerformanceAudit = {
+      productsWithMetricRecords: new Set(mapiPerformanceMetricRecords.map(metric => metric.indicator)).size,
+      metricRecordCount: mapiPerformanceMetricRecords.length,
+      unitCounts: mapiPerformanceUnitCounts,
+      formattedValueCount: mapiPerformanceMetricRecords.filter(metric => {
+        const raw = metric.value;
+        const nested = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+        return typeof (metric.formattedValue ?? metric.displayValue ?? nested.formattedValue ?? nested.displayValue) === "string";
+      }).length,
+      valueTypeCounts: Object.fromEntries(["number", "string", "object", "missing", "other"].map(type => [type,
+        mapiPerformanceMetricRecords.filter(metric => {
+          const value = metric.value;
+          const actual = value === undefined || value === null ? "missing" : Array.isArray(value) ? "other" : typeof value;
+          return actual === type;
+        }).length
+      ])),
+      periodCounts: Object.fromEntries([...new Set(mapiPerformanceMetricRecords.map(metric => String(metric.period ?? "missing")))]
+        .map(period => [period, mapiPerformanceMetricRecords.filter(metric => String(metric.period ?? "missing") === period).length]))
+    };
 
     const asText = (value: unknown): string => {
       if (typeof value === "string") return value.trim();
@@ -607,6 +648,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         performanceSource: "API MAPI Amundi, complétée par le tableau public officiel du finder lorsque des périodes sont absentes",
         publicPerformanceStatus,
         productsWithPublicPerformance: publicPerformanceCoverage,
+        mapiPerformanceAudit,
         publicFinderAudit,
         performanceCoverage: {
           ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
