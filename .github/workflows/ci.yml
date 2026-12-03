@@ -76,6 +76,33 @@ jobs:
           node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("/tmp/investpilot-amundi.json","utf8")); const a=d.audit||{}; console.log("Amundi smoke diagnostics", JSON.stringify({status:d.status,completeness:d.completeness,sourceTotal:d.sourceTotal,productCount:d.productCount,audit:a,etp:(d.products||[]).filter(p=>p.instrumentType==="ETP").map(p=>({isin:p.isin,type:p.instrumentType}))},null,2));'
           node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("/tmp/investpilot-amundi.json","utf8")); const a=d.audit||{}; const isins=new Set((d.products||[]).map(p=>p.isin)); const valid=d.status==="ok" && d.completeness==="complete" && d.sourceTotal===d.productCount && d.productCount>500 && d.productCount===a.visibleProductRecords && d.productCount===a.uniqueVisibleIsinCount && d.productCount===a.activeProductRecords-a.excludedByFranceRetailVisibility && a.excludedNonEtfProducts===0 && a.includedEtpProducts>=1 && isins.size===d.productCount && a.apiDatasetConsistent===true && a.missingIsinCount===0 && a.duplicateIsinCount===0 && a.missingNameCount===0 && a.missingNavCount===0 && a.navWithoutPublicationDateCount===0 && a.productsWithTicker===d.productCount && a.productsWithCurrency===d.productCount && a.productsWithTer===d.productCount && a.productsWithListing===d.productCount && (d.products||[]).every(p=>p.issuer==="Amundi" && ["ETF","ETP"].includes(p.instrumentType)) && (d.products||[]).some(p=>p.isin==="XS3332092090" && p.instrumentType==="ETP"); if(!valid) { console.error("Live Amundi API catalogue integrity failed", {productCount:d.productCount,audit:a}); process.exit(1); } console.log("Live Amundi API catalogue verified", {products:d.productCount,records:a.apiProductRecords,navs:d.productCount-a.missingNavCount});'
           node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/investpilot-amundi.json","utf8")); const p=d.products?.find(x=>String(x.isin).toUpperCase()==="LU0496786574"); const keys=["performance1y","performance3y","performance5y","performance10y"]; const got=p&&keys.map(k=>Number(p[k])); if(!p || got.some(v=>!Number.isFinite(v))) { console.error("Amundi reference ETF is missing one or more official performance periods", {isin:"LU0496786574",got,product:p}); process.exit(1); } console.log("Amundi reference ETF four official performance periods verified", {isin:p.isin,navDate:p.navDate,oneYear:got[0],threeYears:got[1],fiveYears:got[2],tenYears:got[3]});'
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const catalog = JSON.parse(fs.readFileSync("/tmp/investpilot-amundi.json", "utf8"));
+          const product = catalog.products.find(item => item.isin === "LU0496786574");
+          if (!product?.ticker) throw new Error("Reference ETF has no verified ticker for history smoke test");
+          const url = new URL("http://127.0.0.1:8788/api/market/history");
+          url.searchParams.set("isin", product.isin);
+          url.searchParams.set("ticker", product.ticker);
+          url.searchParams.set("archive", "0");
+          url.searchParams.set("refresh", "1");
+          const response = await fetch(url);
+          const history = await response.json();
+          if (history.status === "ok") {
+            const periods = history.trailingReturns;
+            if (!periods || ["oneYear", "threeYears", "fiveYears", "tenYears"].some(key => !periods[key])) {
+              throw new Error("Reference ETF history did not calculate all 1/3/5/10 year returns: " + JSON.stringify(periods));
+            }
+            if (history.storage?.status !== "skipped" || response.headers.get("cache-control") !== "no-store") {
+              throw new Error("Automatic history preload did not respect D1 quota/cache policy");
+            }
+            console.log("Reference ETF calculated 1/3/5/10 year returns verified", Object.fromEntries(Object.entries(periods).map(([key, value]) => [key, {returnPct:value.returnPct,startDate:value.startDate,endDate:value.endDate}])));
+          } else if (history.status !== "source_unavailable" && history.status !== "instrument_verification_unavailable") {
+            throw new Error("Unexpected reference ETF history status: " + JSON.stringify(history));
+          } else {
+            console.warn("Reference ETF history upstream temporarily unavailable; no value was fabricated", history.status);
+          }
+          NODE
           node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-fx.json","utf8")); if(!Array.isArray(data.observations) || data.observations.length!==4) { console.error(data); process.exit(1); }'
           # Exercise every newly connected issuer and eligibility endpoint. Upstream outages are accepted only as explicit source_unavailable responses; malformed payloads and invented fields fail CI.
           for endpoint in bnp-paribas ishares xtrackers amundi-av amundi-pea; do
