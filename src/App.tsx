@@ -1158,7 +1158,7 @@ function App() {
           {!issuerProducts.length&&!loading?<div className="history-empty">Aucun catalogue émetteur disponible pour le moment.</div>:null}
           {loading&&!catalog?<div className="history-empty">Chargement du catalogue ETF…</div>:null}
           {issuerProducts.length>0&&<div className="dashboard-etf-summary-scroll"><div className="dashboard-etf-summary-table">
-            <div className="dashboard-etf-summary-head"><span>ETF / PREMIÈRE OBSERVATION</span><span>1 AN</span><span>3 ANS</span><span>5 ANS</span><span>10 ANS</span><span>SOURCE</span></div>
+            <div className="dashboard-etf-summary-head"><span>ETF / PREMIÈRE OBSERVATION</span><span>1 AN</span><span>3 ANS</span><span>5 ANS</span><span>10 ANS</span><span>RISQUE</span><span>SOURCE</span></div>
             {overviewSortedProducts.map(product=>{
               const history=historyByIsin[product.isin];
               const sinceFirst=history?.points?.length?calculateSinceLaunchReturn(history.points):null;
@@ -1174,6 +1174,7 @@ function App() {
                   const available=value!==null&&value!==undefined&&Number.isFinite(Number(value));
                   return <span className={`${available?"dashboard-etf-summary-calculated":"dashboard-etf-summary-unavailable"} ${available?performanceSignClass(Number(value)):""}`} key={index}>{available?Number(value).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</span>;
                 })}
+                <span className="dashboard-etf-summary-risk">{product.srri&&/^[1-7]$/.test(String(product.srri))?<><strong>{product.srri} / 7</strong><small>SRRI officiel · source émetteur</small></>:"Non disponible"}</span>
                 <span className="dashboard-etf-summary-source">{periods.some(value=>value!==null&&value!==undefined)?"Calcul InvestPilot":"Indisponible"}</span>
               </div>;
             })}
