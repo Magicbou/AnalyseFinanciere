@@ -104,11 +104,6 @@ function CertificationLabel({ product }: { product: AmundiCatalogProduct }) {
     <CertificationBadge name={quality.fiche.name} status={quality.fiche.status} detail={quality.fiche.detail} label={quality.fiche.label}/>
     <CertificationBadge name={quality.nav.name} status={quality.nav.status} detail={quality.nav.detail} label={quality.nav.label}/>
     <CertificationBadge name={quality.srri.name} status={quality.srri.status} detail={quality.srri.detail} label={quality.srri.label}/>
-    <span className="quality-performance-list">
-      {quality.performances.map(item=><CertificationBadge key={item.name} name={item.name} status={item.status} detail={item.detail} label={item.label}/>)}
-    </span>
-    <CertificationBadge name={quality.listings.name} status={quality.listings.status} detail={quality.listings.detail} label={quality.listings.label}/>
-    <CertificationBadge name={quality.history.name} status={quality.history.status} detail={quality.history.detail} label={quality.history.label}/>
   </span>;
 }
 
