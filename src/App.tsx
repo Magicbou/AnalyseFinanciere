@@ -1155,7 +1155,6 @@ function App() {
               const history=historyByIsin[product.isin];
               const sinceFirst=history?.points?.length?calculateSinceLaunchReturn(history.points):null;
               const isLoading=Boolean(historyLoadingByIsin[product.isin]);
-              const official=(product.issuer??"Amundi")==="Amundi";
               const calculated=history?.trailingReturns;
               const periods=[calculated?.oneYear?.returnPct,calculated?.threeYears?.returnPct,calculated?.fiveYears?.returnPct,calculated?.tenYears?.returnPct];
               return <div className="dashboard-etf-summary-row" key={product.isin+"-"+product.ticker}>
@@ -1164,10 +1163,10 @@ function App() {
                   {!sinceFirst&&<button className="history-toggle text-button" type="button" disabled={Object.values(historyLoadingByIsin).some(Boolean)} onClick={()=>void loadEtfHistory(product)}>{isLoading?"Chargement de l’historique…":"Charger l’historique"}</button>}
                 </span>
                 {periods.map((value,index)=>{
-                  const available=official&&value!==null&&value!==undefined&&Number.isFinite(Number(value));
-                  return <span className={available?"dashboard-etf-summary-official":"dashboard-etf-summary-unavailable"} key={index}>{available?Number(value).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</span>;
+                  const available=value!==null&&value!==undefined&&Number.isFinite(Number(value));
+                  return <span className={available?"dashboard-etf-summary-calculated":"dashboard-etf-summary-unavailable"} key={index}>{available?Number(value).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</span>;
                 })}
-                <span className="dashboard-etf-summary-source">{official&&periods.some(value=>value!==null&&value!==undefined)?"Amundi officiel":"Indisponible"}</span>
+                <span className="dashboard-etf-summary-source">{periods.some(value=>value!==null&&value!==undefined)?"Calcul InvestPilot":"Indisponible"}</span>
               </div>;
             })}
           </div></div>}
