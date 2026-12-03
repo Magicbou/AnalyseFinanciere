@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeOfficialPerformancePct } from "./official-performance";
-import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, parseAmundiRows } from "./amundi-parser";
+import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, isCompleteAmundiFinderPayload, parseAmundiRows } from "./amundi-parser";
 const source = "https://www.amundietf.fr/fr/professionnels/produits-etf/recherche";
 const row = "<div>ETF_FINDER_SUMMARY</div><table><tbody><tr>" +
   "<td><a>SP5C FP</a></td><td>LYX0Q9</td><td>Amundi Core S&amp;P 500 Swap UCITS ETF Acc Code ISIN LU1135865084</td>" +
@@ -53,4 +53,31 @@ it("parses the four official finder periods for LU0496786574 as numeric percenta
     normalizeOfficialPerformancePct(product.performance5y, null),
     normalizeOfficialPerformancePct(product.performance10y, null)
   ]).toEqual([18.11, 66.83, 71.95, 276.87]);
+});
+
+describe("Amundi finder completeness guard", () => {
+  it("accepts only a complete catalogue with a matching official total", () => {
+    expect(isCompleteAmundiFinderPayload({
+      status: "ok", completeness: "complete", sourceTotal: 654,
+      productCount: 654, failedPageCount: 0, paginationTruncated: false
+    })).toBe(true);
+  });
+  it("rejects partial, truncated, failed, or uncounted finder responses", () => {
+    expect(isCompleteAmundiFinderPayload({
+      status: "ok", completeness: "partial", sourceTotal: null,
+      productCount: 6, failedPageCount: 0, paginationTruncated: false
+    })).toBe(false);
+    expect(isCompleteAmundiFinderPayload({
+      status: "ok", completeness: "complete", sourceTotal: 654,
+      productCount: 654, failedPageCount: 1, paginationTruncated: false
+    })).toBe(false);
+    expect(isCompleteAmundiFinderPayload({
+      status: "ok", completeness: "complete", sourceTotal: 654,
+      productCount: 654, failedPageCount: 0, paginationTruncated: true
+    })).toBe(false);
+    expect(isCompleteAmundiFinderPayload({
+      status: "ok", completeness: "complete", sourceTotal: null,
+      productCount: 654, failedPageCount: 0, paginationTruncated: false
+    })).toBe(false);
+  });
 });
