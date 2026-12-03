@@ -13,8 +13,15 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     const products = parseBnpEasyPublicSelection(html, SOURCE_URL);
     const enrichedProducts = await Promise.all(products.map(async product => {
       try {
-        const detailResponse = await fetch(product.productUrl, {
-          headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.12.8; official ticker verification)" },
+        const detailUrl = new URL(product.productUrl);
+        detailUrl.searchParams.delete("tab");
+        const detailResponse = await fetch(detailUrl.toString(), {
+          headers: {
+            Accept: "text/html,application/xhtml+xml",
+            "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+            Referer: "https://www.bnpparibas-am.com/fr-fr/",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          },
           signal: AbortSignal.timeout(12000)
         });
         if (!detailResponse.ok) return product;
