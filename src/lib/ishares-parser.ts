@@ -40,8 +40,9 @@ function numericValue(value: unknown): number | null {
 
 /**
  * Parses the public BlackRock/iShares product-screener JSON.
- * Only rows explicitly tagged in productView as "ishares", with an ETF name
- * and a valid ISIN, are retained. Mutual funds, ETCs, ETNs and invalid rows
+ * Accepts the current BlackRock EMEA screener contract (productType =
+ * ISHARES_FUND_DATA and productView includes "etf"), while retaining
+ * compatibility with the older retail feed. Mutual funds, ETCs and ETNs
  * are deliberately excluded.
  */
 export function parseIsharesPublicProducts(payload: unknown, sourceUrl: string): IsharesPublicProduct[] {
@@ -51,7 +52,10 @@ export function parseIsharesPublicProducts(payload: unknown, sourceUrl: string):
   for (const raw of Object.values(payload)) {
     if (!isRecord(raw)) continue;
     const views = Array.isArray(raw.productView) ? raw.productView : [];
-    if (!views.some(view => typeof view === "string" && view.toLowerCase() === "ishares")) continue;
+    const normalizedViews = views.filter((view): view is string => typeof view === "string").map(view => view.toLowerCase());
+    const isCurrentEmeaEtf = raw.productType === "ISHARES_FUND_DATA" && normalizedViews.includes("etf");
+    const isLegacyIshares = normalizedViews.includes("ishares");
+    if (!isCurrentEmeaEtf && !isLegacyIshares) continue;
 
     const name = textValue(raw.fundName);
     const isin = typeof raw.isin === "string" ? raw.isin.trim().toUpperCase() : "";
@@ -62,7 +66,11 @@ export function parseIsharesPublicProducts(payload: unknown, sourceUrl: string):
     if (productPath) {
       try {
         const candidate = new URL(productPath, "https://www.blackrock.com");
-        if (candidate.hostname === "www.blackrock.com" && candidate.pathname.startsWith("/fr/particuliers/products/")) {
+        if (candidate.hostname === "www.blackrock.com" && (
+          candidate.pathname.startsWith("/fr/particuliers/products/") ||
+          candidate.pathname.startsWith("/es/profesionales/productos/") ||
+          candidate.pathname.startsWith("/fr/professionnels/produits/")
+        )) {
           productUrl = candidate.toString();
         }
       } catch {
