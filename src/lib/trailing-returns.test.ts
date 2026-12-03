@@ -59,5 +59,6 @@ describe("calculateTrailingReturns", () => {
     expect(calculateTrailingReturns([]).oneYear).toBeNull();
     expect(calculateTrailingReturns([{ date: "2024-01-01", close: 0 }]).oneYear).toBeNull();
     expect(calculateTrailingReturns([{ date: "not-a-date", close: 10 }]).oneYear).toBeNull();
+    expect(calculateTrailingReturns([{ date: "2025-02-31", close: 10 }]).oneYear).toBeNull();
   });
 });
