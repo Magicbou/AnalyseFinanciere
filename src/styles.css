@@ -434,3 +434,15 @@
 .dashboard-etf-return-source.is-official>strong{color:#287447}
 .dashboard-etf-return-source.is-calculated>strong{color:#a86a12}
 .dashboard-etf-return-source.is-unavailable>strong{color:#879187}
+
+
+/* Performances : vert = source officielle, orange = calcul interne, gris = indisponible. */
+.dashboard-etf-returns-legend .is-official,.dashboard-etf-return-source.is-official strong{color:#237a45}
+.dashboard-etf-returns-legend .is-calculated,.dashboard-etf-return-source.is-calculated strong{color:#b86a18}
+.dashboard-etf-returns-legend .is-unavailable,.dashboard-etf-return-source.is-unavailable strong{color:#89918b}
+.dashboard-etf-return-source.is-official{border-left:2px solid #65a879;padding-left:6px}
+.dashboard-etf-return-source.is-calculated{border-left:2px solid #d99a4b;padding-left:6px}
+.dashboard-etf-return-source.is-unavailable{border-left:2px solid #c5cbc6;padding-left:6px}
+.dashboard-etf-return-since-launch{min-width:190px;background:#fffaf3;border-color:#ead9c2}
+.dashboard-etf-return-since-launch .dashboard-etf-return-source{display:grid;gap:3px}
+.dashboard-etf-return-since-launch .dashboard-etf-return-source small{font-size:9px;color:#8a795f}

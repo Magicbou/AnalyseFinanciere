@@ -13,3 +13,20 @@ export function compoundAnnualReturns(ratesPct: readonly number[]): number | nul
   }
   return (factor - 1) * 100;
 }
+
+
+export type SinceLaunchReturn = { returnPct:number; startDate:string; endDate:string; startValue:number; endValue:number; observations:number };
+
+/** Calculates a since-inception return from the first and last valid observations of one consistent series. */
+export function calculateSinceLaunchReturn(points: readonly { date:string; close:number }[]): SinceLaunchReturn | null {
+  const valid = points.filter(point => /^\d{4}-\d{2}-\d{2}$/.test(point.date)
+    && Number.isFinite(Date.parse(point.date + "T00:00:00Z")) && new Date(point.date + "T00:00:00Z").toISOString().slice(0, 10) === point.date
+    && Number.isFinite(point.close) && point.close > 0);
+  if (valid.length < 2) return null;
+  const first = valid[0];
+  const last = valid[valid.length - 1];
+  if (last.date <= first.date) return null;
+  const returnPct = calculateReturnPct(first.close, last.close);
+  if (returnPct === null) return null;
+  return { returnPct, startDate:first.date, endDate:last.date, startValue:first.close, endValue:last.close, observations:valid.length };
+}
