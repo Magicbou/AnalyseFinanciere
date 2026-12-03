@@ -75,6 +75,11 @@ function windowFor(points, years) {
   const targetDate = target.toISOString().slice(0, 10);
   let start = null;
   for (const point of points) { if (point.date <= targetDate) start = point; else break; }
+  if (!start && points.length) {
+    const firstDate = new Date(points[0].date + "T00:00:00Z");
+    const gapDays = (firstDate.getTime() - target.getTime()) / 86400000;
+    if (gapDays >= 0 && gapDays <= 7) start = points[0];
+  }
   if (!start) return null;
   return { startDate: start.date, startClose: start.close, endDate: end.date, endClose: end.close,
     returnPct: (end.close / start.close - 1) * 100 };
@@ -178,13 +183,15 @@ async function main() {
     const currentByDate = new Map(currentResult.points.map(p => [p.date, p]));
     const allDates = new Set([...oldByDate.keys(), ...currentByDate.keys()]);
     let fieldCompared = 0, fieldMatched = 0;
+    const fieldStats = Object.fromEntries(FIELDS.map(field => [field, { compared: 0, matched: 0 }]));
     for (const date of allDates) {
       const a = oldByDate.get(date), b = currentByDate.get(date);
       for (const field of FIELDS) {
         const av = a?.[field] ?? null, bv = b?.[field] ?? null;
         if (av === null && bv === null) continue;
         fieldCompared++;
-        if (same(av, bv)) fieldMatched++;
+        fieldStats[field].compared++;
+        if (same(av, bv)) { fieldMatched++; fieldStats[field].matched++; }
       }
     }
     const windows = summarizeWindows(oldResult.points, currentResult.points);
@@ -198,13 +205,18 @@ async function main() {
       currentFrom: currentResult.points[0]?.date ?? null, currentTo: currentResult.points.at(-1)?.date ?? null,
       oldPoints: oldResult.points.length, currentPoints: currentResult.points.length,
       fieldCompared, fieldMatched, fieldConcordancePct: fieldCompared ? +(fieldMatched / fieldCompared * 100).toFixed(4) : null,
-      windows
+      fieldStats, windows
     });
     await new Promise(resolve => setTimeout(resolve, 300));
   }
 
   const fieldCompared = reports.reduce((n, r) => n + (r.fieldCompared ?? 0), 0);
   const fieldMatched = reports.reduce((n, r) => n + (r.fieldMatched ?? 0), 0);
+  const globalFieldStats = Object.fromEntries(FIELDS.map(field => {
+    const compared = reports.reduce((n, r) => n + (r.fieldStats?.[field]?.compared ?? 0), 0);
+    const matched = reports.reduce((n, r) => n + (r.fieldStats?.[field]?.matched ?? 0), 0);
+    return [field, { compared, matched, concordancePct: compared ? +(matched / compared * 100).toFixed(4) : null }];
+  }));
   const windowRows = reports.flatMap(r => Object.values(r.windows ?? {}));
   const windowCompared = windowRows.reduce((n, w) => n + w.compared, 0);
   const windowMatched = windowRows.reduce((n, w) => n + w.matched, 0);
@@ -218,6 +230,7 @@ async function main() {
     quotes: {
       fieldCompared, fieldMatched, globalQuoteConcordancePct: fieldCompared ? +(fieldMatched / fieldCompared * 100).toFixed(4) : null,
       windowCompared, windowMatched, windowConcordancePct: windowCompared ? +(windowMatched / windowCompared * 100).toFixed(4) : null,
+      globalFieldStats,
       listingCoveragePct: listings.length ? +(successfulListings / listings.length * 100).toFixed(2) : null,
       reports
     },
@@ -234,6 +247,7 @@ async function main() {
     baseline: report.baseline, current: report.current, scope: report.scope,
     quotes: { globalQuoteConcordancePct: report.quotes.globalQuoteConcordancePct, fieldMatched, fieldCompared,
       windowConcordancePct: report.quotes.windowConcordancePct, windowMatched, windowCompared,
+      globalFieldStats: report.quotes.globalFieldStats,
       listingCoveragePct: report.quotes.listingCoveragePct,
       reports: reports.map(r => ({ isin:r.isin,ticker:r.ticker,symbol:r.symbol,status:r.status,
         oldPoints:r.oldPoints,currentPoints:r.currentPoints,oldFrom:r.oldFrom,oldTo:r.oldTo,
