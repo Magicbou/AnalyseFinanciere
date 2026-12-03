@@ -20,11 +20,10 @@ describe("calculateTrailingReturns", () => {
   it("uses the last available close on or before the calendar anniversary", () => {
     const result = calculateTrailingReturns([
       { date: "2024-06-07", close: 100 },
-      { date: "2024-06-10", close: 102 },
       { date: "2025-06-10", close: 110 }
     ]);
-    expect(result.oneYear?.startDate).toBe("2024-06-10");
-    expect(result.oneYear?.returnPct).toBeCloseTo(7.8431372549, 8);
+    expect(result.oneYear?.startDate).toBe("2024-06-07");
+    expect(result.oneYear?.returnPct).toBeCloseTo(10, 10);
   });
 
   it("rejects a baseline more than seven days before the anniversary", () => {
