@@ -457,6 +457,19 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     let uniqueProducts = [...new Map(mapped.map(product => [product.isin, product])).values()];
     let publicPerformanceCoverage = 0;
     let publicPerformanceStatus: "ok" | "unavailable" | "not_needed" = "not_needed";
+    let publicFinderAudit: {
+      completeness: string | null;
+      sourceTotal: number | null;
+      productCount: number | null;
+      pageCount: number | null;
+      failedPageCount: number | null;
+      paginationTruncated: boolean | null;
+      matchedIsinCount: number;
+    } = {
+      completeness: null, sourceTotal: null, productCount: null,
+      pageCount: null, failedPageCount: null, paginationTruncated: null,
+      matchedIsinCount: 0
+    };
     if (uniqueProducts.some(product => product.performance1y === null || product.performance3y === null
       || product.performance5y === null || product.performance10y === null)) {
       try {
@@ -469,6 +482,12 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         if (publicResponse.ok) {
           const publicPayload = await publicResponse.json() as {
             status?: string;
+            completeness?: string | null;
+            sourceTotal?: number | null;
+            productCount?: number | null;
+            pageCount?: number | null;
+            failedPageCount?: number | null;
+            paginationTruncated?: boolean | null;
             products?: Array<{
               isin: string;
               performanceYtd?: string | null;
@@ -478,8 +497,18 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
               performance10y?: string | null;
             }>;
           };
+          publicFinderAudit = {
+            completeness: publicPayload.completeness ?? null,
+            sourceTotal: typeof publicPayload.sourceTotal === "number" ? publicPayload.sourceTotal : null,
+            productCount: typeof publicPayload.productCount === "number" ? publicPayload.productCount : (Array.isArray(publicPayload.products) ? publicPayload.products.length : null),
+            pageCount: typeof publicPayload.pageCount === "number" ? publicPayload.pageCount : null,
+            failedPageCount: typeof publicPayload.failedPageCount === "number" ? publicPayload.failedPageCount : null,
+            paginationTruncated: typeof publicPayload.paginationTruncated === "boolean" ? publicPayload.paginationTruncated : null,
+            matchedIsinCount: 0
+          };
           if (publicPayload.status === "ok" && Array.isArray(publicPayload.products)) {
             const publishedByIsin = new Map(publicPayload.products.map(product => [product.isin.toUpperCase(), product]));
+            publicFinderAudit.matchedIsinCount = uniqueProducts.filter(product => publishedByIsin.has(product.isin.toUpperCase())).length;
             uniqueProducts = uniqueProducts.map(product => {
               const published = publishedByIsin.get(product.isin.toUpperCase());
               if (!published) return product;
@@ -578,6 +607,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         performanceSource: "API MAPI Amundi, complétée par le tableau public officiel du finder lorsque des périodes sont absentes",
         publicPerformanceStatus,
         productsWithPublicPerformance: publicPerformanceCoverage,
+        publicFinderAudit,
         performanceCoverage: {
           ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
           oneYear: uniqueProducts.filter(product => product.performance1y !== null).length,
