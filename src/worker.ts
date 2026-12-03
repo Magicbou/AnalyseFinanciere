@@ -1293,12 +1293,12 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   apiUrl.searchParams.set("events", "div,splits");
   const retrievedAt = new Date().toISOString();
   try {
-    const response = await fetch(apiUrl.toString(), {
+    const response = await fetchWithRetry(apiUrl.toString(), {
       headers: {
         Accept: "application/json",
         "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.6)"
       }
-    });
+    }, { attempts: 2, timeoutMs: 15000, delaysMs: [1000], maxRetryAfterMs: 3000 });
     if (!response.ok) return json({
       status: "source_unavailable", source: sourceUrl, retrievedAt, points: [],
       upstreamStatus: response.status,
