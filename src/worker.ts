@@ -1281,7 +1281,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
         product.isin.trim().toUpperCase() === isin
         && normalizeTicker(product.ticker) === requestedTicker
       );
-      if (bnpProduct) verifiedProduct = bnpProduct;
+      if (bnpProduct) verifiedProduct = { ...bnpProduct, verificationSource: bnpProduct.verificationSource ?? "https://www.bnpparibas-am.com/" };
     }
 
     if (!verifiedProduct) {
