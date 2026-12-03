@@ -13,6 +13,7 @@ import { fetchWithRetry } from "./lib/retry-fetch";
 import { APP_VERSION } from "./lib/app-version";
 import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
+import { calculateTrailingReturns } from "./lib/trailing-returns";
 import { extractOfficialPerformancePct, normalizeOfficialPerformancePct } from "./lib/official-performance";
 
 
@@ -1350,6 +1351,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       exchangeName: result?.meta?.exchangeName ?? null,
       adjusted, from: displayedPoints[0].date, to: displayedPoints[displayedPoints.length-1].date,
       retrievedAt, points: displayedPoints, annualReturns: displayAnnualReturns,
+      trailingReturns: calculateTrailingReturns(displayedPoints),
       verifiedListing: {
         isin, ticker: verifiedTicker, exchangePlace: verifiedExchangePlace,
         yahooSymbol: symbol, verificationSource: verifiedProduct.verificationSource, verifiedAt: retrievedAt
