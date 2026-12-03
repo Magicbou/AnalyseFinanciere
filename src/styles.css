@@ -446,3 +446,24 @@
 .dashboard-etf-return-since-launch{min-width:190px;background:#fffaf3;border-color:#ead9c2}
 .dashboard-etf-return-since-launch .dashboard-etf-return-source{display:grid;gap:3px}
 .dashboard-etf-return-since-launch .dashboard-etf-return-source small{font-size:9px;color:#8a795f}
+
+
+/* Tableau ETF du tableau de bord principal */
+.dashboard-etf-summary-section{overflow:hidden}
+.dashboard-etf-summary-section>.section-heading{align-items:flex-end}
+.dashboard-etf-summary-section .section-heading p{max-width:760px;margin-top:6px}
+.dashboard-etf-summary-scroll{width:100%;overflow-x:auto}
+.dashboard-etf-summary-table{min-width:760px;border:1px solid var(--border,#e3e8e2);border-radius:10px;overflow:hidden;background:var(--surface,#fff)}
+.dashboard-etf-summary-head,.dashboard-etf-summary-row{display:grid;grid-template-columns:minmax(320px,3fr) repeat(4,minmax(72px,.65fr)) minmax(105px,.8fr);align-items:center;gap:12px;padding:12px 15px}
+.dashboard-etf-summary-head{background:#f3f6f3;color:#68776c;font-size:10px;font-weight:800;letter-spacing:.07em}
+.dashboard-etf-summary-row{border-top:1px solid #e8ede8;font-size:12px}
+.dashboard-etf-summary-name{display:grid;gap:3px;min-width:0}
+.dashboard-etf-summary-name>strong{color:#263b2d;font-size:12px;line-height:1.4}
+.dashboard-etf-summary-name>small{color:#849087;font-size:10px;overflow-wrap:anywhere}
+.dashboard-etf-first-observation{color:#66776a!important}
+.dashboard-etf-first-observation b{font-weight:700}
+.dashboard-etf-summary-name .history-toggle{justify-self:start;margin-top:2px}
+.dashboard-etf-summary-official{color:#237a45;font-weight:750;font-variant-numeric:tabular-nums}
+.dashboard-etf-summary-unavailable{color:#89918b}
+.dashboard-etf-summary-source{color:#237a45;font-size:10px;font-weight:700}
+@media(max-width:700px){.dashboard-etf-summary-section>.section-heading{align-items:flex-start;flex-direction:column}.dashboard-etf-summary-section>.section-heading .secondary-button{width:100%}}
