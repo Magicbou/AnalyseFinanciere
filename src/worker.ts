@@ -326,6 +326,25 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
       return String(metric.unit ?? metric.units ?? metric.measureUnit ?? metric.unitOfMeasure
         ?? nested.unit ?? nested.units ?? nested.measureUnit ?? "missing").trim() === unit;
     }).length]));
+    const diagnosticPerformanceIsins = new Set([
+      "FR0013380607", "FR0007052782", "FR001400ZGQ9", "FR0010655704",
+      "LU2439735890", "LU3206583067", "LU2611732046", "LU0496786574"
+    ]);
+    const mapiPerformanceReferenceSamples = visibleProducts
+      .filter(product => diagnosticPerformanceIsins.has(String(product.characteristics?.ISIN ?? "").trim().toUpperCase()))
+      .map(product => ({
+        isin: String(product.characteristics?.ISIN ?? "").trim().toUpperCase(),
+        metrics: (product.metrics ?? [])
+          .filter(metric => ["SHARECUMULATIVEPERFORMANCE", "CUMULATIVEPERFORMANCE", "PERFORMANCE"]
+            .includes(String(metric.indicator ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "")))
+          .map(metric => ({
+            indicator: metric.indicator ?? null,
+            period: metric.period ?? null,
+            value: metric.value ?? null,
+            unit: metric.unit ?? metric.units ?? metric.measureUnit ?? metric.unitOfMeasure ?? null,
+            formattedValue: metric.formattedValue ?? metric.displayValue ?? null
+          }))
+      }));
     const mapiPerformanceAudit = {
       productsWithMetricRecords: new Set(mapiPerformanceMetricRecords.map(metric => metric.auditIsin).filter(Boolean)).size,
       metricRecordCount: mapiPerformanceMetricRecords.length,
@@ -343,7 +362,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         }).length
       ])),
       periodCounts: Object.fromEntries([...new Set(mapiPerformanceMetricRecords.map(metric => String(metric.period ?? "missing")))]
-        .map(period => [period, mapiPerformanceMetricRecords.filter(metric => String(metric.period ?? "missing") === period).length]))
+        .map(period => [period, mapiPerformanceMetricRecords.filter(metric => String(metric.period ?? "missing") === period).length])),
+      referenceSamples: mapiPerformanceReferenceSamples
     };
 
     const asText = (value: unknown): string => {
