@@ -31,7 +31,7 @@ jobs:
           node -e 'const fs=require("fs"); const pkg=require("./package.json"); const source=fs.readFileSync("src/lib/app-version.ts","utf8"); const expected="export const APP_VERSION = \""+pkg.version+"\";"; if(!source.includes(expected)) { console.error({packageVersion:pkg.version,expected}); process.exit(1); }'
           grep -q "salary-history-expanded" src/App.tsx
           grep -q "setFcpeHistoryOpenIsin(current => current ?? isin)" src/App.tsx
-          grep -q "country=fr&language=fr&siteName=one-fr" functions/api/catalog/ishares.ts
+          grep -q "product-screener-v3.1.jsn" functions/api/catalog/ishares.ts
           grep -q "buildFortuneoQuoteUrl" src/App.tsx
           ! grep -qi "Boursorama" src/App.tsx
           grep -q "Fortuneo" src/App.tsx
