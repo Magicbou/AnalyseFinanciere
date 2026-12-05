@@ -1,6 +1,8 @@
 name: Live Issuer Feed Comparison (read-only)
 
 on:
+  push:
+    branches: [audit/bnp-catalogue-complet]
   pull_request:
     branches: [develop]
     types: [opened, synchronize, reopened, ready_for_review]
