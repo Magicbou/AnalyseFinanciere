@@ -29,7 +29,8 @@ jobs:
           test -s dist/_worker.js
           test -f dist/.assetsignore
           node -e 'const fs=require("fs"); const pkg=require("./package.json"); const source=fs.readFileSync("src/lib/app-version.ts","utf8"); const expected="export const APP_VERSION = \""+pkg.version+"\";"; if(!source.includes(expected)) { console.error({packageVersion:pkg.version,expected}); process.exit(1); }'
-          ! grep -Eq "wrangler.*deploy|cloudflare/wrangler-action" .github/workflows/ci.yml
+          ! grep -Fq "cloudflare/wrangler-action@v4" .github/workflows/ci.yml
+          ! grep -Fq "npx --yes wrangler@4 deploy --config wrangler.toml" .github/workflows/ci.yml
           grep -q "^  workflow_dispatch:" .github/workflows/deploy-cloudflare.yml
           ! grep -Eq "^  (push|pull_request):" .github/workflows/deploy-cloudflare.yml
           grep -q "confirm_production" .github/workflows/deploy-cloudflare.yml
