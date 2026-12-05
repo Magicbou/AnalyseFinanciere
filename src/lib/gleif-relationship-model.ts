@@ -79,7 +79,7 @@ export type GleifFindingCode =
   | "null_status_context_mismatch" | "missing_relationship_period"
   | "multiple_relationship_periods" | "active_missing_start_date" | "active_has_end_date"
   | "retired_missing_period_end_date" | "fund_accounting_period_present"
-  | "invalid_source_sha256" | "invalid_source_timestamp" | "invalid_source_url"
+  | "invalid_period_date" | "invalid_source_sha256" | "invalid_source_timestamp" | "invalid_source_url"
   | "start_node_context_unverified" | "start_node_context_lei_mismatch" | "start_node_not_fund"
   | "end_node_context_unverified" | "end_node_context_lei_mismatch" | "end_node_not_fund"
   | "manager_node_category_review";
@@ -117,8 +117,18 @@ export function normalizeGleifLei(value: unknown): string | null {
   return LEI_PATTERN.test(normalized) ? normalized : null;
 }
 
+function isValidDateOnly(value: string): boolean {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
 function isValidTimestamp(value: string): boolean {
-  return Number.isFinite(Date.parse(value));
+  return /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value)
+    && Number.isFinite(Date.parse(value));
 }
 
 function normalized(value: string | null | undefined): string | null {
@@ -197,6 +207,10 @@ export function auditGleifFundRelationship(
     const period = relationshipPeriods[0];
     const startDate = period?.startDate ?? null;
     const endDate = period?.endDate ?? null;
+    if ((startDate && !isValidDateOnly(startDate))
+      || (endDate && !isValidDateOnly(endDate))) {
+      add("invalid_period_date", "issue", "RELATIONSHIP_PERIOD dates must be real calendar dates in YYYY-MM-DD format.");
+    }
     if (rs === "ACTIVE" && !startDate) add("active_missing_start_date", "issue", "ACTIVE relationship requires RELATIONSHIP_PERIOD StartDate.");
     if (rs === "ACTIVE" && endDate) add("active_has_end_date", "issue", "ACTIVE relationship must not have RELATIONSHIP_PERIOD EndDate.");
     if (reg === "RETIRED" && (!startDate || !endDate)) {
