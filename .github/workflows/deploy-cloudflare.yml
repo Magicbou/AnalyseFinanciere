@@ -1,27 +1,33 @@
 name: Deploy InvestPilot to Cloudflare Workers
+
 on:
-  push:
-    branches: [develop]
+  # Production is deliberately manual: pushes and merges to develop must never deploy.
   workflow_dispatch:
     inputs:
       confirm_production:
-        description: "Confirm deployment of the current develop version to production"
+        description: "Confirm deployment of the reviewed develop commit to production"
         required: true
         type: choice
         options:
+          - "no"
           - "yes"
 
 permissions:
   contents: read
 
+concurrency:
+  group: investpilot-production-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/develop'
+    if: github.ref == 'refs/heads/develop' && github.event.inputs.confirm_production == 'yes'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout the exact reviewed commit
+        uses: actions/checkout@v4
         with:
-          ref: develop
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -33,7 +39,7 @@ jobs:
       - run: npm run build
       - name: Verify build version
         run: |
-          node -e 'const fs=require("fs"); const p=require("./package.json"); const v=fs.readFileSync("src/lib/app-version.ts","utf8"); if(!v.includes("APP_VERSION = \""+p.version+"\"")) process.exit(1); console.log("Deploying InvestPilot",p.version)'
+          node -e 'const fs=require("fs"); const p=require("./package.json"); const v=fs.readFileSync("src/lib/app-version.ts","utf8"); const expected=`APP_VERSION = "${p.version}"`; if(!v.includes(expected)) process.exit(1); console.log("Deploying InvestPilot",p.version)'
       - name: Deploy Worker and static assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
