@@ -125,7 +125,7 @@ async function getCachedBnpHistoryCatalogue(origin: string): Promise<VerifiedHis
           .map(item => ({
             isin: item.isin, ticker: item.ticker as string, mic: item.mic,
             exchangePlace: null, currency: item.currency as string,
-            verificationSource: item.tickerSourceUrl ?? item.productUrl as string
+            verificationSource: (item.tickerSourceUrl ?? item.productUrl ?? item.sourceUrl) as string
           }))
         : [];
       bnpHistoryCatalogueCache = { products, expiresAt: Date.now() + (products.length ? 15 * 60_000 : 60_000) };
