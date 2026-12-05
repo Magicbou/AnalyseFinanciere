@@ -246,3 +246,29 @@ jobs:
           path: esma-etf-regulatory-discovery.json
           if-no-files-found: error
           retention-days: 90
+
+
+  independent-audit:
+    name: Independent ESMA and GLEIF data audit
+    needs: build-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout independent audit code
+        uses: actions/checkout@v4
+      - name: Download producer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: esma-etf-regulatory-discovery
+          path: artifact
+      - name: Re-download ESMA and independently recompute all counts
+        run: python scripts/audit-esma-regulatory-discovery.py
+      - name: Preserve independent audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-esma-data-audit
+          path: artifact/independent-esma-audit.json
+          if-no-files-found: error
+          retention-days: 90
