@@ -74,3 +74,28 @@ Ne pas fusionner plusieurs cotations d'un même ISIN dans un ticker unique. Ne p
 ## Prochaine étape bloquante
 
 Rendre téléchargeable et analyser le binaire XLS officiel, puis déterminer si l'export Fund Explorer peut être récupéré publiquement de manière reproductible. Tant que ces deux points ne sont pas prouvés, ne pas annoncer un catalogue BNP complet.
+
+
+## Vérification indépendante de la PR d'audit
+
+Contrôle exécuté sur le commit `9137a3a196adef68175d138432a2fe1fb459c8f6` (PR #144, 2026-12-05) :
+
+- Workflow **Independent Regression Gate** : succès. Étapes validées : cohérence version/lockfile, règle d'incrément de version si changements applicatifs, audit indépendant des vulnérabilités des dépendances, vérification TypeScript, suite complète de tests, build de production et contrôle du patch.
+- Workflow **InvestPilot CI** : succès. Étapes validées : installation reproductible, audit npm (seuil high), typecheck, tests, build et smoke tests du Worker Cloudflare et des assets statiques.
+- Ces deux workflows valident la PR documentaire et l'état du code comparé à sa base ; ils ne prouvent pas l'exhaustivité du catalogue BNP et ne remplacent pas la revue des données source.
+
+## Blocage technique de récupération du XLS — 2026-12-05
+
+Nouvel essai de récupération directe du lien XLS officiel avec suivi des redirections et User-Agent navigateur : échec avant connexion HTTP, résolution DNS impossible pour `docfinder.bnpparibas-am.com` depuis l'environnement d'exécution (`curl: (6) Could not resolve host`, HTTP 000, 0 octet). Ce résultat décrit la limite de cet environnement ; il ne démontre pas que le fichier est indisponible pour un navigateur utilisateur.
+
+Conséquence : le XLS n'est toujours ni téléchargé ni analysé. Aucun schéma de colonnes, nombre d'ISIN, taux de doublons ou couverture ne doit être annoncé à ce stade.
+
+## Protocole d'agents / revue indépendante à appliquer aux prochaines modifications
+
+1. **Agent implémentation** : propose un changement limité, isolé sur une branche dédiée, avec sources et hypothèses explicites.
+2. **Agent vérificateur indépendant** : repart du besoin et des sources brutes, vérifie les calculs, les ISIN, les doublons, les classifications et les champs certifiés sans reprendre les conclusions de l'agent implémentation.
+3. **Gate automatisée indépendante** : dépendances, TypeScript, tests complets, build et smoke tests ; résultats attachés au commit exact.
+4. **Revue de non-régression métier** : Amundi, épargne salariale (68 ISIN), portefeuille, valorisations, graphiques et alertes.
+5. **Décision de fusion séparée** : aucune fusion ni mise en production sur la seule base du succès des tests techniques.
+
+Si un véritable agent SonarQube séparé est disponible dans l'environnement, il sera ajouté comme contrôle complémentaire ; il n'est pas actuellement exposé dans cette session. Le workflow GitHub **Independent Regression Gate**, lui, a bien été exécuté et a réussi sur ce commit.
