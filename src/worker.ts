@@ -651,6 +651,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         listingsWithoutRecognizedVenue: uniqueProducts.reduce((total, product) => total + (product.listings ?? []).filter(listing => !listing.exchangePlace).length, 0),
         performanceSource: "Catalogue public officiel Amundi ETF Finder ; les métriques MAPI ne sont pas utilisées comme valeur de remplacement",
         publicPerformanceStatus,
+        publicPerformanceSourceTotal,
         productsWithPublicPerformance: publicPerformanceCoverage,
         performanceCoverage: {
           ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
