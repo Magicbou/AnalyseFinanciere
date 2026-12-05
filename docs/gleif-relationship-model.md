@@ -258,3 +258,52 @@ Pour chaque contrôle, le rapport conservera son identifiant, sa version, son cr
 Références officielles consultées le 5 décembre 2026 :
 - Catalogue Data Quality Checks : https://www.gleif.org/en/lei-data/gleif-data-quality-management/data-quality-checks/details (C000322, C000326, C000331, C000332, C000353, C000356, C000472, C000487).
 - Présentation des niveaux de maturité et sémantique précondition/condition : https://www.gleif.org/en/lei-data/gleif-data-quality-management/data-quality-checks.
+
+
+## Résultats de l'analyse en lecture seule des 288 414 relations de fonds — 5 décembre 2026
+
+Le fichier d'inventaire de relations de fonds conservé comme artefact GitHub Actions a été relu en streaming, sans chargement dans InvestPilot. Le recomptage local porte sur les 288 414 objets exportés et concorde avec le rapport indépendant : 197 899 `IS_FUND-MANAGED_BY`, 88 485 `IS_SUBFUND_OF`, 2 030 `IS_FEEDER_TO`. Aucun fingerprint dupliqué n'a été détecté dans ces 288 414 objets.
+
+### Combinaisons de statuts observées
+
+| Type | RelationshipStatus | RegistrationStatus | Nombre |
+|---|---|---:|---:|
+| IS_FUND-MANAGED_BY | ACTIVE | PUBLISHED | 133 762 |
+| IS_FUND-MANAGED_BY | ACTIVE | LAPSED | 19 319 |
+| IS_FUND-MANAGED_BY | ACTIVE | PENDING_TRANSFER / PENDING_ARCHIVAL | 21 |
+| IS_FUND-MANAGED_BY | INACTIVE | RETIRED | 31 385 |
+| IS_FUND-MANAGED_BY | INACTIVE | PENDING_ARCHIVAL | 2 |
+| IS_FUND-MANAGED_BY | NULL | ANNULLED / DUPLICATE | 13 221 |
+| IS_FUND-MANAGED_BY | NULL | PUBLISHED | 187 |
+| IS_FUND-MANAGED_BY | NULL | PENDING_TRANSFER / PENDING_ARCHIVAL | 2 |
+| IS_SUBFUND_OF | ACTIVE | PUBLISHED | 67 498 |
+| IS_SUBFUND_OF | ACTIVE | LAPSED | 7 414 |
+| IS_SUBFUND_OF | ACTIVE | PENDING_TRANSFER / PENDING_ARCHIVAL | 3 |
+| IS_SUBFUND_OF | INACTIVE | RETIRED | 10 913 |
+| IS_SUBFUND_OF | NULL | ANNULLED | 2 490 |
+| IS_SUBFUND_OF | NULL | PUBLISHED | 167 |
+| IS_FEEDER_TO | ACTIVE | PUBLISHED | 1 271 |
+| IS_FEEDER_TO | ACTIVE | LAPSED | 126 |
+| IS_FEEDER_TO | ACTIVE | PENDING_ARCHIVAL | 1 |
+| IS_FEEDER_TO | INACTIVE | RETIRED | 418 |
+| IS_FEEDER_TO | NULL | ANNULLED | 214 |
+
+Les totaux par type sont respectivement 197 899, 88 485 et 2 030. Les relations `NULL/PUBLISHED` (354 au total) sont des candidates à l'exception des fonds en formation ; elles ne sont pas déclarées conformes sans les fiches Level 1 nécessaires aux contrôles C000326, C000356 et C000472. Les 3 relations `NULL` avec statut d'enregistrement en attente restent à traiter selon les exclusions de précondition applicables.
+
+### Points à investiguer, sans correction automatique
+
+- **4 relations ACTIVE/PUBLISHED sans StartDate** dans leur unique `RELATIONSHIP_PERIOD` : deux `IS_FUND-MANAGED_BY` et deux `IS_SUBFUND_OF`. Les deux couples StartNode/EndNode observés sont `635400IO499XPHO89Q91 → 635400FBEVEPINLUGT82` et `635400IHAEWOLI8EJU61 → 635400FBEVEPINLUGT82` pour la gestion ; les relations de compartiment correspondantes ciblent `6354005DAVWC6RVTCO47`. Elles sont candidates à une anomalie de période pour une relation ACTIVE ; confirmer la règle et le contexte Level 1 avant de conclure.
+- **2 relations IS_SUBFUND_OF NULL/ANNULLED sans RELATIONSHIP_PERIOD**. Les contrôles de périodes C000266 excluent les relations ANNULLED ; ne pas les qualifier d'échec C000266. La cardinalité C000353 doit être évaluée selon sa précondition publiée.
+- **1 relation IS_FUND-MANAGED_BY NULL/ANNULLED contient un ACCOUNTING_PERIOD**. Candidat à vérifier au regard du contrôle structurel fonds et de ses préconditions ; conserver l'enregistrement brut.
+- **1 relation IS_FUND-MANAGED_BY ACTIVE/PUBLISHED est un lien StartNode = EndNode**. Les liens réflexifs ne sont pas supprimés ; évaluer séparément la précondition de C000384, qui exclut le cas où le gestionnaire cible est le fonds lui-même.
+- **1 relation IS_FUND-MANAGED_BY NULL/DUPLICATE** a été observée et reste cohérente avec le couple de statuts prévu par C000326/C000331.
+
+Aucune conclusion de catégorie StartNode/EndNode, de forme juridique, de date de création, de statut Level 1 ou de conformité des gestionnaires n'est possible avec le seul inventaire RR-CDF Level 2. Les points ci-dessus sont des constats de structure et des candidats d'investigation, pas une certification réglementaire. Les LEI d'exemple sont conservés pour permettre la reproduction de l'audit à partir de la source officielle.
+
+### Traçabilité de l'exécution
+
+- Source : artefact `gleif-fund-relationships.zip`, workflow GitHub Actions de la PR #144 ; fichier `gleif-fund-relationships.json`.
+- Relecture locale en streaming de 288 414 objets ; aucun changement de fichier source.
+- Rapport indépendant : `gleif-independent-audit.zip`, contrôle `passed=true`, 13 assertions de cohérence positives (empreinte, entrée XML, namespace, date, RecordCount, comptages et fingerprints).
+- SHA-256 archive source : `088c6abe2ab58ba7d9c77903845aa1f786319d172969c4a26a0583dd225a84b7`.
+- Limite : cette analyse ne joint pas les enregistrements Level 1 et ne certifie pas la véracité des relations déclarées.
