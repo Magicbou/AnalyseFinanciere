@@ -51,12 +51,19 @@ describe("GLEIF fund relationship model", () => {
 
   it("preserves and flags unknown source status values instead of coercing them", () => {
     const record = { ...base, relationshipStatus: "FUTURE_STATUS", registrationStatus: "NEW_STATUS" };
-    const findings = auditGleifFundRelationship(record);
+    const findings = auditGleifFundRelationship(record, {
+      recognizedRegistrationStatuses: ["PUBLISHED", "RETIRED", "ANNULLED", "DUPLICATE"]
+    });
     expect(record.relationshipStatus).toBe("FUTURE_STATUS");
     expect(record.registrationStatus).toBe("NEW_STATUS");
     expect(findings.map(item => item.code)).toEqual(
       expect.arrayContaining(["unknown_relationship_status", "unknown_registration_status"])
     );
+  });
+
+  it("does not apply an incomplete hard-coded RegistrationStatus vocabulary", () => {
+    const record = { ...base, registrationStatus: "PENDING_ARCHIVAL" };
+    expect(auditGleifFundRelationship(record).map(item => item.code)).not.toContain("unknown_registration_status");
   });
 
   it("checks LEI syntax without rewriting the source record", () => {
