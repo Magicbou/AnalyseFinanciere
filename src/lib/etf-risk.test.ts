@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getVerifiedEtfRiskIndicator } from "./etf-risk";
+import { getCatalogSrriValue, getVerifiedEtfRiskIndicator } from "./etf-risk";
 import etfRiskRegistry from "../../data/amundi-etf-risk-verified.json";
 import insuranceRiskRegistry from "../../data/assurance-vie-uc-risk-verified.json";
 
@@ -62,6 +62,18 @@ describe("verified risk data registries", () => {
         expect(isValidIsin(String(support.isin))).toBe(true);
         expect(getVerifiedEtfRiskIndicator({ [String(support.isin)]: support }, String(support.isin))).not.toBeNull();
       }
+    }
+  });
+});
+
+describe("catalogue SRRI values", () => {
+  it("accepts only explicit integer classes from 1 to 7", () => {
+    for (let value = 1; value <= 7; value++) {
+      expect(getCatalogSrriValue(String(value))).toBe(value);
+      expect(getCatalogSrriValue(value)).toBe(value);
+    }
+    for (const value of [null, undefined, "", "0", "8", "3.5", " 4 ", "SRRI 5", "unknown", Number.NaN]) {
+      expect(getCatalogSrriValue(value)).toBeNull();
     }
   });
 });
