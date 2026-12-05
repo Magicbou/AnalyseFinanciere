@@ -251,9 +251,7 @@ def download_latest_rrcdf(session: requests.Session | None = None) -> tuple[byte
 def build_discovery() -> dict[str, Any]:
     archive_bytes, source = download_latest_rrcdf()
     with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
-        bad_entry = archive.testzip()
-        if bad_entry:
-            raise ValueError(f"Corrupt GLEIF RR-CDF ZIP entry: {bad_entry}")
+        # Reading the full XML stream below also forces ZIP CRC validation at EOF.
         xml_files = [name for name in archive.namelist() if name.lower().endswith(".xml")]
         if len(xml_files) != 1:
             raise ValueError(f"Expected exactly one RR-CDF XML entry, found {xml_files}")
