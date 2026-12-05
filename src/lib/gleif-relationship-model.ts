@@ -1,8 +1,9 @@
 /**
- * Conservative GLEIF RR-CDF relationship model.
+ * Conservative GLEIF RR-CDF fund relationship model.
  *
- * This module does not import data, resolve LEIs, or infer commercial issuers.
- * It preserves source orientation and raw status values; findings are advisory.
+ * This module validates only supplied fields. Missing Level 1 or cross-record
+ * context is reported as not verifiable; it is never treated as compliant.
+ * Raw source values and StartNode -> EndNode orientation are preserved.
  */
 export const GLEIF_FUND_RELATIONSHIP_TYPES = [
   "IS_FUND-MANAGED_BY",
@@ -12,10 +13,13 @@ export const GLEIF_FUND_RELATIONSHIP_TYPES = [
 
 export type GleifFundRelationshipType = typeof GLEIF_FUND_RELATIONSHIP_TYPES[number];
 export type GleifRelationshipStatus = "ACTIVE" | "INACTIVE" | "NULL";
-export type GleifRegistrationStatus =
-  | "PUBLISHED" | "RETIRED" | "LAPSED" | "ANNULLED" | "DUPLICATE"
-  | "PENDING_TRANSFER" | "PENDING_ARCHIVAL" | "PENDING"
-  | (string & {});
+export type GleifRegistrationStatus = string;
+
+export type GleifPeriod = {
+  periodType: string;
+  startDate?: string | null;
+  endDate?: string | null;
+};
 
 export type GleifRelationshipRecord = {
   /** RR-CDF StartNode: never reverse this direction. */
@@ -25,8 +29,13 @@ export type GleifRelationshipRecord = {
   relationshipType: string;
   /** Raw source value, including null and unknown future values. */
   relationshipStatus: string | null;
-  /** Raw source value; deliberately independent from relationshipStatus. */
+  /** Raw source value; deliberately distinct from relationshipStatus. */
   registrationStatus: string | null;
+  /** RR-CDF ValidationSources, when present in the source. */
+  validationSources?: string | null;
+  /** All source periods; do not flatten ACCOUNTING/DOCUMENT_FILING periods. */
+  periods?: readonly GleifPeriod[];
+  /** Legacy convenience fields; used only when periods are not supplied. */
   startDate?: string | null;
   endDate?: string | null;
   source: {
@@ -38,102 +47,205 @@ export type GleifRelationshipRecord = {
   };
 };
 
-export type GleifFindingCode =
-  | "unsupported_relationship_type"
-  | "invalid_start_lei"
-  | "invalid_end_lei"
-  | "unknown_relationship_status"
-  | "unknown_registration_status"
-  | "published_not_active"
-  | "retired_not_inactive"
-  | "inactive_registration_mismatch"
-  | "cancelled_registration"
-  | "active_missing_start_date"
-  | "active_has_end_date";
+export type GleifNodeContext = {
+  lei: string;
+  entityCategory?: string | null;
+  entityStatus?: string | null;
+  registrationStatus?: string | null;
+  entityCreationDate?: string | null;
+  entityLegalFormCode?: string | null;
+  jurisdiction?: string | null;
+};
 
+export type GleifAuditContext = {
+  /** Level 1 context for the declaring StartNode. */
+  startNode?: GleifNodeContext | null;
+  /** Level 1 context for the target EndNode. */
+  endNode?: GleifNodeContext | null;
+  /** Versioned vocabulary supplied by the caller, never guessed here. */
+  recognizedRegistrationStatuses?: readonly string[];
+  /** GLEIF rule-set identifier/date used for this evaluation. */
+  ruleSetVersion?: string;
+};
+
+export type GleifFindingCode =
+  | "unsupported_relationship_type" | "invalid_start_lei" | "invalid_end_lei"
+  | "unknown_relationship_status" | "unknown_registration_status"
+  | "published_not_active" | "retired_not_inactive" | "inactive_registration_mismatch"
+  | "cancelled_registration" | "duplicate_or_annulled_not_null"
+  | "published_pending_validation_sources" | "null_published_context_unverified"
+  | "null_status_context_mismatch" | "missing_relationship_period"
+  | "multiple_relationship_periods" | "active_missing_start_date" | "active_has_end_date"
+  | "retired_missing_period_end_date" | "fund_accounting_period_present"
+  | "invalid_source_sha256" | "invalid_source_timestamp" | "invalid_source_url"
+  | "start_node_context_unverified" | "start_node_not_fund"
+  | "end_node_context_unverified" | "end_node_not_fund"
+  | "manager_node_category_review";
+
+export type GleifFindingOutcome = "issue" | "review" | "not_verifiable";
 export type GleifFinding = {
   code: GleifFindingCode;
-  outcome: "issue" | "review";
+  outcome: GleifFindingOutcome;
   message: string;
 };
 
 const LEI_PATTERN = /^[A-Z0-9]{18}[0-9]{2}$/;
 const RELATIONSHIP_STATUSES = new Set(["ACTIVE", "INACTIVE", "NULL"]);
+const RELATIONSHIP_PERIOD = "RELATIONSHIP_PERIOD";
+const ACCOUNTING_PERIOD = "ACCOUNTING_PERIOD";
+const FUND_TYPES = GLEIF_FUND_RELATIONSHIP_TYPES as readonly string[];
 
-/** Returns a normalized LEI only when its 20-character syntax is valid. */
 export function normalizeGleifLei(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toUpperCase();
   return LEI_PATTERN.test(normalized) ? normalized : null;
 }
 
+function isValidTimestamp(value: string): boolean {
+  return Number.isFinite(Date.parse(value));
+}
+
+function normalized(value: string | null | undefined): string | null {
+  return value?.trim().toUpperCase() ?? null;
+}
+
 /**
- * Evaluate only checks supported by the relationship record itself.
- * Context-dependent GLEIF rules (fund formation, Level 1 node category,
- * jurisdiction, Managing LOU and cross-record cardinality) are not guessed.
+ * Apply record-local checks and only those contextual checks for which Level 1
+ * data was explicitly supplied. This is not a full GLEIF certification engine.
  */
 export function auditGleifFundRelationship(
   record: GleifRelationshipRecord,
-  options: { recognizedRegistrationStatuses?: readonly string[] } = {}
+  context: GleifAuditContext = {}
 ): GleifFinding[] {
   const findings: GleifFinding[] = [];
-  const add = (code: GleifFindingCode, outcome: GleifFinding["outcome"], message: string) =>
+  const add = (code: GleifFindingCode, outcome: GleifFindingOutcome, message: string) =>
     findings.push({ code, outcome, message });
 
-  if (!(GLEIF_FUND_RELATIONSHIP_TYPES as readonly string[]).includes(record.relationshipType)) {
+  if (!FUND_TYPES.includes(record.relationshipType)) {
     add("unsupported_relationship_type", "review", "Relationship type is outside the three fund relationships covered by this model.");
   }
-  if (!normalizeGleifLei(record.startNodeLei)) {
-    add("invalid_start_lei", "issue", "StartNode LEI does not match the 20-character LEI syntax.");
+  if (!normalizeGleifLei(record.startNodeLei)) add("invalid_start_lei", "issue", "StartNode LEI does not match the 20-character LEI syntax.");
+  if (!normalizeGleifLei(record.endNodeLei)) add("invalid_end_lei", "issue", "EndNode LEI does not match the 20-character LEI syntax.");
+
+  const rs = normalized(record.relationshipStatus);
+  const reg = normalized(record.registrationStatus);
+  const validationSources = normalized(record.validationSources);
+
+  if (rs !== null && !RELATIONSHIP_STATUSES.has(rs)) {
+    add("unknown_relationship_status", "review", "Unknown RelationshipStatus is preserved; review against the versioned GLEIF rules.");
   }
-  if (!normalizeGleifLei(record.endNodeLei)) {
-    add("invalid_end_lei", "issue", "EndNode LEI does not match the 20-character LEI syntax.");
+  if (reg !== null && context.recognizedRegistrationStatuses && !context.recognizedRegistrationStatuses.includes(reg)) {
+    add("unknown_registration_status", "review", "RegistrationStatus is outside the caller-supplied versioned vocabulary; raw value is preserved.");
   }
 
-  const relationshipStatus = record.relationshipStatus?.trim().toUpperCase() ?? null;
-  const registrationStatus = record.registrationStatus?.trim().toUpperCase() ?? null;
-
-  if (relationshipStatus !== null && !RELATIONSHIP_STATUSES.has(relationshipStatus)) {
-    add("unknown_relationship_status", "review", "Unknown RelationshipStatus is preserved and requires rule-version review.");
+  if (reg === "PUBLISHED" && rs !== "ACTIVE" && rs !== "NULL") {
+    add("published_not_active", "issue", "PUBLISHED normally requires ACTIVE; only the contextual fund-formation exception may use NULL.");
   }
-  if (registrationStatus !== null && options.recognizedRegistrationStatuses
-    && !options.recognizedRegistrationStatuses.includes(registrationStatus)) {
-    add("unknown_registration_status", "review", "RegistrationStatus is not in the caller-supplied, versioned status vocabulary; the raw value is preserved.");
+  if (reg === "PUBLISHED" && validationSources === "PENDING") {
+    add("published_pending_validation_sources", "issue", "PUBLISHED is inconsistent with ValidationSources=PENDING under the documented transition rule.");
   }
-
-  if (registrationStatus === "PUBLISHED" && relationshipStatus !== "ACTIVE" && relationshipStatus !== "NULL") {
-    add("published_not_active", "issue", "PUBLISHED normally requires ACTIVE; NULL is retained for contextual fund-formation checks.");
+  if (reg === "RETIRED" && rs !== "INACTIVE") {
+    add("retired_not_inactive", "issue", "RETIRED requires RelationshipStatus=INACTIVE.");
   }
-  if (registrationStatus === "RETIRED" && relationshipStatus !== "INACTIVE") {
-    add("retired_not_inactive", "issue", "RETIRED requires INACTIVE under the applicable transition rule.");
+  if (rs === "INACTIVE" && !["RETIRED", "PENDING_TRANSFER", "PENDING_ARCHIVAL"].includes(reg ?? "")) {
+    add("inactive_registration_mismatch", "issue", "INACTIVE requires RETIRED, PENDING_TRANSFER or PENDING_ARCHIVAL under the applicable transition rule.");
   }
-  if (relationshipStatus === "INACTIVE"
-    && !["RETIRED", "PENDING_TRANSFER", "PENDING_ARCHIVAL"].includes(registrationStatus ?? "")) {
-    add("inactive_registration_mismatch", "issue", "INACTIVE requires an allowed retirement or pending-transition registration status.");
-  }
-  if (registrationStatus === "CANCELLED") {
-    add("cancelled_registration", "issue", "CANCELLED must not be published as a relationship registration status.");
+  if (reg === "CANCELLED") add("cancelled_registration", "issue", "CANCELLED must not be published as a relationship registration status.");
+  if (["DUPLICATE", "ANNULLED"].includes(reg ?? "") && rs !== "NULL") {
+    add("duplicate_or_annulled_not_null", "issue", "DUPLICATE and ANNULLED require RelationshipStatus=NULL (GLEIF C000331).");
   }
 
-  if (relationshipStatus === "ACTIVE" && !record.startDate) {
-    add("active_missing_start_date", "issue", "An ACTIVE fund relationship requires a RELATIONSHIP_PERIOD StartDate.");
+  if (rs === "NULL" && reg === "PUBLISHED") {
+    const node = context.startNode;
+    if (!node) {
+      add("null_published_context_unverified", "not_verifiable", "NULL/PUBLISHED is only a possible fund-formation exception; StartNode Level 1 context is missing (C000326/C000472).");
+    } else if (normalized(node.entityCategory) !== "FUND"
+      || normalized(node.entityStatus) !== "NULL"
+      || Boolean(node.entityCreationDate)) {
+      add("null_status_context_mismatch", "issue", "NULL/PUBLISHED fund-formation exception requires StartNode category FUND, EntityStatus=NULL and no EntityCreationDate (C000326/C000356/C000472).");
+    }
   }
-  if (relationshipStatus === "ACTIVE" && record.endDate) {
-    add("active_has_end_date", "issue", "An ACTIVE fund relationship must not have a RELATIONSHIP_PERIOD EndDate.");
+
+  const periods = record.periods;
+  if (periods) {
+    const relationshipPeriods = periods.filter(p => normalized(p.periodType) === RELATIONSHIP_PERIOD);
+    if (relationshipPeriods.length === 0 && !["ANNULLED", "DUPLICATE", "PENDING_TRANSFER", "PENDING_ARCHIVAL"].includes(reg ?? "")) {
+      add("missing_relationship_period", "issue", "No RELATIONSHIP_PERIOD supplied for this applicable relationship record.");
+    }
+    if (relationshipPeriods.length > 1) {
+      add("multiple_relationship_periods", "issue", "Exactly one RELATIONSHIP_PERIOD is permitted per Relationship Record (C000353).");
+    }
+    if (periods.some(p => normalized(p.periodType) === ACCOUNTING_PERIOD)) {
+      add("fund_accounting_period_present", "issue", "ACCOUNTING_PERIOD is prohibited for the three fund relationship types (C000365).");
+    }
+    const period = relationshipPeriods[0];
+    const startDate = period?.startDate ?? null;
+    const endDate = period?.endDate ?? null;
+    if (rs === "ACTIVE" && !startDate) add("active_missing_start_date", "issue", "ACTIVE relationship requires RELATIONSHIP_PERIOD StartDate.");
+    if (rs === "ACTIVE" && endDate) add("active_has_end_date", "issue", "ACTIVE relationship must not have RELATIONSHIP_PERIOD EndDate.");
+    if (reg === "RETIRED" && (!startDate || !endDate)) {
+      add("retired_missing_period_end_date", "issue", "RETIRED relationship requires RELATIONSHIP_PERIOD StartDate and EndDate (C000252).");
+    }
+  } else {
+    add("missing_relationship_period", "not_verifiable", "Period details were not supplied; cardinality, PeriodType and date rules cannot be evaluated.");
+    if (rs === "ACTIVE" && !record.startDate) add("active_missing_start_date", "not_verifiable", "ACTIVE period StartDate cannot be checked without period data.");
+    if (rs === "ACTIVE" && record.endDate) add("active_has_end_date", "issue", "ACTIVE relationship has an EndDate in the supplied legacy fields.");
+    if (reg === "RETIRED") add("retired_missing_period_end_date", "not_verifiable", "RETIRED period StartDate/EndDate cannot be checked without period data.");
+  }
+
+  if (!/^[a-f0-9]{64}$/i.test(record.source.sha256)) {
+    add("invalid_source_sha256", "issue", "Source SHA-256 must contain exactly 64 hexadecimal characters; format validation does not verify the digest.");
+  }
+  if (!isValidTimestamp(record.source.contentDate) || !isValidTimestamp(record.source.retrievedAt)) {
+    add("invalid_source_timestamp", "issue", "Source content/retrieval timestamps must be valid parseable dates.");
+  }
+  try {
+    const url = new URL(record.source.sourceUrl);
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("scheme");
+  } catch {
+    add("invalid_source_url", "issue", "Source URL must be a valid HTTP(S) URL.");
+  }
+
+  // Level 1 category checks: never count missing context as a pass.
+  if (FUND_TYPES.includes(record.relationshipType)) {
+    if (!context.startNode) {
+      add("start_node_context_unverified", "not_verifiable", "StartNode Level 1 category is unavailable; C000332 cannot be evaluated.");
+    } else if (normalized(context.startNode.entityCategory) !== "FUND") {
+      add("start_node_not_fund", "issue", "StartNode declaring a fund relationship must be category FUND (C000332).");
+    }
+
+    if (record.relationshipType === "IS_SUBFUND_OF" || record.relationshipType === "IS_FEEDER_TO") {
+      if (!context.endNode) {
+        add("end_node_context_unverified", "not_verifiable", "EndNode Level 1 category is unavailable; C000382 cannot be evaluated.");
+      } else if (normalized(context.endNode.entityCategory) !== "FUND") {
+        add("end_node_not_fund", "issue", "EndNode of IS_SUBFUND_OF/IS_FEEDER_TO must be category FUND (C000382).");
+      }
+    } else if (context.endNode && normalized(context.endNode.entityCategory) === "FUND") {
+      add("manager_node_category_review", "review", "A FUND manager requires cross-record IS_SUBFUND_OF checks (C000384/C000385); category alone cannot establish compliance.");
+    }
   }
 
   return findings;
 }
 
-/** Exact source-oriented identity; status and dates are intentionally not collapsed. */
+/**
+ * Collision-safe deterministic identity for this application's exact record
+ * representation. This is NOT the GLEIF C000301 duplicate key or a source
+ * fingerprint; do not use it to certify uniqueness across GLEIF records.
+ */
 export function gleifRelationshipIdentity(record: GleifRelationshipRecord): string {
-  return [
+  return JSON.stringify([
     record.startNodeLei.trim().toUpperCase(),
     record.relationshipType,
     record.endNodeLei.trim().toUpperCase(),
-    record.startDate ?? "",
-    record.endDate ?? "",
-    record.relationshipStatus ?? "",
-    record.registrationStatus ?? ""
-  ].join("|");
+    record.relationshipStatus,
+    record.registrationStatus,
+    record.validationSources ?? null,
+    (record.periods ?? []).map(p => [p.periodType, p.startDate ?? null, p.endDate ?? null]),
+    record.startDate ?? null,
+    record.endDate ?? null,
+    record.source.fileName,
+    record.source.contentDate,
+    record.source.sha256.toLowerCase()
+  ]);
 }
