@@ -209,7 +209,7 @@ Le CFI `CE` doit être contrôlé sur les données brutes et les versions de cla
 
 ### Décision
 
-- **Piste retenue comme référentiel transversal de découverte**, sous réserve de tester la récupération effective des archives ZIP/XML, le volume, la fraîcheur, les champs disponibles et le traitement des corrections.
+- **Piste confirmée comme référentiel transversal de découverte** : archive ZIP/XML du 5 décembre téléchargée et analysée, champs ISIN/CFI/LEI/MIC extraits et LEI rapprochés avec GLEIF. La validation des fichiers delta quotidiens, de la continuité historique et des règles de correction reste à réaliser avant industrialisation.
 - **Test de récupération réalisé le 2026-12-05** depuis GitHub Actions : téléchargement réussi de `FULINS_C_20261205_01of01.zip` (publication ESMA du 5 décembre 2026), archive ZIP de 3 794 174 octets, XML parsé.
 - **Résultats du fichier complet** : 155 555 enregistrements de référence toutes catégories ; 113 367 enregistrements CFI commençant par `CE` ; 8 281 ISIN distincts ; 113 367 couples ISIN/MIC distincts ; 90 codes MIC distincts.
 - **Rapprochement GLEIF effectué** via l'API publique par lots de 200 : 5 817 LEI distincts présents dans le champ `Issr`, 5 817 résolus dans GLEIF, 0 sans correspondance. Les données GLEIF sont sous CC0 selon les conditions officielles : https://www.gleif.org/en/meta/lei-data-terms-of-use.
@@ -224,9 +224,9 @@ Le CFI `CE` doit être contrôlé sur les données brutes et les versions de cla
 
 ### Ordre d'exécution actualisé
 
-1. Tester l'API Solr FIRDS pour lister les fichiers complets les plus récents, récupérer une archive CFI `C`, vérifier son empreinte, son XML et son schéma.
-2. Extraire uniquement les instruments dont le CFI confirme le groupe ETF ; compter les ISIN uniques et les couples ISIN/MIC, sans confondre les deux.
-3. Déterminer le champ LEI de l'émetteur et la méthode de rattachement à une raison sociale fiable ; garder les cas non résolus en anomalie, jamais en rapprochement approximatif.
+1. **Réalisé** — interroger l'API Solr FIRDS, récupérer l'archive complète CFI `C` du 5 décembre, vérifier son ouverture ZIP et parser le XML.
+2. **Réalisé** — filtrer le groupe CFI `CE`, compter les ISIN uniques et les couples ISIN/MIC séparément.
+3. **Réalisé techniquement** — extraire le LEI du champ `Issr` et rapprocher les 5 817 identifiants avec GLEIF ; la qualification des opérateurs de marché et le regroupement des entités par marque restent à faire.
 4. Constituer un inventaire d'émetteurs et leur couverture observée dans FIRDS, avec date de référence, nombre d'ISIN uniques, nombre de listings et statut de source.
 5. Pour chaque émetteur, chercher ensuite son catalogue officiel et ses conditions de réutilisation. Ne créer un connecteur de catalogue que si les droits, le périmètre et la récupération sont validés.
 6. Ajouter les nouveaux connecteurs sur branches isolées, avec tests de parsing, ISIN, dédoublonnage, provenance et non-régression globale.
