@@ -15,6 +15,7 @@ import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
 import { auditHistoricalCloseSeries, auditTrailingReturns, calculateTrailingReturns } from "./lib/trailing-returns";
 import { extractOfficialPerformancePct, normalizeOfficialPerformancePct } from "./lib/official-performance";
+import { resolveAmundiOfficialPerformances } from "./lib/amundi-performance";
 
 
 
@@ -549,67 +550,46 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     });
 
     let uniqueProducts = [...new Map(mapped.map(product => [product.isin, product])).values()];
+    // Always reconcile displayed Amundi performance with the complete public ETF finder.
+    // MAPI metrics can be present yet disagree with the values exposed on Amundi's finder.
+    let publicPerformanceStatus: "ok" | "unavailable" = "unavailable";
     let publicPerformanceCoverage = 0;
-    let publicPerformanceStatus: "ok" | "unavailable" | "not_needed" = "not_needed";
-    if (uniqueProducts.some(product => product.performance1y === null || product.performance3y === null
-      || product.performance5y === null || product.performance10y === null)) {
-      try {
-        // The live UI uses this Worker route, not the standalone Pages Function.
-        // Reuse the official public finder parser here so its published 1/3/5/10y
-        // values actually reach the catalogue displayed to the user.
-        const publicResponse = await getAmundiPublicCatalog({
-          request: new Request("https://investpilot.internal/api/catalog/amundi")
-        });
-        if (publicResponse.ok) {
-          const publicPayload = await publicResponse.json() as {
-            status?: string;
-            products?: Array<{
-              isin: string;
-              performanceYtd?: string | null;
-              performance1y?: string | null;
-              performance3y?: string | null;
-              performance5y?: string | null;
-              performance10y?: string | null;
-            }>;
-          };
-          if (publicPayload.status === "ok" && Array.isArray(publicPayload.products)) {
-            const publishedByIsin = new Map(publicPayload.products.map(product => [product.isin.toUpperCase(), product]));
-            uniqueProducts = uniqueProducts.map(product => {
-              const published = publishedByIsin.get(product.isin.toUpperCase());
-              if (!published) return product;
-              const fromFinder = (value: string | null | undefined): string | null => {
-                const normalized = normalizeOfficialPerformancePct(value, null);
-                return normalized === null ? null : String(normalized);
-              };
-              const performanceYtd = fromFinder(published.performanceYtd);
-              const performance1y = fromFinder(published.performance1y);
-              const performance3y = fromFinder(published.performance3y);
-              const performance5y = fromFinder(published.performance5y);
-              const performance10y = fromFinder(published.performance10y);
-              return {
-                ...product,
-                performanceYtd: performanceYtd ?? product.performanceYtd,
-                performance1y: performance1y ?? product.performance1y,
-                performance3y: performance3y ?? product.performance3y,
-                performance5y: performance5y ?? product.performance5y,
-                performance10y: performance10y ?? product.performance10y
-              };
-            });
-            publicPerformanceCoverage = uniqueProducts.filter(product =>
-              product.performance1y !== null || product.performance3y !== null
-              || product.performance5y !== null || product.performance10y !== null
-            ).length;
-            publicPerformanceStatus = "ok";
-          } else {
-            publicPerformanceStatus = "unavailable";
-          }
-        } else {
-          publicPerformanceStatus = "unavailable";
-        }
-      } catch {
-        // Keep verified MAPI values; missing public-finder values remain null.
-        publicPerformanceStatus = "unavailable";
+    let publicPerformanceSourceTotal: number | null = null;
+    try {
+      const publicResponse = await getAmundiPublicCatalog({
+        request: new Request("https://investpilot.internal/api/catalog/amundi")
+      });
+      if (publicResponse.ok) {
+        const publicPayload = await publicResponse.json() as {
+          status?: string;
+          completeness?: string | null;
+          sourceTotal?: number | null;
+          productCount?: number | null;
+          failedPageCount?: number | null;
+          paginationTruncated?: boolean | null;
+          products?: Array<{
+            isin: string;
+            performanceYtd?: string | null;
+            performance1y?: string | null;
+            performance3y?: string | null;
+            performance5y?: string | null;
+            performance10y?: string | null;
+          }>;
+        };
+        const resolved = resolveAmundiOfficialPerformances(uniqueProducts, publicPayload);
+        uniqueProducts = resolved.products;
+        publicPerformanceStatus = resolved.status;
+        publicPerformanceCoverage = resolved.coverage;
+        publicPerformanceSourceTotal = resolved.sourceTotal;
+      } else {
+        uniqueProducts = resolveAmundiOfficialPerformances(uniqueProducts, {}).products;
       }
+    } catch {
+      // No MAPI fallback: unavailable or incomplete public finder means no issuer performance is certified.
+      uniqueProducts = resolveAmundiOfficialPerformances(uniqueProducts, {}).products;
+      publicPerformanceStatus = "unavailable";
+      publicPerformanceCoverage = 0;
+      publicPerformanceSourceTotal = null;
     }
     const missingIsinCount = visibleProducts.filter(product => {
       const isin = asText(product.characteristics?.ISIN).toUpperCase();
@@ -669,7 +649,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         missingNameCount,
         totalDistinctListings: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
         listingsWithoutRecognizedVenue: uniqueProducts.reduce((total, product) => total + (product.listings ?? []).filter(listing => !listing.exchangePlace).length, 0),
-        performanceSource: "API MAPI Amundi, complétée par le tableau public officiel du finder lorsque des périodes sont absentes",
+        performanceSource: "Catalogue public officiel Amundi ETF Finder ; les métriques MAPI ne sont pas utilisées comme valeur de remplacement",
         publicPerformanceStatus,
         productsWithPublicPerformance: publicPerformanceCoverage,
         performanceCoverage: {
