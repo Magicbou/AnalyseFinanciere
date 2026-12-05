@@ -13,7 +13,7 @@ import { fetchWithRetry } from "./lib/retry-fetch";
 import { APP_VERSION } from "./lib/app-version";
 import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
-import { calculateTrailingReturns } from "./lib/trailing-returns";
+import { auditHistoricalCloseSeries, auditTrailingReturns, calculateTrailingReturns } from "./lib/trailing-returns";
 import { extractOfficialPerformancePct, normalizeOfficialPerformancePct } from "./lib/official-performance";
 
 
@@ -1414,6 +1414,25 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
         storage = { status: "unavailable", storedCount: 0, totalCount: points.length, latestStoredDate: null };
       }
     }
+    const seriesAudit = auditHistoricalCloseSeries(displayedPoints);
+    if (!seriesAudit.valid) {
+      return json({
+        status: "historical_data_integrity_failed", isin, ticker: verifiedTicker, symbol,
+        source: sourceUrl, retrievedAt, points: [],
+        dataQuality: { status: "rejected", issues: seriesAudit.issues },
+        message: "L’historique contient des observations invalides, dupliquées ou non chronologiques. Aucune courbe ni performance n’est publiée."
+      }, 502);
+    }
+    const trailingReturns = calculateTrailingReturns(displayedPoints);
+    const trailingAudit = auditTrailingReturns(displayedPoints, trailingReturns);
+    if (!trailingAudit.valid) {
+      return json({
+        status: "performance_integrity_failed", isin, ticker: verifiedTicker, symbol,
+        source: sourceUrl, retrievedAt, points: [],
+        dataQuality: { status: "rejected", issues: trailingAudit.issues },
+        message: "Les rendements calculés ne se réconcilient pas avec les observations exactes du graphique. Les résultats sont bloqués."
+      }, 502);
+    }
     const displayYearEnds = new Map<number, (typeof displayedPoints)[number]>();
     for (const point of displayedPoints) displayYearEnds.set(Number(point.date.slice(0,4)), point);
     const displayAnnualReturns = [...displayYearEnds.keys()].sort((a,b)=>a-b).flatMap(year => {
@@ -1432,7 +1451,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       exchangeName: result?.meta?.exchangeName ?? null,
       adjusted, from: displayedPoints[0].date, to: displayedPoints[displayedPoints.length-1].date,
       retrievedAt, points: displayedPoints, annualReturns: displayAnnualReturns,
-      trailingReturns: calculateTrailingReturns(displayedPoints),
+      trailingReturns,\n      dataQuality: { status: "validated", checkedPeriods: trailingAudit.checkedPeriods, pointCount: seriesAudit.pointCount, firstDate: seriesAudit.firstDate, lastDate: seriesAudit.lastDate, checks: ["dates ISO valides", "ordre chronologique strict", "absence de dates dupliquées", "cours positifs et finis", "rendements 1/3/5/10 ans recalculés depuis les mêmes points que le graphique"] },\n      returnBasis: adjusted ? "yahoo_adjusted_close" : "yahoo_raw_close_ex_distributions",
       verifiedListing: {
         isin, ticker: verifiedTicker, exchangePlace: verifiedExchangePlace,
         yahooSymbol: symbol, verificationSource: verifiedProduct.verificationSource, verifiedAt: retrievedAt
