@@ -50,10 +50,10 @@ describe("canonical multi-issuer adapter", () => {
 
   it("quarantines conflicting issuer claims for the same ISIN", () => {
     const records: IssuerCatalogRecord[] = [
-      { issuer: "BNP Paribas", name: "BNP Example", isin: "FR0010150458", sourceUrl, productUrl: null },
+      { issuer: "BNP Paribas", name: "BNP Example", isin: "FR0010150458", sourceUrl, productUrl: "https://issuer.example/fund" },
       { issuer: "iShares", name: "iShares Example", ticker: null, isin: "FR0010150458",
         baseCurrency: null, terPct: null, assetsUnderManagement: null, aumDate: null,
-        sourceUrl, productUrl: null }
+        sourceUrl, productUrl: "https://issuer.example/fund" }
     ];
     const result = canonicalizeIssuerCatalogRecords(records, retrievedAt);
     expect(result.products).toHaveLength(1);
@@ -65,10 +65,10 @@ describe("canonical multi-issuer adapter", () => {
     const records: IssuerCatalogRecord[] = [
       { issuer: "iShares", name: "iShares Core S&P 500 UCITS ETF", ticker: "CSPX",
         isin: "IE00B5BMR087", baseCurrency: "USD", terPct: 0.07,
-        assetsUnderManagement: null, aumDate: null, sourceUrl, productUrl: null },
+        assetsUnderManagement: null, aumDate: null, sourceUrl, productUrl: "https://issuer.example/fund" },
       { issuer: "iShares", name: "iShares Core S&P 500 UCITS ETF", ticker: "CSPX",
         isin: "IE00B5BMR087", baseCurrency: "USD", terPct: 0.07,
-        assetsUnderManagement: null, aumDate: null, sourceUrl, productUrl: null }
+        assetsUnderManagement: null, aumDate: null, sourceUrl, productUrl: "https://issuer.example/fund" }
     ];
     const result = canonicalizeIssuerCatalogRecords(records, retrievedAt);
     expect(result.products).toHaveLength(1);
@@ -78,12 +78,27 @@ describe("canonical multi-issuer adapter", () => {
 
   it("quarantines invalid ISINs and rejects non-HTTPS provenance", () => {
     const records: IssuerCatalogRecord[] = [
-      { issuer: "BNP Paribas", name: "Invalid", isin: "FR0000000000", sourceUrl, productUrl: null },
-      { issuer: "BNP Paribas", name: "No provenance", isin: "FR0010150458", sourceUrl: "http://issuer.example/catalogue", productUrl: null }
+      { issuer: "BNP Paribas", name: "Invalid", isin: "FR0000000000", sourceUrl, productUrl: "https://issuer.example/fund" },
+      { issuer: "BNP Paribas", name: "No provenance", isin: "FR0010150458", sourceUrl: "http://issuer.example/catalogue", productUrl: "https://issuer.example/fund" }
     ];
     const result = canonicalizeIssuerCatalogRecords(records, retrievedAt);
     expect(result.products).toEqual([]);
     expect(result.quarantined.map(item => item.reason)).toEqual(["invalid_isin", "invalid_source_url"]);
+  });
+
+
+  it("quarantines contradictory TER claims instead of silently keeping the first value", () => {
+    const records: IssuerCatalogRecord[] = [
+      { issuer: "iShares", name: "iShares Example", ticker: null, isin: "IE00B5BMR087",
+        baseCurrency: null, terPct: 0.07, assetsUnderManagement: null, aumDate: null,
+        sourceUrl, productUrl: null },
+      { issuer: "iShares", name: "iShares Example", ticker: null, isin: "IE00B5BMR087",
+        baseCurrency: null, terPct: 0.12, assetsUnderManagement: null, aumDate: null,
+        sourceUrl, productUrl: null }
+    ];
+    const result = canonicalizeIssuerCatalogRecords(records, retrievedAt);
+    expect(result.products[0].ongoingChargesPct).toBe(0.07);
+    expect(result.quarantined).toMatchObject([{ reason: "conflicting_product_attributes" }]);
   });
 
   it("requires a parseable retrieval timestamp", () => {
