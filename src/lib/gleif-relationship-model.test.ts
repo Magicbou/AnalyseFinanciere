@@ -30,8 +30,8 @@ const validContext: GleifAuditContext = {
   startNode: { lei: base.startNodeLei, entityCategory: "FUND", entityStatus: "ACTIVE" },
   endNode: { lei: base.endNodeLei, entityCategory: "GENERAL", entityStatus: "ACTIVE" },
   recognizedRegistrationStatuses: [
-    "PUBLISHED", "RETIRED", "LAPSED", "ANNULLED", "DUPLICATE",
-    "PENDING_TRANSFER", "PENDING_ARCHIVAL"
+    "PENDING_VALIDATION", "PUBLISHED", "RETIRED", "LAPSED", "ANNULLED", "DUPLICATE",
+    "TRANSFERRED", "PENDING_TRANSFER", "PENDING_ARCHIVAL"
   ],
   ruleSetVersion: "GLEIF-STVR-2.8.6"
 };
@@ -92,6 +92,19 @@ describe("GLEIF fund relationship model", () => {
       ...formation,
       startNode: { ...formation.startNode!, entityCreationDate: "2020-01-01" }
     })).toContain("null_status_context_mismatch");
+  });
+
+  it("rejects PENDING_VALIDATION in a published file and NULL outside allowed states", () => {
+    expect(codes({ ...base, registrationStatus: "PENDING_VALIDATION" }))
+      .toContain("pending_validation_in_published_file");
+    for (const registrationStatus of ["LAPSED", "RETIRED", "PENDING_TRANSFER", "PENDING_ARCHIVAL", "TRANSFERRED"]) {
+      expect(codes({ ...base, relationshipStatus: "NULL", registrationStatus }))
+        .toContain("null_status_registration_mismatch");
+    }
+    for (const registrationStatus of ["DUPLICATE", "ANNULLED"]) {
+      expect(codes({ ...base, relationshipStatus: "NULL", registrationStatus }))
+        .not.toContain("null_status_registration_mismatch");
+    }
   });
 
   it("flags PUBLISHED with ValidationSources=PENDING", () => {
