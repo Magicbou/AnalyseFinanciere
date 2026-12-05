@@ -5,6 +5,10 @@ on:
     branches: [audit/bnp-catalogue-complet]
     paths:
       - .github/workflows/gleif-rrcdf-probe.yml
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/workflows/gleif-rrcdf-probe.yml
   workflow_dispatch:
 
 permissions:
