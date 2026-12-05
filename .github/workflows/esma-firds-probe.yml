@@ -52,9 +52,10 @@ jobs:
                       cfi_counts[cfi]=cfi_counts.get(cfi,0)+1
                   if cfi.startswith("CE"):
                       etf_records+=1
-                      isin=(values(record,"Id") or [""])[0]
+                      ids=values(record,"Id")
+                      isin=ids[0] if ids else ""
+                      mic=ids[1] if len(ids)>1 else ""
                       issuer=(values(record,"Issr") or [""])[0]
-                      mic=(values(record,"MktIdCd") or values(record,"RlvntTradgVn") or [""])[0]
                       if isin: isin_values.add(isin)
                       if issuer: issuer_values.add(issuer)
                       else: issuer_missing+=1
