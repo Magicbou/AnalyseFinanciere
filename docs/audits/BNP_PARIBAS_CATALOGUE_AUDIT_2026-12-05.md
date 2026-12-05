@@ -114,3 +114,14 @@ Commit contrôlé : `380fe3a24ab7dffe3f530257972a0bf92cb27595`.
 - **InvestPilot CI** : succès. Installation reproductible, audit npm (seuil high), typecheck, tests, build et smoke tests du Worker Cloudflare et des assets statiques.
 - Aucun avis de revue humaine n'est enregistré sur la PR à cet instant.
 - La PR reste en brouillon et non fusionnée ; les gates verts valident le patch documentaire et l'état technique, pas l'exhaustivité ni les droits de réutilisation du catalogue.
+
+
+## Vérification CI sur la tête PR #144 — 2026-12-05 13:01 UTC
+
+Commit contrôlé : `2e22c90b32ba11933d0adcca567154f6a53e8866`.
+
+- **InvestPilot CI** (run 47522605061) : succès. Installation reproductible, audit npm au seuil high, typecheck, tests, build et smoke tests du Worker Cloudflare et des assets statiques.
+- **Independent Regression Gate** (run 47522605048) : succès. Vérification version/lockfile, règle d'incrément de version, audit indépendant des vulnérabilités, TypeScript, tests complets, build de production et contrôle du patch.
+- Tous les steps des deux jobs sont terminés avec la conclusion `success`.
+- Ces contrôles s'appliquent exactement au commit indiqué. Ils ne constituent pas une revue humaine, une analyse SonarQube ni une certification du contenu du catalogue BNP.
+- La PR reste en brouillon, non fusionnée et isolée de `develop`. Aucun déploiement n'a été lancé.
