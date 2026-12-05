@@ -1232,7 +1232,7 @@ function App() {
           <span className="eligibility-tabs-label">ENVELOPPE</span>
           <button type="button" className={eligibilityFilter==="all"?"active":""} onClick={()=>setEligibilityFilter("all")}>Tous les ETF</button>
           <button type="button" className={eligibilityFilter==="assurance-vie"?"active":""} onClick={()=>setEligibilityFilter("assurance-vie")}>Assurance-vie ({assuranceVieEligibleCount})</button>
-          <button type="button" className={eligibilityFilter==="pea"?"active":""} onClick={()=>setEligibilityFilter("pea")}>PEA ({peaEligibleCount})</button>
+          <button type="button" className={eligibilityFilter==="pea"?"active":""} onClick={()=>{setIssuerFilter("Amundi");setEligibilityFilter("pea");setSearch("");setFilters(emptyFilters);setSrriFilter("Toutes");}}>PEA ({peaEligibleCount})</button>
           <button type="button" className={eligibilityFilter==="both"?"active":""} onClick={()=>setEligibilityFilter("both")}>Les deux</button>
           <button type="button" className={eligibilityFilter==="cto-only"?"active":""} onClick={()=>setEligibilityFilter("cto-only")} disabled={!amundiAvEvidenceComplete||!peaEvidenceComplete}>CTO uniquement ({ctoOnlyCount})</button>
         </div>
