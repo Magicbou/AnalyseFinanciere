@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gleif-rrcdf-probe
+  group: gleif-rrcdf-probe-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
