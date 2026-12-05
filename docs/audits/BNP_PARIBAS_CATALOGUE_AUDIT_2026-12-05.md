@@ -158,3 +158,26 @@ La tête exacte de la PR est le commit `2e22c90b32ba11933d0adcca567154f6a53e8866
 - Independent Regression Gate : run 47522605048, succès ; chaque étape du job `Independent regression audit` est terminée avec succès.
 - Il s'agit de contrôles automatisés indépendants exécutés par deux workflows distincts. Aucun reviewer humain n'est enregistré sur la PR et aucune analyse SonarQube n'est attestée.
 - La PR reste en brouillon et non fusionnée. Aucun déploiement n'a été exécuté.
+
+
+## Nouvelles pistes documentaires — 2026-12-05 13:05 UTC
+
+Recherche complémentaire dans les ressources officielles BNP Paribas AM :
+
+- Le moteur de recherche indexe plusieurs éditions du document « BNP PARIBAS EASY — ETF FUNDS RANGE », dont une édition passive datée du 31 mars 2026 et une édition plus récente d'août 2026, ainsi qu'une édition active. Ces documents portent explicitement la mention « For professional investors - Do not disclose to external third parties ».
+- En conséquence, aucune donnée extraite de ces documents (ISIN, ticker, frais, encours, tableaux ou listes) n'est reprise dans ce dépôt public ni destinée à alimenter l'application. La qualité d'investisseur professionnel de l'utilisateur ne transforme pas ces documents en sources librement redistribuables. Ils sont exclus du pipeline de données publiables.
+- Des fiches individuelles BNP Paribas AM sont indexées publiquement pour certains ISIN. Elles peuvent servir de corroboration ponctuelle des champs publiés sur une fiche donnée, mais elles ne constituent pas une preuve d'exhaustivité du catalogue et ne permettent pas de mesurer seules la couverture totale.
+- Le Fund Explorer reste derrière un parcours de choix du pays/type d'investisseur et d'acceptation des conditions. Aucun automatisme ne doit simuler une validation ou contourner ces contrôles.
+- La page marketing française « Notre sélection d'ETF » ne présente que huit produits sélectionnés et renvoie à des exports PDF/XLS. Elle n'est pas le catalogue complet.
+- Les statistiques affichées sur les pages de stratégie varient selon l'édition et la date de référence. Les chiffres de stratégies et d'encours ne sont pas utilisés comme dénominateur d'ISIN.
+
+Conséquence : la voie d'intégration reste conditionnée à une source dont les droits autorisent explicitement l'extraction, le stockage et la redistribution des données. À défaut, le connecteur reste partiel ; les fiches publiques ne seront utilisées qu'en enrichissement ponctuel, avec URL et date par champ.
+
+## CI — tête exacte de la PR #144 — 2026-12-05 13:05 UTC
+
+Commit contrôlé : `7b57dc48d62a769f1204805fcf0304d3c69fb2f1`.
+
+- **Independent Regression Gate** (run 47522785315) : succès complet, y compris audit indépendant des dépendances, TypeScript, tests, build de production et contrôles du patch.
+- **InvestPilot CI** (run 47522785267) : succès complet, y compris audit npm, TypeScript, tests, build et smoke-test du Worker Cloudflare et des assets statiques.
+- Ces résultats portent sur le commit exact ci-dessus. Il s'agit d'une modification documentaire ; aucun code produit n'a été changé.
+- La PR #144 reste une PR de brouillon, non fusionnée. Aucun déploiement n'a été lancé.
