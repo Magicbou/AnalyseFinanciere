@@ -2,7 +2,6 @@ import { normalizeEsmaFirdsListings } from "./lib/esma-firds";
 import { getVerifiedEtfRiskIndicator } from "./lib/etf-risk";
 import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 import { onRequestGet as getAmundiPea } from "../functions/api/catalog/amundi-pea";
-import { onRequestGet as getAmundiPublicCatalog } from "../functions/api/catalog/amundi";
 import { onRequestGet as getAmundiAv } from "../functions/api/catalog/amundi-av";
 import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-paribas";
 import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
@@ -14,7 +13,7 @@ import { APP_VERSION } from "./lib/app-version";
 import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
 import { auditHistoricalCloseSeries, auditTrailingReturns, calculateTrailingReturns } from "./lib/trailing-returns";
-import { extractAmundiCumulativePerformancePct, extractOfficialPerformancePct } from "./lib/official-performance";
+import { extractAmundiCumulativePerformancePct } from "./lib/official-performance";
 
 
 
