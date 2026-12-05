@@ -49,6 +49,20 @@ Liens :
 - https://www.gleif.org/content/4_lei-data/1_access-and-use-lei-data/6_supporting-documents/GLEIF-API-Changes-Documentation.html
 - https://www.gleif.org/en/lei-data/access-and-use-lei-data/level-2-data-who-owns-whom
 
+## Validation du format sur le fichier officiel du 2026-12-05
+
+Le probe exécuté sur le fichier complet GLEIF a confirmé les éléments suivants :
+
+- URL de téléchargement datée : `https://leidata.gleif.org/api/v1/concatenated-files/rr/20261205/zip`
+- Archive : 38 505 415 octets ; SHA-256 `088c6abe2ab58ba7d9c77903845aa1f786319d172969c4a26a0583dd225a84b7`
+- Entrée XML : `20261205-gleif-concatenated-file-rr.xml`
+- Racine : `RelationshipData`, namespace `http://www.gleif.org/data/schema/rr/2016`
+- Header : `ContentDate=2026-12-05T09:00:01Z`, `FileContent=GLEIF_FULL_PUBLISHED`, `RecordCount=681748`
+- Hiérarchie réelle : `RelationshipData > RelationshipRecords > RelationshipRecord > Relationship + Registration`
+- Identifiants de nœuds : `NodeID` et `NodeIDType` ; périodes : `RelationshipPeriods/RelationshipPeriod`, avec `PeriodType`.
+
+Le premier probe avait cherché un élément nommé `Record` et n'avait pas extrait d'échantillon. Le second probe a détecté la hiérarchie réelle et a confirmé les premiers `RelationshipRecord`. Le parseur dédié cible désormais ces éléments, valide le namespace et le nombre total de lignes contre `Header.RecordCount`, et conserve les métadonnées source.
+
 ## Pipeline proposé — non encore implémenté
 
 1. Télécharger le dernier RR-CDF 2.1 depuis la page officielle GLEIF, sans figer l'identifiant quotidien du fichier.
