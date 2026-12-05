@@ -19,8 +19,14 @@ Ne pas utiliser la sélection ETF de la banque de détail comme référentiel pr
    - La page expose un filtre « ETF », une fonction « Télécharger les données », une recherche par fonds/ISIN et les champs SRI, performances YTD/1Y/3Y/5Y.
    - La page affichait 3 383 parts dans l'univers global lors du relevé. Ce nombre concerne tous les fonds et parts affichés, pas 3 383 ETF.
    - L'export et le périmètre exact des ETF doivent être vérifiés avant de définir la couverture attendue.
+   - La page officielle décrit le filtre ETF et l'export des données, mais l'univers de 3 383 parts inclut des fonds non ETF : il ne peut pas servir de dénominateur de couverture.
+   - Le Fund Explorer Suisse affiche un univers différent (3 740 parts) ; les volumes dépendent donc du pays / périmètre et ne doivent pas être mélangés.
 
-3. Sélection grand public : https://mabanque.bnpparibas/fr/epargner/fonds-investissement/investir-etf/
+3. Présentation de l'offre ETF France : https://www.bnpparibas-am.com/fr-fr/strategies-dinvestissement/etfs/
+   - La page indique une offre de 100 stratégies ETF et fonds indiciels au 30 septembre 2025, en précisant que les données AXA IM sont intégrées. Ce chiffre n'est donc pas un nombre d'ISIN BNPP AM et n'est pas directement comparable au fichier XLS.
+   - La gamme couvre des stratégies actives et passives. Le catalogue doit conserver cette distinction et ne pas assimiler fonds indiciel et ETF coté.
+
+4. Sélection grand public : https://mabanque.bnpparibas/fr/epargner/fonds-investissement/investir-etf/
    - Source utile pour vérifier certaines fiches distribuées au détail, mais manifestement non exhaustive.
 
 ## État du code existant
