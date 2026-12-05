@@ -168,6 +168,9 @@ describe("GLEIF fund relationship model", () => {
     expect(codes({ ...base, source: {
       ...base.source, contentDate: "yesterday"
     } })).toContain("invalid_source_timestamp");
+    expect(codes({ ...base, source: {
+      ...base.source, contentDate: "2026-02-31T09:00:00Z"
+    } })).toContain("invalid_source_timestamp");
   });
 
   it("validates source metadata format without claiming digest verification", () => {
