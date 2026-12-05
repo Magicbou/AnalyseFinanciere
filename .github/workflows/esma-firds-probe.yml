@@ -15,124 +15,87 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Query ESMA FIRDS register and inspect one current full file
+      - name: Query ESMA FIRDS and parse complete instrument records
         shell: bash
         run: |
           python - <<'PY'
-          import json, os, re, sys, zipfile, io
+          import json, io, zipfile, requests
           from datetime import datetime, timedelta, timezone
           from urllib.parse import urlparse
-          import requests
           from xml.etree import ElementTree as ET
 
-          base = "https://registers.esma.europa.eu/solr/esma_registers_firds_files/select"
-          now = datetime.now(timezone.utc)
-          start = (now - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
-          end = now.strftime("%Y-%m-%dT%H:%M:%SZ")
-          params = {
-              "q": "*:*",
-              "fq": f"publication_date:[{start} TO {end}]",
-              "wt": "json",
-              "rows": 1000,
-              "sort": "publication_date desc",
+          now=datetime.now(timezone.utc)
+          start=(now-timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
+          end=now.strftime("%Y-%m-%dT%H:%M:%SZ")
+          api="https://registers.esma.europa.eu/solr/esma_registers_firds_files/select"
+          params={"q":"*:*","fq":f"publication_date:[{start} TO {end}]","wt":"json","rows":1000,"sort":"publication_date desc"}
+          response=requests.get(api,params=params,timeout=60); response.raise_for_status()
+          docs=response.json().get("response",{}).get("docs",[])
+          files=[d for d in docs if str(d.get("file_name","")).startswith("FULINS_C_") and d.get("download_link")]
+          if not files: raise RuntimeError("No current full CFI-C file found")
+          doc=files[0]; link=doc["download_link"]
+          zresp=requests.get(link,timeout=180); zresp.raise_for_status()
+          zf=zipfile.ZipFile(io.BytesIO(zresp.content))
+          xml_name=next(n for n in zf.namelist() if n.lower().endswith(".xml"))
+          def local(tag): return tag.rsplit("}",1)[-1]
+          def values(node, tag):
+              return [(x.text or "").strip() for x in node.iter() if local(x.tag)==tag and (x.text or "").strip()]
+          instruments=0; etf_records=0
+          isin_values=set(); issuer_values=set(); mic_values=set(); isin_mic=set()
+          cfi_counts={}; issuer_missing=0; mic_missing=0; samples=[]
+          with zf.open(xml_name) as stream:
+              for _,record in ET.iterparse(stream,events=("end",)):
+                  if local(record.tag)!="RefData": continue
+                  instruments+=1
+                  cfi=(values(record,"ClssfctnTp") or [""])[0]
+                  if cfi:
+                      cfi_counts[cfi]=cfi_counts.get(cfi,0)+1
+                  if cfi.startswith("CE"):
+                      etf_records+=1
+                      isin=(values(record,"Id") or [""])[0]
+                      issuer=(values(record,"Issr") or [""])[0]
+                      mic=(values(record,"MktIdCd") or values(record,"RlvntTradgVn") or [""])[0]
+                      if isin: isin_values.add(isin)
+                      if issuer: issuer_values.add(issuer)
+                      else: issuer_missing+=1
+                      if mic: mic_values.add(mic)
+                      else: mic_missing+=1
+                      if isin and mic: isin_mic.add((isin,mic))
+                      if len(samples)<3:
+                          fields={}
+                          for x in record.iter():
+                              val=(x.text or "").strip()
+                              if val: fields.setdefault(local(x.tag),[]).append(val[:100])
+                          samples.append(fields)
+                  record.clear()
+          report={
+            "source":"ESMA FIRDS",
+            "retrieved_at_utc":now.isoformat(),
+            "selected_file":doc.get("file_name"),
+            "publication_date":doc.get("publication_date"),
+            "download_host":urlparse(link).netloc,
+            "zip_bytes":len(zresp.content),
+            "xml_entry":xml_name,
+            "instrument_records":instruments,
+            "cfi_ce_records":etf_records,
+            "distinct_ce_isins":len(isin_values),
+            "distinct_ce_issuer_identifiers":len(issuer_values),
+            "ce_records_missing_issuer":issuer_missing,
+            "distinct_mic_values":len(mic_values),
+            "ce_records_missing_mic":mic_missing,
+            "distinct_isin_mic_pairs":len(isin_mic),
+            "issuer_identifier_sample":sorted(issuer_values)[:100],
+            "record_samples":samples,
+            "cfi_counts":cfi_counts,
+            "limitations":[
+              "CFI CE records are candidates, not a fully validated legal ETF universe.",
+              "The issuer field must be confirmed against the ESMA RTS 23 schema before mapping to issuer brands.",
+              "A MIC represents a trading venue; preserve ISIN/MIC pairs and do not equate venue count with fund count."
+            ]
           }
-          response = requests.get(base, params=params, timeout=60)
-          response.raise_for_status()
-          payload = response.json()
-          docs = payload.get("response", {}).get("docs", [])
-          print(f"ESMA Solr HTTP {response.status_code}; documents={len(docs)}")
-          if not docs:
-              print("No FIRDS files returned for the last 14 days.")
-              print(json.dumps(payload, ensure_ascii=False)[:5000])
-              sys.exit(2)
-
-          def find_download(doc):
-              for key, value in doc.items():
-                  if "download" in key.lower() and isinstance(value, str) and value.startswith("http"):
-                      return value
-              return None
-
-          candidates = []
-          for doc in docs:
-              flat = " ".join(str(v) for v in doc.values())
-              link = find_download(doc)
-              if link and "FULINS_C_" in flat:
-                  candidates.append((doc, link))
-          print("Solr fields:", sorted(docs[0].keys()))
-          print("Current full CFI-C files:", len(candidates))
-          if not candidates:
-              print("No FULINS_C file found; sample documents:")
-              print(json.dumps(docs[:3], ensure_ascii=False)[:10000])
-              sys.exit(3)
-
-          doc, link = candidates[0]
-          print("Selected record:", json.dumps(doc, ensure_ascii=False)[:4000])
-          print("Download host:", urlparse(link).netloc)
-          zresp = requests.get(link, timeout=180)
-          zresp.raise_for_status()
-          print(f"ZIP HTTP {zresp.status_code}; bytes={len(zresp.content)}")
-          zf = zipfile.ZipFile(io.BytesIO(zresp.content))
-          xml_names = [n for n in zf.namelist() if n.lower().endswith(".xml")]
-          if not xml_names:
-              raise RuntimeError("Downloaded ZIP contains no XML file")
-          print("XML entries:", xml_names[:5])
-
-          def local(tag):
-              return tag.rsplit("}", 1)[-1]
-
-          cfi_counts = {}
-          isin_mic = set()
-          issuer_values = set()
-          instruments = 0
-          ce_count = 0
-          with zf.open(xml_names[0]) as stream:
-              for _, elem in ET.iterparse(stream, events=("end",)):
-                  if local(elem.tag) not in ("FinInstrmRptgRefData", "FinInstrmGnlAttrbts"):
-                      continue
-                  if local(elem.tag) == "FinInstrmGnlAttrbts":
-                      vals = {local(x.tag): (x.text or "").strip() for x in elem.iter() if x is not elem}
-                      cfi = vals.get("ClssfctnTp", "")
-                      isin = vals.get("Id", "")
-                      issuer = vals.get("Issr", "")
-                      if cfi:
-                          cfi_counts[cfi] = cfi_counts.get(cfi, 0) + 1
-                      if cfi.startswith("CE"):
-                          ce_count += 1
-                          if isin:
-                              isin_mic.add(isin)
-                          if issuer:
-                              issuer_values.add(issuer)
-                      instruments += 1
-                      elem.clear()
-
-          print(f"Parsed instrument attribute groups: {instruments}")
-          print(f"CFI starting CE (ETF group): {ce_count}")
-          print(f"Distinct ISIN values observed among CE: {len(isin_mic)}")
-          print(f"Distinct issuer identifiers observed among CE: {len(issuer_values)}")
-          print("Most common CFI values:", sorted(cfi_counts.items(), key=lambda x: -x[1])[:20])
-          print("Issuer sample:", sorted(issuer_values)[:20])
-          report = {
-              "source": "ESMA FIRDS",
-              "retrieved_at_utc": now.isoformat(),
-              "solr_documents_last_14_days": len(docs),
-              "selected_file_record": doc,
-              "download_url_host": urlparse(link).netloc,
-              "zip_bytes": len(zresp.content),
-              "xml_entry": xml_names[0],
-              "parsed_instrument_attribute_groups": instruments,
-              "cfi_ce_groups": ce_count,
-              "distinct_ce_isin_values": len(isin_mic),
-              "distinct_ce_issuer_identifiers": len(issuer_values),
-              "cfi_counts": cfi_counts,
-              "issuer_identifier_sample": sorted(issuer_values)[:100],
-              "limitations": [
-                  "This is a connectivity and schema probe, not an exhaustive ETF issuer catalogue.",
-                  "CFI CE filtering and issuer identifier semantics require schema-level validation.",
-                  "ISIN values are counted without MIC-level listing aggregation in this probe."
-              ]
-          }
-          with open("esma-firds-probe.json", "w") as f:
-              json.dump(report, f, ensure_ascii=False, indent=2)
+          with open("esma-firds-probe.json","w") as f: json.dump(report,f,ensure_ascii=False,indent=2)
+          print(json.dumps({k:v for k,v in report.items() if k not in ("record_samples","cfi_counts")},ensure_ascii=False,indent=2))
+          print("SAMPLE_RECORDS",json.dumps(samples,ensure_ascii=False,indent=2))
           PY
       - name: Preserve probe report
         uses: actions/upload-artifact@v4
