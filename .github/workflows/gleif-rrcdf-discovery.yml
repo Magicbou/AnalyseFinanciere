@@ -7,6 +7,7 @@ on:
       - .github/workflows/gleif-rrcdf-discovery.yml
       - scripts/gleif_rrcdf_fund_relations.py
       - scripts/test_gleif_rrcdf_fund_relations.py
+      - scripts/audit_gleif_rrcdf_fund_relations.py
   pull_request:
     branches: [develop]
     paths:
