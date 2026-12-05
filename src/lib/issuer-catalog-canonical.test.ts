@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalizeIssuerCatalogRecords } from "./issuer-catalog-canonical";
+import { canonicalizeIssuerCatalogRecords, canonicalizePublicIssuerFeeds } from "./issuer-catalog-canonical";
 import type { IssuerCatalogRecord } from "./issuer-catalog";
 
 const retrievedAt = "2026-12-05T13:30:00.000Z";
@@ -99,6 +99,59 @@ describe("canonical multi-issuer adapter", () => {
     const result = canonicalizeIssuerCatalogRecords(records, retrievedAt);
     expect(result.products[0].ongoingChargesPct).toBe(0.07);
     expect(result.quarantined).toMatchObject([{ reason: "conflicting_product_attributes" }]);
+  });
+
+
+  it("canonicalizes actual BNP, iShares and Xtrackers parser contracts without promoting unverified listings", () => {
+    const result = canonicalizePublicIssuerFeeds({
+      retrievedAt,
+      bnp: [{
+        issuer: "BNP Paribas", name: "BNP Paribas Easy CAC 40 ESG UCITS ETF",
+        isin: "FR0010150458", sourceUrl: "https://mabanque.bnpparibas/fr/epargner/fonds-investissement/investir-etf/",
+        productUrl: "https://www.bnpparibas-am.com/fr-fr/funds/example", ticker: "ESE FP",
+        tickerSourceUrl: "https://www.bnpparibas-am.com/fr-fr/funds/example"
+      }],
+      ishares: [{
+        issuer: "iShares", name: "iShares Core S&P 500 UCITS ETF", ticker: "CSPX",
+        isin: "IE00B5BMR087", baseCurrency: "USD", domicile: "Ireland", terPct: 0.07,
+        assetsUnderManagement: "157 792 M", aumDate: "2026-12-01", distributionType: "Accumulating",
+        sourceUrl: "https://www.blackrock.com/es/profesionales/product-screener/product-screener-v3.1.jsn",
+        productUrl: "https://www.blackrock.com/fr/particuliers/products/example"
+      }],
+      xtrackers: [{
+        issuer: "Xtrackers", name: "Xtrackers MSCI World UCITS ETF", isin: "IE00BJ0KDQ92",
+        assetClass: "Equity", terPct: 0.19, shareCurrency: "USD", assetsUnderManagement: null,
+        currencyExposure: "Global", distributionPolicy: "1D", launchDate: null,
+        sourceUrl: "https://etf.deutsche-am.com/en-be/product-finder/", productUrl: null
+      }]
+    });
+
+    expect(result.products).toHaveLength(3);
+    expect(result.products.map(product => product.issuer)).toEqual(["BNP Paribas", "iShares", "Xtrackers"]);
+    expect(result.products.every(product => product.listings.length === 0)).toBe(true);
+    expect(result.products.find(product => product.issuer === "BNP Paribas")?.unresolvedListingCandidates)
+      .toMatchObject([{ ticker: "ESE FP", reason: "mic_not_verified" }]);
+    expect(result.products.find(product => product.issuer === "iShares")?.shareCurrency).toBeNull();
+    expect(result.products.find(product => product.issuer === "iShares")?.ongoingChargesPct).toBe(0.07);
+    expect(result.products.find(product => product.issuer === "Xtrackers")?.shareCurrency).toBe("USD");
+    expect(result.quarantined).toHaveLength(0);
+  });
+
+  it("keeps the original source URLs and uses the feed retrieval timestamp for every parser record", () => {
+    const result = canonicalizePublicIssuerFeeds({
+      retrievedAt: "2026-12-05T13:40:00.000Z",
+      ishares: [{
+        issuer: "iShares", name: "iShares Example UCITS ETF", ticker: null,
+        isin: "IE00B5BMR087", baseCurrency: "USD", domicile: null, terPct: null,
+        assetsUnderManagement: null, aumDate: null, distributionType: null,
+        sourceUrl: "https://www.blackrock.com/catalogue", productUrl: null
+      }]
+    });
+    expect(result.products[0].identityEvidence[0]).toMatchObject({
+      sourceUrl: "https://www.blackrock.com/catalogue",
+      retrievedAt: "2026-12-05T13:40:00.000Z",
+      evidenceType: "official_catalogue"
+    });
   });
 
   it("requires a parseable retrieval timestamp", () => {
