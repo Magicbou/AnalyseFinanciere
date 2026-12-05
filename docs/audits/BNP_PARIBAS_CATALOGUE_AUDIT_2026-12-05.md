@@ -103,4 +103,14 @@ Si un véritable agent SonarQube séparé est disponible dans l'environnement, i
 
 ## Source complémentaire repérée mais exclue
 
-Une recherche documentaire fait remonter un PDF BNP Paribas Asset Management intitulé « BNP PARIBAS EASY — ETF FUNDS RANGE - PASSIVE », hébergé sur le domaine officiel DocFinder. Le document porte explicitement la mention « For professional investors - Do not disclose to external third parties ». Malgré sa présence indexée publiquement, il est exclu comme source de données à intégrer ou redistribuer dans InvestPilot. Il pourra uniquement servir à constater qu'un document de gamme existe ; aucune donnée de ce PDF n'est reprise dans le catalogue. La source publique destinée à la gamme France reste l'export XLS affiché sur la page officielle, dont le téléchargement doit être rendu accessible et vérifié.
+Une recherche documentaire fait remonter un PDF BNP Paribas Asset Management intitulé « BNP PARIBAS EASY — ETF FUNDS RANGE - PASSIVE », hébergé sur le domaine officiel DocFinder. Le document porte explicitement la mention « For professional investors - Do not disclose to external third parties ». L'utilisateur confirme être un investisseur professionnel : le document peut donc être consulté comme référence de travail dans ce cadre. Cette confirmation ne lève toutefois pas la restriction de non-divulgation : aucune table, ISIN, ticker, frais, actif sous gestion ni extraction issue de ce document ne doit être publiée dans le dépôt public, intégrée à l'application distribuée ou communiquée à des tiers. Il peut servir à des contrôles internes non diffusés, sous réserve des conditions applicables. La source destinée à alimenter un catalogue redistribuable reste l'export XLS officiel dont les droits et modalités d'utilisation doivent être vérifiés ; son téléchargement doit encore être rendu accessible et son contenu validé.
+
+
+## Vérification CI sur la tête actuelle de la PR #144 — 2026-12-05 13:00 UTC
+
+Commit contrôlé : `380fe3a24ab7dffe3f530257972a0bf92cb27595`.
+
+- **Independent Regression Gate** : succès. Le job indépendant a terminé toutes ses étapes : cohérence version/lockfile, règle d'incrément de version, audit vulnérabilités, TypeScript, tests complets, build de production et vérification du patch.
+- **InvestPilot CI** : succès. Installation reproductible, audit npm (seuil high), typecheck, tests, build et smoke tests du Worker Cloudflare et des assets statiques.
+- Aucun avis de revue humaine n'est enregistré sur la PR à cet instant.
+- La PR reste en brouillon et non fusionnée ; les gates verts valident le patch documentaire et l'état technique, pas l'exhaustivité ni les droits de réutilisation du catalogue.
