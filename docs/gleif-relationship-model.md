@@ -307,3 +307,20 @@ Aucune conclusion de catégorie StartNode/EndNode, de forme juridique, de date d
 - Rapport indépendant : `gleif-independent-audit.zip`, contrôle `passed=true`, 13 assertions de cohérence positives (empreinte, entrée XML, namespace, date, RecordCount, comptages et fingerprints).
 - SHA-256 archive source : `088c6abe2ab58ba7d9c77903845aa1f786319d172969c4a26a0583dd225a84b7`.
 - Limite : cette analyse ne joint pas les enregistrements Level 1 et ne certifie pas la véracité des relations déclarées.
+
+
+## Croisement partiel avec les fiches Level 1 disponibles — périmètre ESMA FIRDS
+
+Un artefact distinct `esma-gleif-issuer-map.json` a été retrouvé dans les workflows de découverte ESMA/GLEIF de la PR #144 (artefact GitHub Actions `esma-gleif-issuer-map`, workflow 47524254025). Il contient 5 817 LEI résolus via l'API publique GLEIF, issus du périmètre des émetteurs LEI observés dans ESMA FIRDS ; il ne constitue pas le référentiel Level 1 complet de toutes les entités des 288 414 relations.
+
+Métadonnées de l'extrait : 5 751 entités de catégorie `FUND`, 66 `GENERAL` ; statuts d'entité : 5 762 `ACTIVE`, 54 `INACTIVE`, 1 `NULL`. Les champs disponibles incluent LEI, nom légal, RegistrationStatus, EntityStatus et EntityCategory ; EntityCreationDate, EntityLegalFormCode et juridiction ne sont pas présents dans cet artefact.
+
+### Résultats des jointures effectivement possibles
+
+- **C000332 (catégorie du StartNode déclarant)** : 10 761 relations répondent à la précondition (trois types de relations de fonds, statut d'enregistrement PUBLISHED/LAPSED) et ont un StartNode présent dans cet extrait. Les 10 761 StartNode sont de catégorie FUND ; aucune anomalie de catégorie n'a été détectée dans ce sous-ensemble. Les 218 983 autres relations éligibles ont un StartNode absent de l'extrait et restent non vérifiables.
+- **C000382 (catégorie du EndNode)** : 3 314 relations IS_SUBFUND_OF / IS_FEEDER_TO PUBLISHED/LAPSED ont un EndNode présent dans l'extrait ; les 3 314 cibles sont de catégorie FUND. 73 162 autres relations ont une cible absente de l'extrait. Le contrôle complet ne peut pas être déclaré conforme, car l'exclusion de juridiction JP et l'ensemble des préconditions Level 1 ne peuvent pas être évalués avec les champs disponibles.
+- **C000322, C000356, C000472 et autres contrôles dépendant de EntityCreationDate, EntityLegalFormCode, adresse ou juridiction** : non vérifiables avec cet extrait, ces champs n'y figurent pas.
+
+Ces résultats sont limités à la jointure des LEI du flux ESMA FIRDS et des relations RR-CDF du 5 décembre 2026. Ils ne démontrent ni que tous les StartNode/EndNode ont été résolus, ni la conformité de l'ensemble du référentiel GLEIF. Le statut correct pour les relations hors couverture est « non vérifiable », pas « échec » ni « succès ».
+
+Traçabilité : artefact `esma-gleif-issuer-map` (workflow 47524254025, PR #144), source déclarée « ESMA FIRDS + GLEIF public API », récupération du 5 décembre 2026 à 13:18 UTC. L'artefact est un inventaire de découverte externe ; il n'a pas été importé dans les données de production InvestPilot.
