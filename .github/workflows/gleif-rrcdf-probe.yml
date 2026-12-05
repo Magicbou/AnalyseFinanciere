@@ -1,0 +1,123 @@
+name: GLEIF RR-CDF 2.1 format probe
+
+on:
+  push:
+    branches: [audit/bnp-catalogue-complet]
+    paths:
+      - .github/workflows/gleif-rrcdf-probe.yml
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/workflows/gleif-rrcdf-probe.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gleif-rrcdf-probe-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  inspect-official-feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download current official RR-CDF file and inspect real XML records
+        shell: bash
+        run: |
+          python - <<'PY'
+          import datetime, hashlib, io, json, os, zipfile
+          from xml.etree import ElementTree as ET
+          import requests
+          PAGE = "https://www.gleif.org/en/lei-data/gleif-concatenated-file/download-the-concatenated-file"
+          session = requests.Session()
+          page = session.get(PAGE, timeout=60)
+          page.raise_for_status()
+          # GLEIF's documented concatenated-file URL is /{filetype}/{YYYYMMDD}/zip.
+          # Probe the most recent UTC publication dates; the first successful archive is retained.
+          today = datetime.datetime.now(datetime.timezone.utc).date()
+          response = None
+          selected_date = None
+          attempted = []
+          for offset in range(0, 10):
+              candidate = today - datetime.timedelta(days=offset)
+              date_token = candidate.strftime("%Y%m%d")
+              url = f"https://leidata.gleif.org/api/v1/concatenated-files/rr/{date_token}/zip"
+              probe = session.get(url, timeout=240, stream=True)
+              attempted.append({"date": date_token, "status": probe.status_code})
+              if probe.status_code == 200:
+                  response = probe
+                  selected_date = date_token
+                  break
+              probe.close()
+          if response is None:
+              raise RuntimeError(f"No RR-CDF archive published in the last 10 UTC dates: {attempted}")
+          response.raise_for_status()
+          archive_bytes = b"".join(response.iter_content(chunk_size=1024 * 1024))
+          archive = zipfile.ZipFile(io.BytesIO(archive_bytes))
+          xml_files = [name for name in archive.namelist() if name.lower().endswith(".xml")]
+          if len(xml_files) != 1:
+              raise RuntimeError(f"Expected one XML file in RR-CDF archive, found {xml_files}")
+
+          def local(tag):
+              return tag.rsplit("}", 1)[-1]
+
+          sample = []
+          root_tag = None
+          header = {}
+          depth = 0
+          top_level_child_names = []
+          with archive.open(xml_files[0]) as stream:
+              for event, elem in ET.iterparse(stream, events=("start", "end")):
+                  if event == "start":
+                      depth += 1
+                      if root_tag is None:
+                          root_tag = elem.tag
+                      if depth == 2:
+                          top_level_child_names.append(local(elem.tag))
+                      continue
+
+                  name = local(elem.tag)
+                  if depth == 2 and name == "Header":
+                      for child in list(elem):
+                          header[local(child.tag)] = (child.text or "").strip()
+                      elem.clear()
+                  else:
+                      child_names = {local(child.tag) for child in list(elem)}
+                      if {"Relationship", "Registration"}.issubset(child_names):
+                          sample.append(ET.tostring(elem, encoding="unicode"))
+                          elem.clear()
+                          if len(sample) >= 8:
+                              break
+                  depth -= 1
+
+          report = {
+              "sourcePage": PAGE,
+              "downloadUrl": f"https://leidata.gleif.org/api/v1/concatenated-files/rr/{selected_date}/zip",
+              "publicationDateUtc": selected_date,
+              "attemptedDates": attempted,
+              "downloadHost": "leidata.gleif.org",
+              "archiveBytes": len(archive_bytes),
+              "archiveSha256": hashlib.sha256(archive_bytes).hexdigest(),
+              "zipEntries": archive.namelist(),
+              "xmlEntry": xml_files[0],
+              "rootTag": root_tag,
+              "header": header,
+              "topLevelChildNames": top_level_child_names,
+              "sampleRecordsXml": sample,
+              "sourceNote": "Official GLEIF RR-CDF 2.1 concatenated file; diagnostic sample only, not production data."
+          }
+          os.makedirs("gleif-probe", exist_ok=True)
+          with open("gleif-probe/rrcdf-probe.json", "w", encoding="utf-8") as f:
+              json.dump(report, f, ensure_ascii=False, indent=2)
+          print(json.dumps({k:v for k,v in report.items() if k != "sampleRecordsXml"}, ensure_ascii=False, indent=2))
+          print("SAMPLE_RECORDS", json.dumps(sample[:2], ensure_ascii=False, indent=2))
+          PY
+      - name: Preserve diagnostic sample
+        uses: actions/upload-artifact@v4
+        with:
+          name: gleif-rrcdf-format-probe
+          path: gleif-probe/rrcdf-probe.json
+          if-no-files-found: error
+          retention-days: 30

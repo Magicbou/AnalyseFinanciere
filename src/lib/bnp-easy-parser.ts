@@ -13,7 +13,7 @@ export type BnpEasyPublicProduct = {
 /** Parses the ETF selection explicitly presented to individual investors by BNP Paribas retail banking. */
 export function parseBnpEasyPublicSelection(html: string, sourceUrl: string): BnpEasyPublicProduct[] {
   const products = new Map<string, BnpEasyPublicProduct>();
-  const pattern = /<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>[\s\S]{0,1800}?<a\b[^>]*href=[\"']([^\"']*fundsheet[^\"']*)[\"'][^>]*>/gi;
+  const pattern = /<h3\b[^>]*>([\s\S]*?)<\/h3>[\s\S]{0,1800}?<a\b[^>]*href=[\"']([^\"']*fundsheet[^\"']*)[\"'][^>]*>/gi;
   for (const match of html.matchAll(pattern)) {
     const name = match[1].replace(/<[^>]+>/g, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
     const href = new URL(match[2], sourceUrl).toString();

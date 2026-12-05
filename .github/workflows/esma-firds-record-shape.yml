@@ -1,0 +1,50 @@
+name: ESMA FIRDS record structure verification
+
+on:
+  push:
+    branches: [audit/bnp-catalogue-complet]
+    paths:
+      - .github/workflows/esma-firds-record-shape.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download and inspect intact ETF record hierarchy
+        run: |
+          python - <<'PY'
+          import io, json, zipfile, requests
+          from xml.etree import ElementTree as ET
+          url = "https://firds.esma.europa.eu/firds/FULINS_C_20261205_01of01.zip"
+          response = requests.get(url, timeout=180); response.raise_for_status()
+          archive = zipfile.ZipFile(io.BytesIO(response.content))
+          xml_name = next(n for n in archive.namelist() if n.lower().endswith(".xml"))
+          def local(tag): return tag.rsplit("}", 1)[-1]
+          samples = []
+          tags = {}
+          with archive.open(xml_name) as stream:
+              for _, record in ET.iterparse(stream, events=("end",)):
+                  if local(record.tag) != "RefData":
+                      continue
+                  cfi = next(((x.text or "").strip() for x in record.iter() if local(x.tag) == "ClssfctnTp"), "")
+                  if cfi.startswith("CE") and len(samples) < 3:
+                      def tree(node):
+                          return {
+                              "tag": local(node.tag),
+                              "text": (node.text or "").strip()[:160],
+                              "children": [tree(child) for child in list(node)]
+                          }
+                      samples.append(tree(record))
+                  for node in record.iter():
+                      tags[local(node.tag)] = tags.get(local(node.tag), 0) + 1
+                  record.clear()
+                  if len(samples) == 3:
+                      break
+          report = {"source_file": xml_name, "record_tag_samples": samples, "tag_counts_in_sampled_records": tags}
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          PY
