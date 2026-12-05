@@ -256,3 +256,10 @@ Sur le run GitHub Actions **47529793347**, terminé avec succès le 2026-12-05 v
 - Xtrackers : HTTP 502, source HTTP 200 mais HTML Nuxt de 2 588 octets sans catalogue exploitable.
 
 La première observation 404 n'est pas reproduite par cette re-sonde contrôlée et ne permet pas de conclure à une régression du Worker. La disponibilité d'Amundi et BNP est confirmée à la date/heure de ce second relevé. Les connecteurs iShares et Xtrackers restent indisponibles et exclus de toute certification ou intégration de données.
+
+
+### Complément de stabilité — seconde exécution de la sonde — 2026-12-05 14:19:19 UTC
+
+Une seconde exécution du même contrôle a confirmé le routage API (health 200, Amundi 200 avec 658 ISIN) mais a observé une indisponibilité amont intermittente de BNP : route Worker HTTP 502, `upstreamStatus: 503`. La sonde précédente, exécutée environ 36 secondes plus tôt, avait obtenu HTTP 200 et six produits BNP valides. Cette alternance 200/503 indique une instabilité temporaire de la source grand public BNP, pas une route Worker inexistante. Le connecteur reste partiel et doit gérer explicitement les réponses amont 503 ; aucun fallback de données périmées ou de remplacement n'est autorisé sans règle de fraîcheur et de provenance. iShares reste en HTTP 502 / amont 500 ; Xtrackers reste en HTTP 502 / format amont non exploitable.
+
+La conclusion de la section précédente est donc précisée : Amundi est confirmé stable sur les deux sondes ; BNP a été confirmé fonctionnel à 14:18:46 UTC mais indisponible à 14:19:19 UTC à cause d'un HTTP 503 amont. Ne pas annoncer BNP comme disponible en continu sur la seule base d'un succès ponctuel.
