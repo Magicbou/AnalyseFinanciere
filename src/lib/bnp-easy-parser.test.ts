@@ -15,6 +15,10 @@ describe("BNP Paribas retail ETF selection parser", () => {
       ["BNP Paribas Easy Euro Stoxx 50 UCITS ETF EUR C", "FR0012739431"]
     ]);
   });
+  it("skips unrelated links and selects the official fundsheet within the same card", () => {
+    const page = `<h3>One ETF</h3><a href="/contact">Contact</a><a href="${firstUrl}">Fiche produit</a>`;
+    expect(parseBnpEasyPublicSelection(page, source).map(p => p.isin)).toEqual(["FR0010150458"]);
+  });
   it("does not associate a product heading with the next card's link", () => {
     const adversarial = `<h3>First product</h3><p>no link here</p><h3>Second product</h3><a href="${firstUrl}">Details</a>`;
     expect(parseBnpEasyPublicSelection(adversarial, source).map(p => p.name)).toEqual(["Second product"]);
