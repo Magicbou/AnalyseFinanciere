@@ -42,7 +42,7 @@ const PERIOD_ALIASES: Record<string, string[]> = {
  * Supports nested value objects and prefers a self-describing formatted
  * percentage over an unlabelled numeric raw value.
  */
-export function extractOfficialPerformancePct(metrics: unknown, period: string): number | null {
+export function extractOfficialPerformancePct(metrics: unknown, period: string, options: { allowUnitlessAmundiShareRatio?: boolean } = {}): number | null {
   const acceptedPeriods = new Set((PERIOD_ALIASES[period] ?? [period]).map(normalizeKey));
   const records: Record<string, unknown>[] = [];
   const seen = new Set<object>();
@@ -81,6 +81,16 @@ export function extractOfficialPerformancePct(metrics: unknown, period: string):
       ?? valueRecord?.unit ?? valueRecord?.units ?? valueRecord?.measureUnit;
     const normalized = normalizeOfficialPerformancePct(value, unit);
     if (normalized !== null) return normalized;
+    if (options.allowUnitlessAmundiShareRatio
+      && normalizeKey(indicator) === "SHARECUMULATIVEPERFORMANCE"
+      && (unit === null || unit === undefined || String(unit).trim() === "")
+      && typeof value === "number" && Number.isFinite(value)) return value * 100;
   }
   return null;
+}
+
+
+/** Amundi MAPI publishes shareCumulativePerformance as a decimal ratio without unit metadata. */
+export function extractAmundiCumulativePerformancePct(metrics: unknown, period: string): number | null {
+  return extractOfficialPerformancePct(metrics, period, { allowUnitlessAmundiShareRatio: true });
 }
