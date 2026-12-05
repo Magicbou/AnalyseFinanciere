@@ -37,10 +37,10 @@ describe("ECB FX observations", () => {
     const failedFetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("", { status: 503 }));
     expect((await fetchEcbFxObservation("USD", retrievedAt, failedFetcher)).status).toBe("source_unavailable");
 
-    const timeoutFetcher = vi.fn<typeof fetch>().mockImplementation((_input, init) => new Promise((_resolve, reject) => {
+    const timeoutFetcher = vi.fn<typeof fetch>().mockImplementation((_input, init) => new Promise<Response>((_resolve, reject) => {
       init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
     }));
-    expect((await fetchEcbFxObservation("USD", retrievedAt, timeoutFetcher, 5)).status).toBe("source_unavailable");
+    expect((await fetchEcbFxObservation("USD", retrievedAt, timeoutFetcher, 20)).status).toBe("source_unavailable");
   });
 
   it("rejects malformed rows, unrecognized CSV and invalid currencies without inventing a rate", async () => {
