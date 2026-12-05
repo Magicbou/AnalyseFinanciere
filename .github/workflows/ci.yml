@@ -98,24 +98,30 @@ jobs:
           url.searchParams.set("refresh", "1");
           const response = await fetch(url);
           const history = await response.json();
-          if (history.status === "ok") {
-            const periods = history.trailingReturns;
-            if (!periods || !periods.oneYear) throw new Error("Reference ETF history did not calculate its available 1-year return");
-            const coverageDays = (Date.parse(history.to) - Date.parse(history.from)) / 86400000;
-            for (const [key, years] of [["oneYear", 1], ["threeYears", 3], ["fiveYears", 5], ["tenYears", 10]]) {
-              if (coverageDays >= years * 365.2425 + 7 && !periods[key]) {
-                throw new Error("Reference ETF has sufficient history but is missing " + years + "-year calculated return: " + JSON.stringify({from:history.from,to:history.to,periods}));
-              }
-            }
-            if (history.storage?.status !== "skipped" || response.headers.get("cache-control") !== "no-store") {
-              throw new Error("Automatic history preload did not respect D1 quota/cache policy");
-            }
-            console.log("Reference ETF calculated trailing returns verified", {symbol:history.symbol,currency:history.currency,adjusted:history.adjusted,adjustedFallbackReason:history.adjustedFallbackReason,from:history.from,to:history.to,periods:Object.fromEntries(Object.entries(periods).map(([key, value]) => [key, value ? {returnPct:value.returnPct,startDate:value.startDate,endDate:value.endDate} : null]))});
-          } else if (history.status !== "source_unavailable" && history.status !== "instrument_verification_unavailable") {
-            throw new Error("Unexpected reference ETF history status: " + JSON.stringify(history));
-          } else {
-            console.warn("Reference ETF history upstream temporarily unavailable; no value was fabricated", history.status);
+          const keys = [["oneYear","performance1y"],["threeYears","performance3y"],["fiveYears","performance5y"],["tenYears","performance10y"]];
+          if (history.status !== "ok"
+            || history.returnBasis !== "amundi_countervalorised_adjusted_nav"
+            || history.sourceName !== "Amundi · VL ajustée officielle"
+            || history.dataQuality?.status !== "validated"
+            || history.dataQuality?.checkedPeriods !== 4
+            || history.points?.length < 3000
+            || history.storage?.status !== "skipped"
+            || response.headers.get("cache-control") !== "no-store"
+            || !history.methodology?.includes("countervalorisedAdjustedNAV")) {
+            throw new Error("Official Amundi adjusted NAV history failed its data-quality contract: " + JSON.stringify({status:history.status,returnBasis:history.returnBasis,sourceName:history.sourceName,dataQuality:history.dataQuality,points:history.points?.length,storage:history.storage,methodology:history.methodology}));
           }
+          for (const [historyKey, catalogKey] of keys) {
+            const calculated = history.trailingReturns?.[historyKey]?.returnPct;
+            const official = Number(product[catalogKey]);
+            if (!Number.isFinite(calculated) || !Number.isFinite(official) || Math.abs(calculated - official) > 0.01) {
+              throw new Error("Amundi adjusted NAV " + historyKey + " does not reconcile with catalogue " + catalogKey + ": " + JSON.stringify({calculated,official}));
+            }
+          }
+          const comparisons = history.dataQuality.officialReconciliation?.comparisons ?? [];
+          if (comparisons.length !== 4 || comparisons.some(item => Math.abs(item.deltaPp) > 0.01)) {
+            throw new Error("Amundi adjusted NAV 1/3/5/10-year reconciliation failed: " + JSON.stringify(comparisons));
+          }
+          console.log("Official Amundi adjusted NAV 1/3/5/10-year history verified", {isin:product.isin,from:history.from,to:history.to,pointCount:history.points.length,periods:Object.fromEntries(keys.map(([key])=>[key,history.trailingReturns[key].returnPct])),comparisons});
           NODE
           node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-fx.json","utf8")); if(!Array.isArray(data.observations) || data.observations.length!==4) { console.error(data); process.exit(1); }'
           # Exercise every newly connected issuer and eligibility endpoint. Upstream outages are accepted only as explicit source_unavailable responses; malformed payloads and invented fields fail CI.
@@ -175,6 +181,25 @@ jobs:
           curl --silent --show-error --fail --max-time 45 "$base/api/catalog/amundi" > /tmp/amundi.json
           node -e 'const d=require("/tmp/amundi.json"); const a=d.audit||{}; const isins=new Set((d.products||[]).map(p=>p.isin)); const valid=d.status==="ok" && d.completeness==="complete" && d.sourceTotal===d.productCount && d.productCount>500 && d.productCount===a.visibleProductRecords && d.productCount===a.uniqueVisibleIsinCount && d.productCount===a.activeProductRecords-a.excludedByFranceRetailVisibility && a.excludedNonEtfProducts===0 && a.includedEtpProducts>=1 && isins.size===d.productCount && a.apiDatasetConsistent===true && a.missingIsinCount===0 && a.duplicateIsinCount===0 && a.missingNameCount===0 && a.missingNavCount===0 && a.navWithoutPublicationDateCount===0 && a.productsWithTicker===d.productCount && a.productsWithCurrency===d.productCount && a.productsWithTer===d.productCount && a.productsWithListing===d.productCount && (d.products||[]).every(p=>p.issuer==="Amundi" && ["ETF","ETP"].includes(p.instrumentType)) && (d.products||[]).some(p=>p.isin==="XS3332092090" && p.instrumentType==="ETP"); if(!valid) { console.error("Amundi API catalogue integrity failed", {productCount:d.productCount,audit:a}); process.exit(1); }'
           node -e 'const d=require("/tmp/amundi.json"); const p=d.products?.find(x=>String(x.isin).toUpperCase()==="LU0496786574"); const keys=["performance1y","performance3y","performance5y","performance10y"]; const values=p&&keys.map(k=>p[k]); const a=d.audit||{}; const valid=String(a.performanceSource||"").includes("shareCumulativePerformance") && values?.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))); if(!p || !valid) { console.error("Production Amundi MAPI performance extraction failed", {isin:"LU0496786574",values,audit:a}); process.exit(1); } console.log("Production Amundi MAPI cumulative performance ratios verified", {isin:p.isin,navDate:p.navDate,values});'
+          BASE_URL="$base" node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const catalog = JSON.parse(fs.readFileSync("/tmp/amundi.json", "utf8"));
+          const product = catalog.products.find(item => item.isin === "LU0496786574");
+          if (!product?.ticker) throw new Error("Production reference ETF has no verified ticker");
+          const url = new URL("/api/market/history", process.env.BASE_URL);
+          url.searchParams.set("isin", product.isin);
+          url.searchParams.set("ticker", product.ticker);
+          url.searchParams.set("archive", "0");
+          url.searchParams.set("refresh", "1");
+          const response = await fetch(url);
+          const history = await response.json();
+          const keys = [["oneYear","performance1y"],["threeYears","performance3y"],["fiveYears","performance5y"],["tenYears","performance10y"]];
+          if (history.status !== "ok" || history.returnBasis !== "amundi_countervalorised_adjusted_nav" || history.dataQuality?.status !== "validated" || history.dataQuality?.checkedPeriods !== 4 || history.points?.length < 3000 || history.storage?.status !== "skipped" || response.headers.get("cache-control") !== "no-store") throw new Error("Production Amundi adjusted NAV history failed validation: " + JSON.stringify({status:history.status,returnBasis:history.returnBasis,dataQuality:history.dataQuality,points:history.points?.length}));
+          for (const [historyKey,catalogKey] of keys) { const calculated=history.trailingReturns?.[historyKey]?.returnPct; const official=Number(product[catalogKey]); if (!Number.isFinite(calculated) || !Number.isFinite(official) || Math.abs(calculated-official)>0.01) throw new Error("Production Amundi adjusted NAV " + historyKey + " differs from official catalogue: " + JSON.stringify({calculated,official})); }
+          const comparisons=history.dataQuality.officialReconciliation?.comparisons??[];
+          if (comparisons.length!==4 || comparisons.some(item=>Math.abs(item.deltaPp)>0.01)) throw new Error("Production Amundi 1/3/5/10-year reconciliation failed: "+JSON.stringify(comparisons));
+          console.log("Production Amundi official adjusted NAV verified", {isin:product.isin,from:history.from,to:history.to,pointCount:history.points.length,comparisons});
+          NODE
           for endpoint in amundi-pea amundi-av bnp-paribas ishares xtrackers; do
             http_status=$(curl --silent --show-error --max-time 60 -o "/tmp/$endpoint.json" -w "%{http_code}" "$base/api/catalog/$endpoint" || true)
             node -e 'const fs=require("fs"); const endpoint=process.argv[1]; const http=Number(process.argv[2]); const d=JSON.parse(fs.readFileSync(process.argv[3],"utf8")); if(d.status==="source_unavailable") { if(http!==502) throw new Error(endpoint+" outage must be HTTP 502"); const empty=Array.isArray(d.products)?d.products.length===0:Array.isArray(d.isins)?d.isins.length===0:false; if(!empty) throw new Error(endpoint+" outage returned data"); console.warn(endpoint+" explicitly unavailable; no catalogue data exposed"); process.exit(0); } const count=d.products?.length ?? d.isins?.length ?? 0; if(http!==200 || d.status!=="ok" || count===0) { console.error(endpoint+" invalid response",d); process.exit(1); }' "$endpoint" "$http_status" "/tmp/$endpoint.json"

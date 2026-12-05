@@ -14,6 +14,7 @@ import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
 import { auditHistoricalCloseSeries, auditTrailingReturns, calculateTrailingReturns } from "./lib/trailing-returns";
 import { extractAmundiCumulativePerformancePct } from "./lib/official-performance";
+import { parseAmundiAdjustedNavHistory, reconcileAmundiAdjustedNavReturns } from "./lib/amundi-adjusted-history";
 
 
 
@@ -1176,6 +1177,185 @@ async function getEsmaInstrumentReference(request: Request): Promise<Response> {
   }
 }
 
+async function getAmundiAdjustedHistoryResponse(
+  isin: string,
+  verifiedProduct: { ticker: string; exchangePlace: string | null; currency: string; verificationSource: string },
+  forceRefresh: boolean
+): Promise<Response> {
+  const apiUrl = new URL("/mapi/ProductAPI/getProductsData", AMUNDI_SOURCE).toString();
+  const retrievedAt = new Date().toISOString();
+  const context = {
+    countryName: "France", countryCode: "FRA", googleCountryCode: "FR",
+    domainName: "www.amundietf.fr", languageName: "French", languageCode: "fr",
+    userProfileName: "RETAIL", bcp47Code: "fr-FR"
+  };
+  const dateRange = {
+    startDate: new Date("1000-01-01T00:00:00.000Z").toISOString(),
+    endDate: new Date("2050-01-01T00:00:00.000Z").toISOString()
+  };
+  const body = {
+    sortCriterias: [],
+    characteristics: ["ISIN", "TICKER", "CURRENCY", "SHARE_MARKETING_NAME", "NAV_DATE_DISPLAYED"],
+    metrics: ["ONE_YEAR", "THREE_YEARS", "FIVE_YEARS", "TEN_YEARS"]
+      .map(period => ({ indicator: "shareCumulativePerformance", period })),
+    context,
+    productType: "PRODUCT",
+    historics: [{ indicator: "countervalorisedAdjustedNAV", ...dateRange }],
+    url: true,
+    filters: [{
+      filterType: "CHARACTERISTICS", fieldName: "ISIN",
+      queryOperation: "IN", valid: true, values: [isin]
+    }]
+  };
+
+  try {
+    const response = await fetchWithRetry(apiUrl, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Origin: new URL(AMUNDI_SOURCE).origin,
+        Referer: AMUNDI_SOURCE,
+        "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.12.13)"
+      },
+      body: JSON.stringify(body)
+    }, { attempts: 2, timeoutMs: 20000, delaysMs: [1000], maxRetryAfterMs: 3000 });
+
+    if (!response.ok) return json({
+      status: "source_unavailable", isin, ticker: verifiedProduct.ticker,
+      source: apiUrl, retrievedAt, points: [], upstreamStatus: response.status,
+      message: "Amundi ne fournit pas l'historique officiel de VL ajustée pour le moment. Aucun historique Yahoo brut n'est utilisé en remplacement."
+    }, 502);
+
+    const payload = await response.json() as {
+      products?: Array<{
+        characteristics?: Record<string, unknown>;
+        metrics?: Array<{ indicator?: string; period?: string; value?: unknown; unit?: unknown }>;
+        historics?: unknown;
+      }>;
+    };
+    const product = payload.products?.find(item =>
+      String(item.characteristics?.ISIN ?? "").trim().toUpperCase() === isin
+    );
+    if (!product) return json({
+      status: "instrument_not_in_amundi_history_response", isin,
+      ticker: verifiedProduct.ticker, source: apiUrl, retrievedAt, points: [],
+      message: "L'API historique Amundi n'a pas confirmé l'ISIN demandé. Aucun historique n'est attribué."
+    }, 502);
+
+    const parsed = parseAmundiAdjustedNavHistory(product.historics);
+    if (!parsed.valid) return json({
+      status: "amundi_adjusted_history_invalid", isin, ticker: verifiedProduct.ticker,
+      source: apiUrl, retrievedAt, points: [],
+      dataQuality: { status: "rejected", issues: parsed.issues },
+      message: "L'historique de VL ajustée Amundi est incomplet ou incohérent. Aucune courbe n'est publiée."
+    }, 502);
+
+    const seriesAudit = auditHistoricalCloseSeries(parsed.points);
+    if (!seriesAudit.valid) return json({
+      status: "historical_data_integrity_failed", isin, ticker: verifiedProduct.ticker,
+      source: apiUrl, retrievedAt, points: [],
+      dataQuality: { status: "rejected", issues: seriesAudit.issues },
+      message: "La série ajustée Amundi contient des dates ou valeurs invalides. Aucune courbe n'est publiée."
+    }, 502);
+
+    const calculatedReturns = calculateTrailingReturns(parsed.points);
+    const returnAudit = auditTrailingReturns(parsed.points, calculatedReturns);
+    if (!returnAudit.valid) return json({
+      status: "performance_integrity_failed", isin, ticker: verifiedProduct.ticker,
+      source: apiUrl, retrievedAt, points: [],
+      dataQuality: { status: "rejected", issues: returnAudit.issues },
+      message: "Les rendements calculés ne se réconcilient pas avec les observations exactes du graphique Amundi."
+    }, 502);
+
+    const reconciliation = reconcileAmundiAdjustedNavReturns(parsed.points, product.metrics, 0.01);
+    if (reconciliation.status === "mismatch") return json({
+      status: "performance_integrity_failed", isin, ticker: verifiedProduct.ticker,
+      source: apiUrl, retrievedAt, points: [],
+      dataQuality: { status: "rejected", issues: reconciliation.issues, officialReconciliation: reconciliation.comparisons },
+      message: "Les rendements de la VL ajustée ne concordent pas avec les performances cumulées officielles Amundi. La courbe est bloquée."
+    }, 502);
+
+    const yearEnds = new Map<number, (typeof parsed.points)[number]>();
+    for (const point of parsed.points) yearEnds.set(Number(point.date.slice(0, 4)), point);
+    const annualReturns = [...yearEnds.keys()].sort((a,b)=>a-b).flatMap(year => {
+      const previous = yearEnds.get(year - 1);
+      const current = yearEnds.get(year);
+      if (!previous || !current) return [];
+      const returnPct = calculateReturnPct(previous.close, current.close);
+      if (returnPct === null) return [];
+      return [{
+        year, returnPct, fromDate: previous.date, toDate: current.date,
+        period: year === new Date().getUTCFullYear() ? "year_to_date" : "calendar_year"
+      }];
+    });
+    const points = parsed.points.map(point => ({
+      ...point, rawClose: null, open: null, high: null, low: null, volume: null
+    }));
+    const first = points[0];
+    const last = points[points.length - 1];
+    const methodology = "VL ajustée officielle Amundi (countervalorisedAdjustedNAV), intégrant les distributions selon le référentiel de l'émetteur. Les valeurs sont exprimées en points d'indice ajusté et non en EUR. Les rendements 1/3/5/10 ans sont recalculés depuis cette même série puis rapprochés des métriques shareCumulativePerformance d'Amundi avec une tolérance de 0,01 point.";
+
+    return json({
+      status: "ok",
+      source: apiUrl,
+      sourceName: "Amundi · VL ajustée officielle",
+      isin,
+      ticker: verifiedProduct.ticker,
+      symbol: null,
+      currency: null,
+      exchangeName: null,
+      adjusted: true,
+      adjustedFallbackReason: null,
+      from: first.date,
+      to: last.date,
+      retrievedAt,
+      points,
+      annualReturns,
+      trailingReturns: reconciliation.trailingReturns,
+      dataQuality: {
+        status: reconciliation.status,
+        checkedPeriods: reconciliation.checkedPeriods,
+        pointCount: seriesAudit.pointCount,
+        firstDate: seriesAudit.firstDate,
+        lastDate: seriesAudit.lastDate,
+        checks: [
+          "ISIN vérifié auprès du catalogue officiel Amundi",
+          "historique countervalorisedAdjustedNAV récupéré auprès d'Amundi",
+          "dates ISO valides, strictement chronologiques et sans doublons",
+          "valeurs ajustées positives et finies",
+          "rendements recalculés depuis les mêmes points que le graphique",
+          "rendements rapprochés des métriques shareCumulativePerformance Amundi"
+        ],
+        officialReconciliation: {
+          status: reconciliation.status,
+          tolerancePp: 0.01,
+          comparisons: reconciliation.comparisons,
+          issues: reconciliation.issues
+        }
+      },
+      returnBasis: "amundi_countervalorised_adjusted_nav",
+      verifiedListing: {
+        isin, ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace,
+        verificationSource: verifiedProduct.verificationSource, verifiedAt: retrievedAt
+      },
+      shareClassCurrency: verifiedProduct.currency || null,
+      storage: {
+        status: "skipped", storedCount: 0, totalCount: points.length, latestStoredDate: null,
+        layer: "amundi_adjusted_nav",
+        methodology: "Historique officiel récupéré à la demande depuis Amundi ; aucune écriture D1 afin de préserver le quota gratuit."
+      },
+      methodology
+    }, 200, { "Cache-Control": forceRefresh ? "no-store" : "public, max-age=21600, s-maxage=21600" });
+  } catch (error) {
+    return json({
+      status: "source_unavailable", isin, ticker: verifiedProduct.ticker,
+      source: apiUrl, retrievedAt, points: [],
+      message: error instanceof Error ? error.message : "Erreur de lecture de l'historique ajusté Amundi."
+    }, 502);
+  }
+}
+
 async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const archiveRequested = url.searchParams.get("archive") !== "0";
@@ -1242,6 +1422,10 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       status: "instrument_not_in_verified_catalogue", isin, ticker: requestedTicker,
       message: "La paire ISIN / ticker n'a pas été retrouvée dans un catalogue officiel vérifié. Aucun historique n'est attribué."
     }, 404);
+  }
+
+  if (verifiedProduct.verificationSource === AMUNDI_SOURCE) {
+    return getAmundiAdjustedHistoryResponse(isin, verifiedProduct, forceRefresh);
   }
 
   const verifiedListing = { ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace };
