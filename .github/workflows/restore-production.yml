@@ -1,0 +1,174 @@
+name: Restore validated InvestPilot production build
+
+on:
+  push:
+    branches:
+      - ops/restore-production-0-12-16
+    paths:
+      - .github/workflows/restore-production.yml
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: investpilot-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  independent-code-review:
+    name: Independent CodeQL security review
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact restoration commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+          build-mode: none
+      - name: Run independent static security analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:javascript-typescript
+
+  independent-tests:
+    name: Independent test agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact restoration commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+      - name: Verify application and lockfile versions
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const app = fs.readFileSync('src/lib/app-version.ts', 'utf8');
+          if (lock.version !== pkg.version || lock.packages?.['']?.version !== pkg.version
+              || !app.includes(`export const APP_VERSION = "${pkg.version}";`)) {
+            throw new Error('Version mismatch across package.json, package-lock.json and app-version.ts');
+          }
+          if (pkg.version !== '0.12.16') throw new Error(`Unexpected restoration version: ${pkg.version}`);
+          console.log('Version consistency verified:', pkg.version);
+          NODE
+      - name: TypeScript verification
+        run: npm run typecheck
+      - name: Full unit and regression suite
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Patch and conflict-marker audit
+        run: |
+          git diff --check
+          if git grep -n -E '^(<<<<<<< |=======|>>>>>>> )' -- ':!package-lock.json'; then
+            echo "Merge conflict markers found"
+            exit 1
+          fi
+
+  deploy:
+    name: Deploy validated version 0.12.16 and verify production
+    needs:
+      - independent-code-review
+      - independent-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact reviewed restoration commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Final dependency audit
+        run: npm audit --audit-level=high
+      - name: Final build
+        run: npm run build
+      - name: Verify Cloudflare token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          response=$(curl --silent --show-error --get https://api.cloudflare.com/client/v4/user/tokens/verify \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          echo "$response" | node -e '
+            let s="";
+            process.stdin.on("data",d=>s+=d).on("end",()=>{
+              const r=JSON.parse(s);
+              if (!r.success || r.result?.status !== "active") process.exit(1);
+              console.log("Cloudflare token active");
+            });
+          '
+      - name: Deploy exact validated commit
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 deploy --config wrangler.toml
+      - name: Verify production health and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if curl --silent --show-error --fail --max-time 15 \
+              https://analysefinanciere.boudas-pascal.workers.dev/api/health -o /tmp/health.json; then
+              break
+            fi
+            sleep 4
+          done
+          node <<'NODE'
+          const fs = require('fs');
+          const d = JSON.parse(fs.readFileSync('/tmp/health.json', 'utf8'));
+          if (d.status !== 'ok' || d.version !== '0.12.16') {
+            console.error('Production health/version mismatch:', d);
+            process.exit(1);
+          }
+          console.log('Production health verified:', JSON.stringify(d));
+          NODE
+      - name: Verify Amundi catalogue and historical performance coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail --max-time 120 \
+            https://analysefinanciere.boudas-pascal.workers.dev/api/catalog/amundi -o /tmp/amundi.json
+          node <<'NODE'
+          const fs = require('fs');
+          const d = JSON.parse(fs.readFileSync('/tmp/amundi.json', 'utf8'));
+          const coverage = d.audit?.performanceCoverage;
+          const sample = d.products?.find(p => p.isin === 'LU1135865084');
+          const fields = ['performance1y','performance3y','performance5y','performance10y'];
+          const missing = fields.filter(k => !Number.isFinite(Number(sample?.[k])));
+          if (d.status !== 'ok' || d.completeness !== 'complete' || d.productCount < 500
+              || !coverage || !(coverage.oneYear > 0) || !(coverage.threeYears > 0)
+              || !(coverage.fiveYears > 0) || !(coverage.tenYears > 0) || !sample || missing.length) {
+            console.error('Amundi catalogue/performance verification failed:', {
+              productCount: d.productCount, completeness: d.completeness, coverage, missing
+            });
+            process.exit(1);
+          }
+          console.log('Amundi verified:', JSON.stringify({
+            productCount: d.productCount, completeness: d.completeness, coverage,
+            sample: Object.fromEntries(fields.map(k => [k, sample[k]]))
+          }));
+          NODE
+      - name: Verify public application
+        run: curl --silent --show-error --fail --max-time 30 https://analysefinanciere.boudas-pascal.workers.dev/ | grep -qi "InvestPilot"
