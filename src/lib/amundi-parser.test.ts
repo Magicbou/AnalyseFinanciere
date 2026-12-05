@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeOfficialPerformancePct } from "./official-performance";
-import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, isCompleteAmundiFinderPayload, parseAmundiRows } from "./amundi-parser";
+import { countUniqueAmundiProducts, discoverAmundiPaginationLinks, extractAmundiTotal, parseAmundiRows } from "./amundi-parser";
 const source = "https://www.amundietf.fr/fr/professionnels/produits-etf/recherche";
 const row = "<div>ETF_FINDER_SUMMARY</div><table><tbody><tr>" +
   "<td><a>SP5C FP</a></td><td>LYX0Q9</td><td>Amundi Core S&amp;P 500 Swap UCITS ETF Acc Code ISIN LU1135865084</td>" +
