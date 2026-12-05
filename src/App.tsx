@@ -1238,7 +1238,7 @@ function App() {
         </div>
         {eligibilityFilter!=="all"&&<div className="eligibility-notice">
           {eligibilityFilter==="assurance-vie"?`Preuves AV : supports explicitement listés dans les référentiels Lucya CNP / Fortuneo Vie et ISIN avec accès AV publié par Amundi (${Object.keys(amundiAvContractCounts).length} références ; ${amundiAvEvidenceStatus}).`
-            :eligibilityFilter==="pea"?`PEA : référentiel officiel Amundi uniquement (${verifiedPeaIsins.size} ISIN ; ${peaEvidenceStatus}). Aucun classement PEA n'est extrapolé aux autres émetteurs.`
+            :eligibilityFilter==="pea"?`PEA : ${peaEligibleCount} ETF du catalogue Amundi correspondent à ${verifiedPeaIsins.size} ISIN du référentiel officiel (${peaEvidenceStatus}). Aucun classement PEA n'est extrapolé aux autres émetteurs.`
             :eligibilityFilter==="both"?`Intersection stricte des preuves Assurance-vie et PEA Amundi : ${verifiedPeaIsins.size} ISIN PEA ; ${peaEvidenceStatus}.`
             :`CTO uniquement : ETF Amundi absent des référentiels AV et PEA Amundi collectés. Filtre désactivé si une collecte est partielle ou indisponible. Les autres émetteurs restent non classés faute de référentiel PEA vérifié.`}
         </div>}
