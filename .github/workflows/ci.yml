@@ -39,6 +39,26 @@ jobs:
             console.log("Amundi NAV API shape", JSON.stringify({ topLevelType: Array.isArray(payload) ? "array" : typeof payload, topLevelKeys: Object.keys(item ?? {}), navHistoryCount: history.length, firstPoint: history[0] ?? null, lastPoint: history.at(-1) ?? null, candidateHistoryKeys: Object.keys(item ?? {}).filter(key => /nav|dividend|distribution|performance/i.test(key)) }, null, 2));
           }
           NODE
+      - name: Inspect Amundi product-page scripts for adjusted NAV API (diagnostic only)
+        run: |
+          node --input-type=module <<'NODE'
+          const url = "https://www.amundietf.fr/fr/professionnels/produits/equity/amundi-core-sp-500-swap-ucits-etf-eur-dist/lu0496786574";
+          const headers = { "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.12.12)", Accept: "text/html,application/xhtml+xml" };
+          const response = await fetch(url, { headers });
+          const html = await response.text();
+          console.log("Amundi product page", response.status, "bytes", html.length);
+          const scripts = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(match => new URL(match[1], url).toString());
+          console.log("Amundi product scripts", JSON.stringify(scripts, null, 2));
+          const terms = ["product-services/fdr/share", "navHistory", "adjustedNav", "performanceHistory", "CUMULATIVEPERFORMANCE", "DIVIDENDSDATA_SUMMARY", "adjustedNavHistory"];
+          for (const scriptUrl of scripts.filter(value => /product|page|main|app|chunk/i.test(value)).slice(0, 20)) {
+            const scriptResponse = await fetch(scriptUrl, { headers: { "User-Agent": headers["User-Agent"], Accept: "*/*" } });
+            if (!scriptResponse.ok) continue;
+            const source = await scriptResponse.text();
+            const found = [];
+            for (const term of terms) { const at = source.indexOf(term); if (at >= 0) found.push({ term, snippet: source.slice(Math.max(0, at - 180), Math.min(source.length, at + 420)) }); }
+            if (found.length) console.log("Amundi script matches", scriptUrl, JSON.stringify(found, null, 2));
+          }
+          NODE
       - name: Smoke-test the Cloudflare Worker and static assets
         shell: bash
         run: |
