@@ -73,15 +73,3 @@ export function discoverAmundiPaginationLinks(html: string, sourceUrl: string): 
 }
 
 
-/** Accept finder data only when every official catalogue page was parsed. */
-export function isCompleteAmundiFinderPayload(payload: unknown): boolean {
-  if (!payload || typeof payload !== "object") return false;
-  const value = payload as Record<string, unknown>;
-  return value.status === "ok"
-    && value.completeness === "complete"
-    && typeof value.sourceTotal === "number"
-    && value.sourceTotal > 0
-    && value.productCount === value.sourceTotal
-    && value.failedPageCount === 0
-    && value.paginationTruncated === false;
-}
