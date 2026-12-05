@@ -128,8 +128,8 @@ Aucune intégration applicative ne peut être proposée tant que ne sont pas dis
 La section 3.50 des State Transition and Validation Rules GLEIF v2.8.6 (30 septembre 2026) ajoute des contrôles structurels qui doivent être testés séparément de la seule cohérence des statuts :
 
 - Le `StartNode` de toute relation de fonds doit être une entité de catégorie `FUND`.
-- Pour `IS_SUBFUND_OF), le `EndNode` doit également être de catégorie `FUND`.
-- Pour `IS_FEEDER_TO), le `EndNode` doit également être de catégorie `FUND`.
+- Pour `IS_SUBFUND_OF`, le `EndNode` doit également être de catégorie `FUND`.
+- Pour `IS_FEEDER_TO`, le `EndNode` doit également être de catégorie `FUND`.
 - Pour `IS_FUND-MANAGED_BY`, le `EndNode` peut être de catégorie `FUND`, `GENERAL` ou `SOLE_PROPRIETOR`. Ne pas imposer à tort que tout gestionnaire soit lui-même catégorisé `FUND`.
 - Une entité de fonds peut fournir au maximum un Relationship Record de type `IS_SUBFUND_OF` et au maximum un de type `IS_FEEDER_TO`.
 - Une relation de fonds `ACTIVE` doit comporter un `RelationshipPeriod` de type `RELATIONSHIP_PERIOD`, avec `StartDate` renseignée et sans `EndDate`.
