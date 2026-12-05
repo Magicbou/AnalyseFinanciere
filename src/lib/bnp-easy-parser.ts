@@ -19,7 +19,7 @@ export function isOfficialBnpProductUrl(value: string, isin: string): boolean {
     const url = new URL(value);
     const normalizedIsin = isin.trim().toUpperCase();
     if (url.protocol !== "https:" || url.hostname.toLowerCase() !== BNP_PRODUCT_HOST ||
-        url.username || url.password || !url.pathname.toLowerCase().startsWith(BNP_PRODUCT_PATH)) return false;
+        url.username || url.password || url.port !== "" || !url.pathname.toLowerCase().startsWith(BNP_PRODUCT_PATH)) return false;
     const pathIsins = url.pathname.match(/[A-Z]{2}[A-Z0-9]{10}/gi) ?? [];
     return pathIsins.length === 1 && pathIsins[0].toUpperCase() === normalizedIsin &&
       isValidIsin(normalizedIsin);
