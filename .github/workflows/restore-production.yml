@@ -1,4 +1,5 @@
 name: Restore validated InvestPilot production build
+# One-off guarded production restoration; exact source commit pinned to develop 0.12.16.
 
 on:
   push:
