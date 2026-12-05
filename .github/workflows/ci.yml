@@ -128,7 +128,7 @@ jobs:
           }
           console.log("Official Amundi adjusted NAV 1/3/5/10-year history verified", {isin:product.isin,from:history.from,to:history.to,pointCount:history.points.length,periods:Object.fromEntries(keys.map(([key])=>[key,history.trailingReturns[key].returnPct])),comparisons});
           NODE
-          node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/investpilot-fx.json","utf8")); if(!Array.isArray(data.observations) || data.observations.length!==4) { console.error(data); process.exit(1); }'
+          node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("/tmp/investpilot-fx.json","utf8")); const allowed=["ok","source_unavailable","no_observation","unrecognized_format","invalid_observation","stale"]; if(!["ok","unavailable"].includes(d.status) || !Array.isArray(d.observations) || d.observations.length!==4) { console.error(d); process.exit(1); } for(const item of d.observations) { if(!allowed.includes(item.status)) throw new Error("Unknown ECB FX status: "+JSON.stringify(item)); if(item.status==="ok" && (!Number.isFinite(item.rate) || item.rate<=0 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(item.observationDate||""))) throw new Error("Invalid ECB FX observation: "+JSON.stringify(item)); if(item.status!=="ok" && item.rate!==null) throw new Error("Unavailable ECB FX observation must not expose a rate: "+JSON.stringify(item)); }'
           # Exercise every newly connected issuer and eligibility endpoint. Upstream outages are accepted only as explicit source_unavailable responses; malformed payloads and invented fields fail CI.
           for endpoint in bnp-paribas ishares xtrackers amundi-av amundi-pea; do
             response_file="/tmp/investpilot-${endpoint}.json"
