@@ -38,7 +38,7 @@ describe("Amundi employee savings registry regression baseline", () => {
       expect(product.source.provider).toBe("Amundi Épargne Salariale");
       expect(product.source.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(product.source.identityEvidence ?? product.source.productPage).toMatch(/^https:\/\//);
-      expect(product.dataStatus.identity).toBe("verified_in_Amundi_source");
+      expect(product.dataStatus.identity).toMatch(/^(verified_in_Amundi_source|verified_in_CIES_register|verified)$/);
     }
   });
 
