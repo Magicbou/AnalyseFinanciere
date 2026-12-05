@@ -90,6 +90,11 @@ jobs:
             [{"lei":lei,**data} for lei,data in mapped.items()],
             key=lambda x:(-x["isin_count"],x["legal_name"].lower())
           )
+          category_counts=collections.Counter(x["entity_category"] or "UNKNOWN" for x in ranking)
+          venue_operator_candidates=[
+            x for x in ranking
+            if any(token in x["legal_name"].lower() for token in ("trading facility","tradeweb","exchange operator","market operator"))
+          ]
           result={
             "source":"ESMA FIRDS + GLEIF public API",
             "retrieved_at_utc":now.isoformat(),
@@ -98,12 +103,16 @@ jobs:
             "distinct_esma_issuer_leis":len(targets),
             "lei_mapped_to_gleif_legal_entity":len(mapped),
             "lei_unmatched_in_gleif":len(unmatched),
+            "gleif_entity_category_counts":dict(category_counts),
+            "possible_venue_operator_candidates":venue_operator_candidates,
             "top_100_issuer_legal_entities":ranking[:100],
+            "all_issuer_legal_entities":ranking,
             "unmatched_lei_sample":unmatched[:100],
             "limitations":[
-              "ESMA CFI CE records are discovery candidates; not all are confirmed ETF funds.",
-              "LEI legal entity is not automatically equivalent to commercial ETF brand or asset manager.",
-              "The issuer ranking counts distinct ISINs per LEI; final product catalogue requires issuer-group review."
+              "ESMA CFI CE records are ETF-classified instrument records, counted by ISIN/MIC listing; they are not the number of unique funds.",
+              "RTS 23 field 5 is normally the issuer LEI but may be the trading venue operator LEI in specified cases; venue-operator candidates require separate review.",
+              "GLEIF entity category FUND identifies fund entities; GENERAL entities must not be automatically treated as ETF brands.",
+              "A fund legal entity is not automatically equivalent to a commercial ETF brand or asset manager; brand grouping requires verified relationships and issuer-source checks."
             ]
           }
           with open("esma-gleif-issuer-map.json","w") as f: json.dump(result,f,ensure_ascii=False,indent=2)
