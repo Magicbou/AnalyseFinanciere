@@ -33,6 +33,8 @@ export type GleifRelationshipRecord = {
   registrationStatus: string | null;
   /** RR-CDF ValidationSources, when present in the source. */
   validationSources?: string | null;
+  /** Managing LOU identifier as published in the relationship record. */
+  managingLou?: string | null;
   /** All source periods; do not flatten ACCOUNTING/DOCUMENT_FILING periods. */
   periods?: readonly GleifPeriod[];
   /** Legacy convenience fields; used only when periods are not supplied. */
@@ -78,8 +80,8 @@ export type GleifFindingCode =
   | "multiple_relationship_periods" | "active_missing_start_date" | "active_has_end_date"
   | "retired_missing_period_end_date" | "fund_accounting_period_present"
   | "invalid_source_sha256" | "invalid_source_timestamp" | "invalid_source_url"
-  | "start_node_context_unverified" | "start_node_not_fund"
-  | "end_node_context_unverified" | "end_node_not_fund"
+  | "start_node_context_unverified" | "start_node_context_lei_mismatch" | "start_node_not_fund"
+  | "end_node_context_unverified" | "end_node_context_lei_mismatch" | "end_node_not_fund"
   | "manager_node_category_review";
 
 export type GleifFindingOutcome = "issue" | "review" | "not_verifiable";
@@ -88,6 +90,20 @@ export type GleifFinding = {
   outcome: GleifFindingOutcome;
   message: string;
 };
+
+export type GleifAuditStatus = "conformant" | "issue" | "review" | "not_applicable" | "not_verifiable";
+
+/** Summarize a control run without treating missing context as success. */
+export function summarizeGleifAudit(
+  findings: readonly GleifFinding[],
+  applicable = true
+): GleifAuditStatus {
+  if (!applicable) return "not_applicable";
+  if (findings.some(f => f.outcome === "issue")) return "issue";
+  if (findings.some(f => f.outcome === "not_verifiable")) return "not_verifiable";
+  if (findings.some(f => f.outcome === "review")) return "review";
+  return "conformant";
+}
 
 const LEI_PATTERN = /^[A-Z0-9]{18}[0-9]{2}$/;
 const RELATIONSHIP_STATUSES = new Set(["ACTIVE", "INACTIVE", "NULL"]);
@@ -210,6 +226,8 @@ export function auditGleifFundRelationship(
   if (FUND_TYPES.includes(record.relationshipType)) {
     if (!context.startNode) {
       add("start_node_context_unverified", "not_verifiable", "StartNode Level 1 category is unavailable; C000332 cannot be evaluated.");
+    } else if (normalizeGleifLei(context.startNode.lei) !== normalizeGleifLei(record.startNodeLei)) {
+      add("start_node_context_lei_mismatch", "issue", "StartNode Level 1 context LEI does not match the RR-CDF StartNode.");
     } else if (normalized(context.startNode.entityCategory) !== "FUND") {
       add("start_node_not_fund", "issue", "StartNode declaring a fund relationship must be category FUND (C000332).");
     }
@@ -217,6 +235,8 @@ export function auditGleifFundRelationship(
     if (record.relationshipType === "IS_SUBFUND_OF" || record.relationshipType === "IS_FEEDER_TO") {
       if (!context.endNode) {
         add("end_node_context_unverified", "not_verifiable", "EndNode Level 1 category is unavailable; C000382 cannot be evaluated.");
+      } else if (normalizeGleifLei(context.endNode.lei) !== normalizeGleifLei(record.endNodeLei)) {
+        add("end_node_context_lei_mismatch", "issue", "EndNode Level 1 context LEI does not match the RR-CDF EndNode.");
       } else if (normalized(context.endNode.entityCategory) !== "FUND") {
         add("end_node_not_fund", "issue", "EndNode of IS_SUBFUND_OF/IS_FEEDER_TO must be category FUND (C000382).");
       }
@@ -241,6 +261,7 @@ export function gleifRelationshipIdentity(record: GleifRelationshipRecord): stri
     record.relationshipStatus,
     record.registrationStatus,
     record.validationSources ?? null,
+    record.managingLou ?? null,
     (record.periods ?? []).map(p => [p.periodType, p.startDate ?? null, p.endDate ?? null]),
     record.startDate ?? null,
     record.endDate ?? null,
