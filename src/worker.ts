@@ -14,7 +14,7 @@ import { APP_VERSION } from "./lib/app-version";
 import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
 import { auditHistoricalCloseSeries, auditTrailingReturns, calculateTrailingReturns } from "./lib/trailing-returns";
-import { extractOfficialPerformancePct, normalizeOfficialPerformancePct } from "./lib/official-performance";
+import { extractOfficialPerformancePct } from "./lib/official-performance";
 import { resolveAmundiOfficialPerformances } from "./lib/amundi-performance";
 
 
