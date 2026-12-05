@@ -1,0 +1,46 @@
+name: ESMA FIRDS schema inspection
+
+on:
+  push:
+    branches:
+      - audit/bnp-catalogue-complet
+    paths:
+      - .github/workflows/esma-firds-schema.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download current full file and inspect XML structure
+        run: |
+          python - <<'PY'
+          import requests, zipfile, io, json
+          from xml.etree import ElementTree as ET
+          url = "https://firds.esma.europa.eu/firds/FULINS_C_20261205_01of01.zip"
+          r = requests.get(url, timeout=180); r.raise_for_status()
+          z = zipfile.ZipFile(io.BytesIO(r.content))
+          name = next(n for n in z.namelist() if n.endswith(".xml"))
+          def local(t): return t.rsplit("}",1)[-1]
+          with z.open(name) as f:
+              for event, elem in ET.iterparse(f, events=("end",)):
+                  if local(elem.tag) != "FinInstrmRptgRefData":
+                      continue
+                  cfi = next(((x.text or "").strip() for x in elem.iter() if local(x.tag)=="ClssfctnTp"), "")
+                  if cfi.startswith("CE"):
+                      out = {"record_tag":local(elem.tag),"cfi":cfi,"tree":[]}
+                      for child in list(elem):
+                          item={"tag":local(child.tag),"children":[]}
+                          for sub in child.iter():
+                              if sub is child: continue
+                              val=(sub.text or "").strip()
+                              if val:
+                                  item["children"].append({"tag":local(sub.tag),"value":val[:200]})
+                          out["tree"].append(item)
+                      print(json.dumps(out,ensure_ascii=False,indent=2))
+                      break
+                  elem.clear()
+          PY
