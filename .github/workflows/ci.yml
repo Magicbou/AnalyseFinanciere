@@ -44,6 +44,7 @@ jobs:
           grep -q "auditTrailingReturns(displayedPoints, trailingReturns)" src/worker.ts
           grep -q 'status: "validated"' src/worker.ts
           grep -q "history.trailingReturns" src/App.tsx
+          grep -q "history.dataQuality" src/App.tsx
           grep -q "onPointerMove" src/App.tsx
           grep -q 'performance3y: performance("THREE_YEARS")' src/worker.ts
           grep -q 'performance5y: performance("FIVE_YEARS")' src/worker.ts
