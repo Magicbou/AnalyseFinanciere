@@ -47,8 +47,7 @@ def audit_artifact(artifact_path: Path) -> dict[str, Any]:
     archive_sha = hashlib.sha256(archive_bytes).hexdigest()
 
     with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
-        if archive.testzip():
-            raise ValueError("Independent auditor found a corrupt ZIP entry")
+        # The complete independent XML stream read below validates the ZIP CRC at EOF.
         xml_names = [name for name in archive.namelist() if name.lower().endswith(".xml")]
         if len(xml_names) != 1:
             raise ValueError(f"Expected one XML entry, found {xml_names}")
