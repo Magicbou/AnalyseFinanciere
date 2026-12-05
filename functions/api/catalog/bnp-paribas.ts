@@ -1,13 +1,14 @@
 import { parseBnpBloombergTicker, parseBnpEasyPublicSelection } from "../../../src/lib/bnp-easy-parser";
+import { fetchWithRetry } from "../../../src/lib/retry-fetch";
 
 type PagesContext = { request: Request };
 const SOURCE_URL = "https://mabanque.bnpparibas/fr/epargner/fonds-investissement/investir-etf/";
 
 export async function onRequestGet(_context: PagesContext): Promise<Response> {
   try {
-    const response = await fetch(SOURCE_URL, {
+    const response = await fetchWithRetry(SOURCE_URL, {
       headers: { Accept: "text/html", "User-Agent": "InvestPilot/0.1 (+catalogue source attribution)" }
-    });
+    }, { attempts: 3, timeoutMs: 10000, delaysMs: [750, 1500], maxRetryAfterMs: 3000 });
     if (!response.ok) return Response.json({ status:"source_unavailable", source:SOURCE_URL, upstreamStatus:response.status, products:[] }, {status:502});
     const html = await response.text();
     const products = parseBnpEasyPublicSelection(html, SOURCE_URL);
