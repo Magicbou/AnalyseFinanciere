@@ -2,106 +2,123 @@
 
 ## Statut et périmètre
 
-Document de conception isolé. Cette étape ne modifie ni les données métier, ni les connecteurs, ni le catalogue ETF, ni les migrations de production. Elle n'ajoute aucun enregistrement issu de l'archive GLEIF.
+Document de conception isolé. Aucun changement de données métier, connecteur, catalogue ETF, migration, Worker, API ou interface. Aucun enregistrement de l'archive GLEIF n'est importé.
 
-L'archive officielle GLEIF du 5 décembre 2026 est conservée comme référence externe d'analyse uniquement. Les éléments de contrôle communiqués pour cette archive sont :
+L'archive officielle GLEIF du 5 décembre 2026 est une référence externe d'analyse uniquement :
 - contenu : `GLEIF_FULL_PUBLISHED` ;
 - `ContentDate` XML : `2026-12-05T09:00:01Z` ;
 - 681 748 relations ;
 - taille : 38 505 415 octets ;
 - empreinte SHA-256 vérifiée localement dans le rapport du probe.
 
-L'empreinte elle-même n'est pas recopiée ici : elle doit être reprise depuis le rapport du probe, jamais reconstruite ou supposée.
+L'empreinte n'est pas recopiée ici : la reprendre exclusivement depuis le rapport du probe.
 
-## Sémantique des relations à préserver
+## Sémantique des relations
 
-| Objet source | Type de relation GLEIF | Objet cible | Sens métier |
+| Objet source | Type RR-CDF | Objet cible | Sens |
 |---|---|---|---|
-| Fonds | `IS_FUND-MANAGED_BY` | Gestionnaire légal | Le fonds est géré par le gestionnaire légal déclaré |
+| Fonds | `IS_FUND-MANAGED_BY` | Gestionnaire légal | Le fonds est géré par le gestionnaire déclaré |
 | Compartiment | `IS_SUBFUND_OF` | Fonds parapluie | Le compartiment appartient au fonds parapluie |
 | Feeder | `IS_FEEDER_TO` | Master | Le feeder est relié au fonds maître |
 
-Les codes de relation doivent être conservés tels que publiés par GLEIF. Ne pas les remplacer par une relation générique « émetteur → fonds » et ne pas inverser source et cible.
+Conserver les codes et l'orientation StartNode → EndNode publiés. Ne pas généraliser ces liens en une relation « émetteur → fonds ». GLEIF décrit un enregistrement par relation et distingue les entités liées de l'enregistrement administratif de cette relation.
 
-## Deux statuts indépendants
+Références : RR-CDF 2.1, documentation et notes de version ; GLEIF API Changes pour les trois relations de fonds.
 
-Le modèle doit porter deux champs distincts, sans conversion implicite entre eux :
+## Deux champs sémantiquement distincts — avec règles de cohérence
 
-- `relationship_status` : état de la relation, valeurs observées attendues `ACTIVE`, `INACTIVE` ou `NULL`.
-- `record_status` : état de l'enregistrement GLEIF, par exemple `PUBLISHED`, `RETIRED`, `ANNULLED`, etc.
+Le modèle conserve séparément les deux valeurs source :
 
-Règles impératives :
-1. Ne jamais déduire `relationship_status` de `record_status`, ni l'inverse.
-2. Préserver la valeur source exacte ; une valeur absente reste `NULL`, elle n'est pas remplacée par `ACTIVE` ou `PUBLISHED`.
-3. Ne pas filtrer les relations inactives ou les enregistrements retirés/annulés lors de l'analyse de référence : ils peuvent être nécessaires pour comprendre l'historique et les contradictions.
-4. Toute règle de sélection d'une relation « courante » devra être explicitée et testée séparément ; elle ne fait pas partie de ce cadrage.
+- `relationship_status` = RR-CDF `Relationship/RelationshipStatus`, XPath `/RelationshipRecord/Relationship/RelationshipStatus`. Valeurs : `ACTIVE`, `INACTIVE`, `NULL`.
+- `registration_status` = RR-CDF `Registration/RegistrationStatus`, XPath `/RelationshipRecord/Registration/RegistrationStatus`. C'est le statut d'enregistrement de la relation auprès du Managing LOU. Le terme `record_status` peut être utilisé comme alias interne, mais le nom source doit rester explicite et documenté.
 
-## Modèle logique proposé pour une future intégration
+Ces champs ne sont jamais interchangeables et aucune valeur ne doit être calculée à partir de l'autre. En revanche, les règles de validation GLEIF imposent des combinaisons cohérentes. Séparation des champs ne signifie donc pas indépendance sans contraintes.
 
-Une relation candidate devra pouvoir représenter au minimum :
-- identifiant de l'entité source (LEI) ;
-- identifiant de l'entité cible (LEI) ;
-- code de relation GLEIF exact ;
+### Règles normatives et exceptions
+
+D'après les State Transition and Validation Rules GLEIF v2.8.6 du 30 septembre 2026 :
+
+- `RegistrationStatus=PUBLISHED` implique normalement `RelationshipStatus=ACTIVE` et `ValidationSources` différent de `PENDING`.
+- `RegistrationStatus=RETIRED` implique `RelationshipStatus=INACTIVE`.
+- `RegistrationStatus=CANCELLED` ne doit pas être publié.
+- `RelationshipStatus=NULL` est prévu notamment lorsque `RegistrationStatus` vaut `DUPLICATE` ou `ANNULLED`.
+- Une relation `INACTIVE` doit avoir un statut d'enregistrement parmi `RETIRED`, `PENDING_TRANSFER` ou `PENDING_ARCHIVAL` selon le contrôle qualité GLEIF C000256.
+- Il existe des cas particuliers explicitement documentés pour les fonds en formation : les relations peuvent temporairement être `NULL` avec `RegistrationStatus=PUBLISHED`. Cette exception ne doit pas être généralisée ; elle doit être contrôlée avec le contexte du fonds et les règles de transition applicables.
+
+Ne pas transformer ces règles en coercition. Une combinaison inattendue doit être conservée telle que reçue, signalée et classée (violation normative, exception documentée, ou cas à investiguer). Ne jamais corriger silencieusement les données à l'import ou à l'analyse.
+
+Statuts d'enregistrement : ne pas coder en dur une liste réduite telle que PUBLISHED/RETIRED/ANNULLED. Préserver toute valeur source et s'appuyer sur la version applicable de la liste de statuts GLEIF. Les statuts transitoires et d'erreur d'enregistrement doivent être pris en compte.
+
+## Modèle logique minimal pour une éventuelle intégration future
+
+Une relation candidate devra conserver :
+- `start_node_lei` et `end_node_lei` (sans inversion) ;
+- `relationship_type` exact ;
 - `relationship_status` nullable ;
-- `record_status` distinct ;
-- référence de provenance au fichier/source et à sa date de contenu.
+- `registration_status` distinct ;
+- dates/périodes de relation si présentes ;
+- `validation_sources`, `managing_lou` et autres champs de contrôle utiles si présents ;
+- identifiant de provenance, nom/version du fichier, `ContentDate`, date de récupération et empreinte vérifiée.
 
-Les noms d'entités, catégories, dates de validité et autres attributs ne doivent être ajoutés que s'ils sont réellement présents dans les enregistrements source et accompagnés de leur provenance. Ne pas déduire une identité juridique à partir du nom commercial d'un ETF ou de son ticker.
+Ne conserver que les champs réellement présents dans la source et leur provenance. Ne jamais inférer une identité juridique à partir d'un nom commercial d'ETF ou d'un ticker. Le LEI identifie l'entité ; les relations ne prouvent pas à elles seules qu'une entité est l'émetteur commercial d'un produit.
 
-## Contrôles d'analyse requis avant toute décision d'intégration
+## Contrôles d'analyse requis sur l'archive de référence
 
-- Vérifier les codes de relation et le sens source/cible sur des exemples réels de chaque type.
-- Vérifier indépendamment les distributions de `relationship_status` et `record_status`, y compris les valeurs nulles et inconnues.
-- Contrôler les LEI source/cible, leur format et leur présence dans le référentiel d'entités utilisé pour l'analyse.
-- Détecter les doublons exacts sans confondre deux enregistrements ayant des statuts ou périodes différents.
-- Conserver les relations inactives, retirées ou annulées dans les résultats d'audit ; les règles de sélection doivent être présentées comme des vues dérivées.
-- Produire un rapport d'écarts traçable avec exemples, compteurs, source et limites.
+1. Parser l'archive en lecture seule et vérifier le schéma RR-CDF / la structure effective du fichier.
+2. Contrôler les 681 748 enregistrements annoncés : nombre réel, doublons, erreurs de parsing et couverture des types de relation.
+3. Produire des distributions indépendantes de `RelationshipStatus` et `RegistrationStatus`, en gardant les valeurs NULL, absentes et inconnues distinctes.
+4. Contrôler les combinaisons de statuts selon la version des règles GLEIF applicable au fichier, en isolant les exceptions de fonds en formation.
+5. Contrôler format et cohérence des LEI StartNode/EndNode, présence des nœuds, sens source/cible et références croisées.
+6. Détecter les doublons exacts sans fusionner des enregistrements qui diffèrent par statut, période ou provenance.
+7. Produire un rapport traçable avec compteurs, exemples anonymisés si nécessaire, règle appliquée, source, limites et liste des anomalies.
+8. Ne pas exclure les relations inactives ou les enregistrements retirés/annulés de l'analyse historique ; les vues « courantes » doivent être des vues dérivées et documentées.
 
-## Tests de non-régression à exiger
+## Matrice de tests
 
-1. Un fonds relié à son gestionnaire légal par `IS_FUND-MANAGED_BY`.
-2. Un compartiment relié à son fonds parapluie par `IS_SUBFUND_OF`.
-3. Un feeder relié à son master par `IS_FEEDER_TO`.
-4. Même `record_status` avec des `relationship_status` différents : les deux champs restent distincts.
-5. Même `relationship_status` avec des `record_status` différents : les deux champs restent distincts.
-6. Valeurs nulles et valeurs non reconnues préservées sans coercition.
-7. Aucun import de l'archive ni création de données de production pendant cette phase.
+Les cas suivants doivent être testés comme conservation et validation, et non supposés tous présents dans le fichier :
 
-## Garde-fous InvestPilot
-
-- L'archive GLEIF est un matériau de vérification externe, pas une source à ingérer dans les tables applicatives.
-- Aucun changement de schéma D1, de Worker, d'API ou d'interface dans cette phase documentaire.
-- Aucun changement sur le catalogue Amundi, les connecteurs émetteurs ou l'épargne salariale.
-- La branche `develop` reste la référence 0.12.16 ; les PR #144 et #145 restent isolées et ne sont ni fusionnées ni retargetées par ce chantier.
-- Pas de fusion ni de déploiement sans audit indépendant, tests complets et accord explicite.
-
-
-## Matrice de tests de séparation des statuts
-
-Les cas suivants sont des tests de conservation des champs, pas une affirmation que chaque combinaison est présente dans l'archive :
-
-| relationship_status | record_status | Résultat attendu |
+| RelationshipStatus | RegistrationStatus | Attendu |
 |---|---|---|
-| ACTIVE | PUBLISHED | Conserver les deux valeurs |
-| INACTIVE | PUBLISHED | Conserver les deux valeurs ; ne pas promouvoir en actif |
-| NULL | PUBLISHED | Conserver le statut de relation NULL |
-| ACTIVE | RETIRED | Conserver les deux valeurs ; ne pas réactiver l'enregistrement |
-| INACTIVE | ANNULLED | Conserver les deux valeurs |
-| NULL | valeur absente | Conserver les deux champs comme NULL |
-| valeur inconnue | valeur inconnue | Préserver la valeur brute et signaler la valeur non reconnue |
+| ACTIVE | PUBLISHED | Cohérent sous réserve des autres règles de publication |
+| INACTIVE | RETIRED | Cohérent |
+| INACTIVE | PENDING_TRANSFER | Cohérence à vérifier selon le cycle de transfert |
+| INACTIVE | PENDING_ARCHIVAL | Cohérence à vérifier selon le cycle de transfert |
+| NULL | DUPLICATE | Conserver les deux valeurs ; cas prévu |
+| NULL | ANNULLED | Conserver les deux valeurs ; cas prévu |
+| NULL | PUBLISHED | Ne pas rejeter sans examiner l'exception documentée de fonds en formation |
+| INACTIVE | PUBLISHED | Conserver les valeurs brutes et signaler la violation de règle |
+| ACTIVE | RETIRED | Conserver les valeurs brutes et signaler la violation de règle |
+| valeur inconnue | valeur inconnue | Préserver les valeurs brutes et signaler les valeurs non reconnues |
+| valeur absente | valeur absente | Conserver l'absence/NULL sans valeur par défaut |
 
-Les tests doivent aussi vérifier que :
-- filtrer les enregistrements `PUBLISHED` ne réécrit pas le statut de relation ;
-- filtrer les relations `ACTIVE` ne réécrit pas le statut d'enregistrement ;
-- l'ordre d'application de ces deux filtres ne change pas les valeurs conservées ;
-- une valeur inconnue n'est jamais convertie silencieusement en `NULL`.
+Tests supplémentaires :
+- aucun mapping ne copie `RegistrationStatus` dans `RelationshipStatus` ni inversement ;
+- les filtres sur un champ ne réécrivent jamais l'autre ;
+- l'ordre d'application des filtres ne modifie pas les données sources ;
+- les valeurs inconnues ne sont pas converties silencieusement en NULL ;
+- les règles et exceptions sont versionnées avec la date de contenu du fichier.
 
 ## Conditions de passage à une phase applicative
 
-Aucune intégration applicative ne peut être proposée tant que les éléments suivants ne sont pas réunis :
-1. revue indépendante de la sémantique et du sens source/cible ;
-2. échantillons GLEIF réels et traçables pour les trois types de relation ;
-3. vérification de la structure exacte des champs XML/JSON du fichier officiel ;
-4. rapport des distributions et valeurs nulles des deux statuts, calculées séparément ;
-5. tests automatisés couvrant la matrice ci-dessus et les trois relations ;
-6. preuve explicite qu'aucune donnée de l'archive n'a été importée dans InvestPilot pendant la phase d'analyse.
+Aucune intégration applicative ne peut être proposée tant que ne sont pas disponibles :
+1. échantillons GLEIF réels et traçables pour les trois relations de fonds ;
+2. vérification de la structure exacte du fichier du 5 décembre et du schéma RR-CDF applicable ;
+3. rapport des distributions et de la matrice de cohérence des statuts ;
+4. tests automatisés couvrant orientation, conservation, règles et exceptions ;
+5. revue indépendante du modèle et du rapport d'analyse ;
+6. preuve qu'aucune donnée de l'archive n'a été importée dans les données de production InvestPilot.
+
+## Garde-fous InvestPilot
+
+- Archive GLEIF : matériau de contrôle externe uniquement, aucune ingestion dans les données InvestPilot.
+- Aucun changement de schéma D1, Worker, API ou interface pendant cette phase.
+- Aucun changement Amundi, connecteurs émetteurs ou épargne salariale.
+- `develop` reste sur la référence 0.12.16 ; PR #144 et #145 restent intactes et isolées.
+- Pas de fusion ni de déploiement sans revue indépendante, tests complets et accord explicite.
+
+## Références officielles examinées
+
+- RR-CDF 2.1 — documentation du format : https://www.gleif.org/content/4_lei-data/1_access-and-use-lei-data/4_level-2-data-relationship-record-rr-cdf-2-1-format/rr-cdf_version_2.1-documentation.html
+- State Transition and Validation Rules v2.8.6 (2026-09-30), notamment §§ 3.52 et 3.57 : https://www.gleif.org/media/pages/lei-data/gleif-data-quality-management/downloads/fc99ee12dc-1791359395/2026-09-30_state-transition-validation-rules_2.8.6_final.pdf
+- GLEIF Data Quality Check C000256 : https://www.gleif.org/en/lei-data/gleif-data-quality-management/data-quality-checks/details
+- GLEIF API Changes — relations de fonds : https://www.gleif.org/content/4_lei-data/1_access-and-use-lei-data/6_supporting-documents/GLEIF-API-Changes-Documentation.html
