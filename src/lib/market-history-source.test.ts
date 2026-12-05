@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveVerifiedHistoryListing } from "./market-history-source";
+import { hasCompleteVerifiedMarketListing, resolveVerifiedHistoryListing } from "./market-history-source";
 import type { AmundiCatalogProduct } from "./catalog";
 
 const amundiProduct = (overrides: Partial<AmundiCatalogProduct> = {}): AmundiCatalogProduct => ({
