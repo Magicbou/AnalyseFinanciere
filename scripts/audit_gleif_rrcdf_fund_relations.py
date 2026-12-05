@@ -118,6 +118,11 @@ def audit_artifact(artifact_path: Path) -> dict[str, Any]:
         "registration_status_counts_match": dict(sorted(registration_statuses.items())) == producer_summary["registrationStatuses"],
         "validation_source_counts_match": dict(sorted(validation_sources.items())) == producer_summary["validationSources"],
         "fund_record_fingerprints_match": fingerprints == producer_fingerprints,
+        "duplicate_fund_fingerprints_match": (
+            target_count - len(fingerprints)
+            == producer_summary["duplicateFundRecordFingerprints"]
+        ),
+        "archive_size_matches": len(archive_bytes) == source["archiveBytes"],
     }
     return {
         "audit": "independent GLEIF RR-CDF re-download and streaming recount",
