@@ -21,6 +21,24 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Inspect Amundi official NAV history API (diagnostic only)
+        run: |
+          node --input-type=module <<'NODE'
+          const isin = "LU0496786574";
+          const url = `https://www.amundi.fr/product-services/fdr/share/v3/full/${isin}`;
+          const headers = { "Content-Type": "application/json", Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.12.12)" };
+          for (const fields of [["navHistory"], ["navHistory", "dividendHistory", "dividends", "adjustedNavHistory", "performanceHistory"]]) {
+            const response = await fetch(url, { method: "POST", headers, body: JSON.stringify({ fields }) });
+            const body = await response.text();
+            console.log("Amundi NAV API status", response.status, "requestedFields", fields.join(","));
+            if (!response.ok) { console.log(body.slice(0, 800)); continue; }
+            let payload;
+            try { payload = JSON.parse(body); } catch { console.log("non-JSON", body.slice(0, 800)); continue; }
+            const item = Array.isArray(payload) ? payload[0] : payload;
+            const history = item?.navHistory ?? item?.data?.navHistory ?? [];
+            console.log("Amundi NAV API shape", JSON.stringify({ topLevelType: Array.isArray(payload) ? "array" : typeof payload, topLevelKeys: Object.keys(item ?? {}), navHistoryCount: history.length, firstPoint: history[0] ?? null, lastPoint: history.at(-1) ?? null, candidateHistoryKeys: Object.keys(item ?? {}).filter(key => /nav|dividend|distribution|performance/i.test(key)) }, null, 2));
+          }
+          NODE
       - name: Smoke-test the Cloudflare Worker and static assets
         shell: bash
         run: |
