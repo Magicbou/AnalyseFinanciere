@@ -99,3 +99,8 @@ Conséquence : le XLS n'est toujours ni téléchargé ni analysé. Aucun schéma
 5. **Décision de fusion séparée** : aucune fusion ni mise en production sur la seule base du succès des tests techniques.
 
 Si un véritable agent SonarQube séparé est disponible dans l'environnement, il sera ajouté comme contrôle complémentaire ; il n'est pas actuellement exposé dans cette session. Le workflow GitHub **Independent Regression Gate**, lui, a bien été exécuté et a réussi sur ce commit.
+
+
+## Source complémentaire repérée mais exclue
+
+Une recherche documentaire fait remonter un PDF BNP Paribas Asset Management intitulé « BNP PARIBAS EASY — ETF FUNDS RANGE - PASSIVE », hébergé sur le domaine officiel DocFinder. Le document porte explicitement la mention « For professional investors - Do not disclose to external third parties ». Malgré sa présence indexée publiquement, il est exclu comme source de données à intégrer ou redistribuer dans InvestPilot. Il pourra uniquement servir à constater qu'un document de gamme existe ; aucune donnée de ce PDF n'est reprise dans le catalogue. La source publique destinée à la gamme France reste l'export XLS affiché sur la page officielle, dont le téléchargement doit être rendu accessible et vérifié.
