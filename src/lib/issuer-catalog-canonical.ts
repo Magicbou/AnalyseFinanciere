@@ -28,7 +28,7 @@ export type DistributorAvailability = {
 
 export type CanonicalizationIssue = {
   record: IssuerCatalogRecord;
-  reason: "invalid_isin" | "missing_name" | "invalid_source_url" | "conflicting_issuer";
+  reason: "invalid_isin" | "missing_name" | "invalid_source_url" | "conflicting_issuer" | "conflicting_product_attributes";
   acceptedIssuer?: EtfIssuer;
 };
 
@@ -54,15 +54,17 @@ function issuerOf(record: Exclude<IssuerCatalogRecord, { issuer: "Fortuneo" }>):
   return record.issuer;
 }
 
-function recordTicker(record: Exclude<IssuerCatalogRecord, { issuer: "Fortuneo" }>): { ticker: string; sourceUrl: string } | null {
+function recordTicker(record: Exclude<IssuerCatalogRecord, { issuer: "Fortuneo" }>): {
+  ticker: string; sourceUrl: string; evidenceType: EtfSourceEvidence["evidenceType"]
+} | null {
   if (record.issuer === "BNP Paribas") {
-    return record.ticker?.trim() && record.tickerSourceUrl
-      ? { ticker: record.ticker.trim(), sourceUrl: record.tickerSourceUrl }
+    return record.ticker?.trim() && record.tickerSourceUrl && isHttpsUrl(record.tickerSourceUrl)
+      ? { ticker: record.ticker.trim(), sourceUrl: record.tickerSourceUrl, evidenceType: "official_product_page" }
       : null;
   }
   if (record.issuer === "iShares") {
     return record.ticker?.trim()
-      ? { ticker: record.ticker.trim(), sourceUrl: record.sourceUrl }
+      ? { ticker: record.ticker.trim(), sourceUrl: record.sourceUrl, evidenceType: "official_catalogue" }
       : null;
   }
   return null;
@@ -132,7 +134,7 @@ export function canonicalizeIssuerCatalogRecords(
     const unresolvedListingCandidates: UnresolvedListingCandidate[] = ticker
       ? [{
           ticker: ticker.ticker,
-          sourceEvidence: evidence(ticker.sourceUrl, normalizedRetrievedAt, "official_product_page"),
+          sourceEvidence: evidence(ticker.sourceUrl, normalizedRetrievedAt, ticker.evidenceType),
           reason: "mic_not_verified"
         }]
       : [];
@@ -142,6 +144,18 @@ export function canonicalizeIssuerCatalogRecords(
       record.issuer === "iShares" || record.issuer === "Xtrackers" ? record.terPct : null;
 
     if (existing) {
+      if (
+        (existing.shareCurrency && shareCurrency && existing.shareCurrency !== shareCurrency) ||
+        (existing.ongoingChargesPct !== null && ongoingChargesPct !== null &&
+          Number.isFinite(ongoingChargesPct) && existing.ongoingChargesPct !== ongoingChargesPct)
+      ) {
+        quarantined.push({ record, reason: "conflicting_product_attributes", acceptedIssuer: existing.issuer });
+        continue;
+      }
+      if (!existing.shareCurrency && shareCurrency) existing.shareCurrency = shareCurrency;
+      if (existing.ongoingChargesPct === null && typeof ongoingChargesPct === "number" && Number.isFinite(ongoingChargesPct)) {
+        existing.ongoingChargesPct = ongoingChargesPct;
+      }
       for (const item of identityEvidence) {
         if (!existing.identityEvidence.some(current =>
           current.sourceUrl === item.sourceUrl && current.evidenceType === item.evidenceType
