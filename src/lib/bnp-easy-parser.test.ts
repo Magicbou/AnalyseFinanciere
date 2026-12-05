@@ -13,6 +13,15 @@ describe("BNP Paribas retail ETF selection parser", () => {
       { issuer:"BNP Paribas", name:"BNP Paribas Easy Euro Stoxx 50 UCITS ETF EUR C", isin:"FR0012739431", sourceUrl:source, productUrl:"https://www.bnpparibas-am.com/fr-fr/fundsheet/actions/bnp-paribas-easy-euro-stoxx-50-ucits-etf-eur-c-c-fr0012739431/" }
     ]);
   });
+
+  it("uses the product heading and never the section heading for the first ETF", () => {
+    const page = `<h2>Découvrir nos ETF</h2>
+      <h3>BNP Paribas Easy CAC40 ESG UCITS ETF</h3>
+      <a href="https://www.bnpparibas-am.com/fr-fr/fundsheet/actions/bnp-paribas-easy-cac-40-esg-ucits-etf-classique-d-fr0010150458/">Découvrir</a>`;
+    const [product] = parseBnpEasyPublicSelection(page, source);
+    expect(product?.name).toBe("BNP Paribas Easy CAC40 ESG UCITS ETF");
+  });
+
 });
 
 
