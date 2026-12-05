@@ -8,29 +8,33 @@ Statut : spécification technique préalable ; aucune donnée de relation inject
 
 L'enrichissement Level 2 doit rester un référentiel juridique séparé du catalogue produit et des marques commerciales. La relation GLEIF est une déclaration enregistrée dans le Global LEI System ; elle ne constitue pas une preuve de marque, de distributeur, de délégation commerciale ou de qualité de gestionnaire au sens marketing.
 
-Les trois relations de fonds à exploiter sont exclusivement :
+Les trois relations de fonds et leur direction sont définies explicitement par la spécification GLEIF RR-CDF 2.1 :
 
-| Code GLEIF | Sens normalisé | Champs attendus |
+| Code GLEIF | Sens normatif StartNode → EndNode | Interprétation |
 |---|---|---|
-| `IS_FUND-MANAGED_BY` | Fonds → gestionnaire déclaré | StartNode, EndNode, RelationshipType |
-| `IS_SUBFUND_OF` | Compartiment → umbrella fund | StartNode, EndNode, RelationshipType |
-| `IS_FEEDER_TO` | Feeder → master fund | StartNode, EndNode, RelationshipType |
+| `IS_FUND-MANAGED_BY` | Fonds → entité de gestion principale | EndNode est légalement responsable de la constitution et de l'exploitation du fonds |
+| `IS_SUBFUND_OF` | Compartiment → fonds parapluie | EndNode est l'entité umbrella qui porte un ou plusieurs compartiments |
+| `IS_FEEDER_TO` | Feeder fund → master fund | EndNode est le fonds maître dans lequel le feeder investit presque exclusivement |
 
-Les noms de relation doivent être conservés dans leur forme source et accompagnés d'une direction normalisée explicite. Ne jamais inverser StartNode/EndNode sur la seule base du nom de la relation sans appliquer la spécification RR-CDF.
+**Correction importante par rapport à la première hypothèse de conception :** le sens n'est pas à inférer à partir du nom de la relation. La spécification GLEIF définit explicitement StartNode et EndNode et décrit le rôle de chacun pour les trois codes. Le parseur doit donc conserver exactement cette orientation. Un PNI (Provisional Node Identifier) est autorisé par le format : il ne doit jamais être converti en LEI ni rapproché par nom.
 
-## Données de preuve à conserver
+### Données de preuve à conserver
 
-Pour chaque relation retenue, conserver au minimum :
-- LEI du nœud de départ et du nœud d'arrivée ;
-- code de relation source exact ;
-- statut de relation ;
-- dates de début et de fin, si présentes ;
-- validation source / ValidationSources ;
-- ManagingLOU et identifiant de l'enregistrement de relation ;
-- date de collecte UTC, date/version du fichier GLEIF, URL source et checksum du ZIP ;
-- état de rapprochement avec l'inventaire ESMA : correspondance exacte LEI, absence ou conflit.
+Pour chaque relation de fonds retenue, conserver :
+- identifiant de l'enregistrement de relation (attribut de Record) ;
+- StartNode et EndNode avec leur type d'identifiant source (LEI ou PNI) ;
+- code RelationshipType exact ;
+- RelationshipStatus exact : ACTIVE, INACTIVE ou NULL ;
+- RelationshipPeriods, avec le type de période (RELATIONSHIP_PERIOD, ACCOUNTING_PERIOD, DOCUMENT_FILING_PERIOD) et les bornes de dates ; ne pas confondre période de relation et période de document ;
+- RegistrationStatus exact : PUBLISHED, PENDING_VALIDATION, DUPLICATE, LAPSED, RETIRED, ANNULLED, TRANSFERRED, PENDING_TRANSFER ou PENDING_ARCHIVAL ;
+- InitialRegistrationDate, LastUpdateDate, NextRenewalDate si présente ;
+- ManagingLOU, ValidationSources, ValidationDocuments et ValidationReference si présente ;
+- ContentDate et RecordCount du Header, date de collecte UTC, URL source, date du fichier, taille et SHA-256 de l'archive ;
+- état du rapprochement ESMA : correspondance exacte du LEI, PNI, absence ou conflit.
 
-Une relation absente ne doit jamais être interprétée comme une relation inexistante : le référentiel dépend des déclarations et de leur couverture. Les statuts historiques, annulés, contestés ou non confirmés ne doivent pas être présentés comme des relations actives.
+Une relation ACTIVE ne suffit pas à elle seule à qualifier l'enregistrement de publiable : le RegistrationStatus et ValidationSources doivent également être conservés. En particulier, PENDING_VALIDATION ne doit pas être présenté comme validé ; DUPLICATE et ANNULLED ne doivent pas être retenus comme relations canoniques actives ; RETIRED/LAPSED sont historiques ou expirés. Les règles précises de sélection doivent être écrites et testées séparément, sans écraser les enregistrements bruts.
+
+Une relation absente ne doit jamais être interprétée comme une relation inexistante : le référentiel dépend des déclarations et de leur couverture. Les relations de consolidation comptable (IS_DIRECTLY_CONSOLIDATED_BY, IS_ULTIMATELY_CONSOLIDATED_BY) ne doivent pas être mélangées aux relations spécifiques de fonds.
 
 ## Sources officielles et formats
 
