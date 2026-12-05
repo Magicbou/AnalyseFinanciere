@@ -85,7 +85,7 @@ jobs:
                     "isin_mic_pair_count":len(issuer_pairs.get(lei,set())),
                     "sample_fund_names":sorted(issuer_names.get(lei,set()))[:3]
                   }
-          unmatched=sorted(targets-set(mapped))
+          unmatched=sorted(set(targets)-set(mapped))
           ranking=sorted(
             [{"lei":lei,**data} for lei,data in mapped.items()],
             key=lambda x:(-x["isin_count"],x["legal_name"].lower())
