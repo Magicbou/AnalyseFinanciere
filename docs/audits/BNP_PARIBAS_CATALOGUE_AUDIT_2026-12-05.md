@@ -181,3 +181,47 @@ Commit contrôlé : `7b57dc48d62a769f1204805fcf0304d3c69fb2f1`.
 - **InvestPilot CI** (run 47522785267) : succès complet, y compris audit npm, TypeScript, tests, build et smoke-test du Worker Cloudflare et des assets statiques.
 - Ces résultats portent sur le commit exact ci-dessus. Il s'agit d'une modification documentaire ; aucun code produit n'a été changé.
 - La PR #144 reste une PR de brouillon, non fusionnée. Aucun déploiement n'a été lancé.
+
+
+## Source transversale pour découvrir les émetteurs — ESMA FIRDS — 2026-12-05
+
+Une piste plus structurante que les catalogues marketing isolés a été vérifiée : le registre **Financial Instruments Reference Data System (FIRDS)** de l'ESMA.
+
+Sources officielles :
+- Registre des fichiers : https://registers.esma.europa.eu/publication/searchRegister?core=esma_registers_firds_files
+- Notice légale du registre : https://registers.esma.europa.eu/publication/legalNoticePage
+- Instructions de téléchargement et schéma des fichiers : https://www.esma.europa.eu/sites/default/files/library/esma65-8-5014_firds_-_instructions_for_download_of_full_and_delta_reference_files.pdf
+- Article 27 MiFIR : https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-27-obligation-supply-financial
+
+### Pourquoi cette source change le plan
+
+- L'ESMA publie des fichiers machine-readable de référence des instruments admis à la négociation sur les marchés réglementés ou négociés sur MTF, OTF ou par SI ; le fichier complet recense les instruments actifs reçus avant le cut-off.
+- Les fichiers complets sont publiés chaque semaine ; les fichiers delta et annulations sont publiés quotidiennement.
+- Les données sont structurées en XML, avec les champs de référence prévus par RTS 23, dont ISIN, CFI et identifiants de lieux de négociation.
+- Le registre ESMA indique expressément que la reproduction de ses informations est autorisée sauf mention contraire, sous réserve d'attribution de la source et des conditions précisées dans sa notice légale.
+- Le code CFI commençant par `CE` désigne le groupe « Exchange Traded Funds (ETF) ». Cette classification est documentée par les ressources réglementaires ESMA relatives aux CFI.
+
+### Périmètre et limites impératives
+
+Cette source permet de construire un **référentiel de découverte des ETF effectivement admis/négociés sur des lieux couverts par FIRDS dans l'EEE** et de mesurer les émetteurs représentés dans cet univers. Elle ne constitue pas un catalogue mondial de tous les produits d'un émetteur, ne couvre pas les ETF non admis/négociés dans le périmètre FIRDS et ne fournit pas nécessairement les champs commerciaux (TER, VL, SRRI, performances, éligibilité AV/PEA).
+
+Le CFI `CE` doit être contrôlé sur les données brutes et les versions de classification applicables. Ne pas identifier la société de gestion à partir du seul nom du fonds ou du ticker. Utiliser l'ISIN comme clé de déduplication et conserver chaque couple ISIN/MIC distinct pour les cotations.
+
+### Décision
+
+- **Piste retenue comme référentiel transversal de découverte**, sous réserve de tester la récupération effective des archives ZIP/XML, le volume, la fraîcheur, les champs disponibles et le traitement des corrections.
+- **Pas encore déclarée intégrée** : aucun fichier brut n'a été téléchargé ou analysé dans cet audit.
+- Les émetteurs issus de FIRDS devront ensuite être enrichis individuellement par des sources officielles de chaque société de gestion, uniquement lorsque les conditions autorisent la réutilisation et la redistribution des champs concernés.
+- Les catalogues officiels Invesco et State Street/SPDR présentent des exports de données, mais les droits de réutilisation commerciale / extraction automatisée ne sont pas établis par les pages consultées ; ils restent donc en attente de clarification écrite. La simple présence d'un bouton XLS/XLSX ne vaut pas licence.
+- La piste AMF GECO n'est pas retenue comme source d'alimentation : ses restrictions de réutilisation ne sont pas compatibles avec le besoin identifié.
+
+### Ordre d'exécution actualisé
+
+1. Tester l'API Solr FIRDS pour lister les fichiers complets les plus récents, récupérer une archive CFI `C`, vérifier son empreinte, son XML et son schéma.
+2. Extraire uniquement les instruments dont le CFI confirme le groupe ETF ; compter les ISIN uniques et les couples ISIN/MIC, sans confondre les deux.
+3. Déterminer le champ LEI de l'émetteur et la méthode de rattachement à une raison sociale fiable ; garder les cas non résolus en anomalie, jamais en rapprochement approximatif.
+4. Constituer un inventaire d'émetteurs et leur couverture observée dans FIRDS, avec date de référence, nombre d'ISIN uniques, nombre de listings et statut de source.
+5. Pour chaque émetteur, chercher ensuite son catalogue officiel et ses conditions de réutilisation. Ne créer un connecteur de catalogue que si les droits, le périmètre et la récupération sont validés.
+6. Ajouter les nouveaux connecteurs sur branches isolées, avec tests de parsing, ISIN, dédoublonnage, provenance et non-régression globale.
+7. Aucun changement de production avant vérification indépendante, gates CI verts et revue métier.
+
