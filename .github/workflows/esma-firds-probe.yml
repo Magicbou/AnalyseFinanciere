@@ -1,0 +1,143 @@
+name: ESMA FIRDS discovery probe
+
+on:
+  push:
+    branches:
+      - audit/bnp-catalogue-complet
+    paths:
+      - .github/workflows/esma-firds-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Query ESMA FIRDS register and inspect one current full file
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, re, sys, zipfile, io
+          from datetime import datetime, timedelta, timezone
+          from urllib.parse import urlparse
+          import requests
+          from xml.etree import ElementTree as ET
+
+          base = "https://registers.esma.europa.eu/solr/esma_registers_firds_files/select"
+          now = datetime.now(timezone.utc)
+          start = (now - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
+          end = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+          params = {
+              "q": "*:*",
+              "fq": f"publication_date:[{start} TO {end}]",
+              "wt": "json",
+              "rows": 1000,
+              "sort": "publication_date desc",
+          }
+          response = requests.get(base, params=params, timeout=60)
+          response.raise_for_status()
+          payload = response.json()
+          docs = payload.get("response", {}).get("docs", [])
+          print(f"ESMA Solr HTTP {response.status_code}; documents={len(docs)}")
+          if not docs:
+              print("No FIRDS files returned for the last 14 days.")
+              print(json.dumps(payload, ensure_ascii=False)[:5000])
+              sys.exit(2)
+
+          def find_download(doc):
+              for key, value in doc.items():
+                  if "download" in key.lower() and isinstance(value, str) and value.startswith("http"):
+                      return value
+              return None
+
+          candidates = []
+          for doc in docs:
+              flat = " ".join(str(v) for v in doc.values())
+              link = find_download(doc)
+              if link and "FULINS_C_" in flat:
+                  candidates.append((doc, link))
+          print("Solr fields:", sorted(docs[0].keys()))
+          print("Current full CFI-C files:", len(candidates))
+          if not candidates:
+              print("No FULINS_C file found; sample documents:")
+              print(json.dumps(docs[:3], ensure_ascii=False)[:10000])
+              sys.exit(3)
+
+          doc, link = candidates[0]
+          print("Selected record:", json.dumps(doc, ensure_ascii=False)[:4000])
+          print("Download host:", urlparse(link).netloc)
+          zresp = requests.get(link, timeout=180)
+          zresp.raise_for_status()
+          print(f"ZIP HTTP {zresp.status_code}; bytes={len(zresp.content)}")
+          zf = zipfile.ZipFile(io.BytesIO(zresp.content))
+          xml_names = [n for n in zf.namelist() if n.lower().endswith(".xml")]
+          if not xml_names:
+              raise RuntimeError("Downloaded ZIP contains no XML file")
+          print("XML entries:", xml_names[:5])
+
+          def local(tag):
+              return tag.rsplit("}", 1)[-1]
+
+          cfi_counts = {}
+          isin_mic = set()
+          issuer_values = set()
+          instruments = 0
+          ce_count = 0
+          with zf.open(xml_names[0]) as stream:
+              for _, elem in ET.iterparse(stream, events=("end",)):
+                  if local(elem.tag) not in ("FinInstrmRptgRefData", "FinInstrmGnlAttrbts"):
+                      continue
+                  if local(elem.tag) == "FinInstrmGnlAttrbts":
+                      vals = {local(x.tag): (x.text or "").strip() for x in elem.iter() if x is not elem}
+                      cfi = vals.get("ClssfctnTp", "")
+                      isin = vals.get("Id", "")
+                      issuer = vals.get("Issr", "")
+                      if cfi:
+                          cfi_counts[cfi] = cfi_counts.get(cfi, 0) + 1
+                      if cfi.startswith("CE"):
+                          ce_count += 1
+                          if isin:
+                              isin_mic.add(isin)
+                          if issuer:
+                              issuer_values.add(issuer)
+                      instruments += 1
+                      elem.clear()
+
+          print(f"Parsed instrument attribute groups: {instruments}")
+          print(f"CFI starting CE (ETF group): {ce_count}")
+          print(f"Distinct ISIN values observed among CE: {len(isin_mic)}")
+          print(f"Distinct issuer identifiers observed among CE: {len(issuer_values)}")
+          print("Most common CFI values:", sorted(cfi_counts.items(), key=lambda x: -x[1])[:20])
+          print("Issuer sample:", sorted(issuer_values)[:20])
+          report = {
+              "source": "ESMA FIRDS",
+              "retrieved_at_utc": now.isoformat(),
+              "solr_documents_last_14_days": len(docs),
+              "selected_file_record": doc,
+              "download_url_host": urlparse(link).netloc,
+              "zip_bytes": len(zresp.content),
+              "xml_entry": xml_names[0],
+              "parsed_instrument_attribute_groups": instruments,
+              "cfi_ce_groups": ce_count,
+              "distinct_ce_isin_values": len(isin_mic),
+              "distinct_ce_issuer_identifiers": len(issuer_values),
+              "cfi_counts": cfi_counts,
+              "issuer_identifier_sample": sorted(issuer_values)[:100],
+              "limitations": [
+                  "This is a connectivity and schema probe, not an exhaustive ETF issuer catalogue.",
+                  "CFI CE filtering and issuer identifier semantics require schema-level validation.",
+                  "ISIN values are counted without MIC-level listing aggregation in this probe."
+              ]
+          }
+          with open("esma-firds-probe.json", "w") as f:
+              json.dump(report, f, ensure_ascii=False, indent=2)
+          PY
+      - name: Preserve probe report
+        uses: actions/upload-artifact@v4
+        with:
+          name: esma-firds-probe
+          path: esma-firds-probe.json
+          if-no-files-found: error
+          retention-days: 7
