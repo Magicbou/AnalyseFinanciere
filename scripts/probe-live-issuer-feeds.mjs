@@ -1,9 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 const baseUrl = process.env.INVESTPILOT_BASE_URL || "https://analysefinanciere.boudas-pascal.workers.dev";
-const { version: expectedVersion } = JSON.parse(
+const packageVersion = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8")
-);
+).version;
+const expectedVersion = process.env.INVESTPILOT_EXPECTED_VERSION || packageVersion;
 const feeds = [
   { key: "health-control", path: "/api/health" },
   { key: "amundi-control", path: "/api/catalog/amundi" },
