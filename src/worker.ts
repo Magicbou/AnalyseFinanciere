@@ -1452,7 +1452,8 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       adjusted, from: displayedPoints[0].date, to: displayedPoints[displayedPoints.length-1].date,
       retrievedAt, points: displayedPoints, annualReturns: displayAnnualReturns,
       trailingReturns,
-      dataQuality: { status: "validated", checkedPeriods: trailingAudit.checkedPeriods, pointCount: seriesAudit.pointCount, firstDate: seriesAudit.firstDate, lastDate: seriesAudit.lastDate, checks: ["dates ISO valides", "ordre chronologique strict", "absence de dates dupliquées", "cours positifs et finis", "rendements 1/3/5/10 ans recalculés depuis les mêmes points que le graphique"] },\n      returnBasis: adjusted ? "yahoo_adjusted_close" : "yahoo_raw_close_ex_distributions",
+      dataQuality: { status: "validated", checkedPeriods: trailingAudit.checkedPeriods, pointCount: seriesAudit.pointCount, firstDate: seriesAudit.firstDate, lastDate: seriesAudit.lastDate, checks: ["dates ISO valides", "ordre chronologique strict", "absence de dates dupliquées", "cours positifs et finis", "rendements 1/3/5/10 ans recalculés depuis les mêmes points que le graphique"] },
+      returnBasis: adjusted ? "yahoo_adjusted_close" : "yahoo_raw_close_ex_distributions",
       verifiedListing: {
         isin, ticker: verifiedTicker, exchangePlace: verifiedExchangePlace,
         yahooSymbol: symbol, verificationSource: verifiedProduct.verificationSource, verifiedAt: retrievedAt
