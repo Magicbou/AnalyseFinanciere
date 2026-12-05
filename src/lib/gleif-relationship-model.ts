@@ -135,7 +135,7 @@ function isValidTimestamp(value: string): boolean {
   const offsetHour = match[6] ? Number(match[6]) : 0;
   const offsetMinute = match[7] ? Number(match[7]) : 0;
   return hour <= 23 && minute <= 59 && second <= 59
-    && offsetHour <= 23 && offsetMinute <= 59
+    && offsetHour <= 14 && offsetMinute <= 59 && (offsetHour !== 14 || offsetMinute === 0)
     && Number.isFinite(Date.parse(value));
 }
 
@@ -216,8 +216,10 @@ export function auditGleifFundRelationship(
     const startDate = period?.startDate ?? null;
     const endDate = period?.endDate ?? null;
     if ((startDate && !isValidDateOnly(startDate))
-      || (endDate && !isValidDateOnly(endDate))) {
-      add("invalid_period_date", "issue", "RELATIONSHIP_PERIOD dates must be real calendar dates in YYYY-MM-DD format.");
+      || (endDate && !isValidDateOnly(endDate))
+      || (startDate && endDate && isValidDateOnly(startDate)
+        && isValidDateOnly(endDate) && endDate < startDate)) {
+      add("invalid_period_date", "issue", "RELATIONSHIP_PERIOD dates must be real calendar dates in YYYY-MM-DD format and EndDate must not precede StartDate.");
     }
     if (rs === "ACTIVE" && !startDate) add("active_missing_start_date", "issue", "ACTIVE relationship requires RELATIONSHIP_PERIOD StartDate.");
     if (rs === "ACTIVE" && endDate) add("active_has_end_date", "issue", "ACTIVE relationship must not have RELATIONSHIP_PERIOD EndDate.");
