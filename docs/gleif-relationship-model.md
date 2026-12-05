@@ -231,3 +231,30 @@ La lecture du catalogue dynamique officiel (les versions affichées sont propres
 5. Pour chaque contrôle, enregistrer version, précondition évaluée, données Level 1/Level 2 disponibles et résultat parmi conforme, anomalie, non applicable et non vérifiable.
 
 Référence officielle : catalogue GLEIF Data Quality Checks, page dynamique consultée le 5 décembre 2026, contrôles C000326, C000331, C000332, C000356, C000472 et C000487 : https://www.gleif.org/en/lei-data/gleif-data-quality-management/data-quality-checks/details. Les définitions affichées doivent être archivées avec la date de consultation lors de la production du rapport, car le catalogue est susceptible d'évoluer.
+
+
+## Complément — précision des contrôles et niveaux de maturité (catalogue consulté le 5 décembre 2026)
+
+Les définitions détaillées du catalogue officiel en ligne ont été relues pour éviter toute confusion entre catégories des nœuds, exceptions de fonds et règles de période :
+
+- **C000322 — forme juridique de fonds :** pour une entité dont `EntityLegalFormCode` appartient à la liste GLEIF des formes juridiques de fonds et dont le statut d'enregistrement est mutable, `EntityCategory` doit être `FUND`. Niveau EXCELLENT. Ce contrôle complète C000332 : il part de la forme juridique, alors que C000332 part de l'existence de relations de fonds publiées/lapsed.
+- **C000332 — catégorie du StartNode déclarant :** précondition : au moins une relation déclarée de type `IS_SUBFUND_OF`, `IS_FUND-MANAGED_BY` ou `IS_FEEDER_TO`, avec `RegistrationStatus=PUBLISHED` ou `LAPSED`. Condition : l'entité qui déclare ces relations (`StartNode`) est de catégorie `FUND`. Niveau REQUIRED. Ne pas confondre avec C000382, qui contrôle la catégorie du `EndNode` pour `IS_SUBFUND_OF` et `IS_FEEDER_TO`.
+- **C000353 — unicité de la période de relation :** lorsqu'une relation déclarée possède une période `RELATIONSHIP_PERIOD`, le nombre de périodes de ce type doit être exactement un par relation. Niveau REQUIRED. Ce contrôle est distinct de la présence et des dates des périodes (C000260/C000266) ; il vérifie la cardinalité.
+- **C000326 — relation NULL :** niveau REQUIRED ; la condition dépend de `EntityCategory` du StartNode : `FUND` autorise `DUPLICATE`, `ANNULLED` ou `PUBLISHED`, tandis qu'une catégorie autre que `FUND` n'autorise que `DUPLICATE` ou `ANNULLED`, hors transferts/archivages en attente.
+- **C000331 — relation DUPLICATE/ANNULLED :** niveau REQUIRED ; ces statuts d'enregistrement exigent `RelationshipStatus=NULL`.
+- **C000356 — date de création plausible d'un fonds en formation :** niveau EXCELLENT ; précondition plus étroite que la simple absence de `EntityCreationDate` : date de renouvellement ou d'enregistrement initial dans les fenêtres prévues par le contrôle. La condition exige `EntityStatus=NULL` et `EntityCategory=FUND`.
+- **C000472 — relations des fonds en formation :** niveau REQUIRED ; si une relation déclarée est `RelationshipStatus=NULL` et `RegistrationStatus=PUBLISHED`, le StartNode doit être `FUND`, sans `EntityCreationDate`, et avec `EntityStatus=NULL`.
+- **C000487 — fonds en formation non échus :** niveau REQUIRED ; précondition `EntityStatus=NULL` et `EntityCategory=FUND`, condition `RegistrationStatus` différent de `LAPSED`.
+
+### Niveaux de maturité à conserver dans le rapport
+
+La GLEIF distingue REQUIRED, EXPECTED et EXCELLENT. Le niveau ne doit pas être aplati dans un simple booléen :
+- REQUIRED : contrôles de format et éléments obligatoires ; socle de succès reproductible.
+- EXPECTED : contrôles de plausibilité, règles métier, intégrité des relations et éléments facultatifs ; succès géré.
+- EXCELLENT : contrôles de représentation, ponctualité et cycle de vie/historique ; succès optimisé.
+
+Pour chaque contrôle, le rapport conservera son identifiant, sa version, son critère qualité, son niveau de maturité, sa précondition évaluée, les champs Level 1/Level 2 utilisés et son résultat. Selon la définition GLEIF, une précondition non satisfaite donne « non applicable » ; une précondition satisfaite suivie d'une condition vraie donne « succès », sinon « échec ». Notre état « non vérifiable » reste un état interne d'audit lorsqu'une donnée source nécessaire manque : il ne doit pas être confondu avec le « non applicable » officiel.
+
+Références officielles consultées le 5 décembre 2026 :
+- Catalogue Data Quality Checks : https://www.gleif.org/en/lei-data/gleif-data-quality-management/data-quality-checks/details (C000322, C000326, C000331, C000332, C000353, C000356, C000472, C000487).
+- Présentation des niveaux de maturité et sémantique précondition/condition : https://www.gleif.org/en/lei-data/gleif-data-quality-management/data-quality-checks.
