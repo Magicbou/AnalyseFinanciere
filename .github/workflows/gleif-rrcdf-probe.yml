@@ -27,12 +27,9 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import html.parser, io, json, re, zipfile
-          from urllib.parse import urljoin, urlparse
+          import datetime, hashlib, io, json, os, zipfile
           from xml.etree import ElementTree as ET
           import requests
-
-          import datetime, hashlib, os
           PAGE = "https://www.gleif.org/en/lei-data/gleif-concatenated-file/download-the-concatenated-file"
           session = requests.Session()
           page = session.get(PAGE, timeout=60)
@@ -59,11 +56,6 @@ jobs:
           response.raise_for_status()
           archive_bytes = b"".join(response.iter_content(chunk_size=1024 * 1024))
           archive = zipfile.ZipFile(io.BytesIO(archive_bytes))
-          xml_files = [name for name in archive.namelist() if name.lower().endswith(".xml")]
-          if len(xml_files) != 1:
-              raise RuntimeError(f"Expected one XML file in RR-CDF archive, found {xml_files}")
-
-          archive = zipfile.ZipFile(io.BytesIO(response.content))
           xml_files = [name for name in archive.namelist() if name.lower().endswith(".xml")]
           if len(xml_files) != 1:
               raise RuntimeError(f"Expected one XML file in RR-CDF archive, found {xml_files}")
