@@ -122,3 +122,34 @@ Aucune intégration applicative ne peut être proposée tant que ne sont pas dis
 - State Transition and Validation Rules v2.8.6 (2026-09-30), notamment §§ 3.52 et 3.57 : https://www.gleif.org/media/pages/lei-data/gleif-data-quality-management/downloads/fc99ee12dc-1791359395/2026-09-30_state-transition-validation-rules_2.8.6_final.pdf
 - GLEIF Data Quality Check C000256 : https://www.gleif.org/en/lei-data/gleif-data-quality-management/data-quality-checks/details
 - GLEIF API Changes — relations de fonds : https://www.gleif.org/content/4_lei-data/1_access-and-use-lei-data/6_supporting-documents/GLEIF-API-Changes-Documentation.html
+
+## Contraintes spécifiques aux relations de fonds — RR-CDF 2.1 / règles v2.8.6
+
+La section 3.50 des State Transition and Validation Rules GLEIF v2.8.6 (30 septembre 2026) ajoute des contrôles structurels qui doivent être testés séparément de la seule cohérence des statuts :
+
+- Le `StartNode` de toute relation de fonds doit être une entité de catégorie `FUND`.
+- Pour `IS_SUBFUND_OF), le `EndNode` doit également être de catégorie `FUND`.
+- Pour `IS_FEEDER_TO), le `EndNode` doit également être de catégorie `FUND`.
+- Pour `IS_FUND-MANAGED_BY`, le `EndNode` peut être de catégorie `FUND`, `GENERAL` ou `SOLE_PROPRIETOR`. Ne pas imposer à tort que tout gestionnaire soit lui-même catégorisé `FUND`.
+- Une entité de fonds peut fournir au maximum un Relationship Record de type `IS_SUBFUND_OF` et au maximum un de type `IS_FEEDER_TO`.
+- Une relation de fonds `ACTIVE` doit comporter un `RelationshipPeriod` de type `RELATIONSHIP_PERIOD`, avec `StartDate` renseignée et sans `EndDate`.
+- Pour les trois types de relation de fonds (`IS_FUND-MANAGED_BY`, `IS_SUBFUND_OF`, `IS_FEEDER_TO`), aucun `RelationshipPeriod` de type `ACCOUNTING_PERIOD` ne doit être présent.
+- Les périodes `DOCUMENT_FILING_PERIOD` restent possibles si applicables. Les règles générales de cardinalité et de cohérence des périodes de la section 3.51 continuent de s'appliquer.
+
+Ces contrôles exigent l'accès aux enregistrements Level 1 des nœuds pour vérifier leurs catégories ; le seul RR-CDF ne suffit pas toujours à établir la catégorie des entités. Une catégorie absente ou non résolue doit être classée « non vérifiable » plutôt que déclarée valide.
+
+### Cas de tests structurels à ajouter
+
+| Type de relation | StartNode | EndNode | Périodes | Attendu |
+|---|---|---|---|---|
+| IS_FUND-MANAGED_BY | FUND | FUND | RELATIONSHIP_PERIOD valide | Conforme sur les catégories |
+| IS_FUND-MANAGED_BY | FUND | GENERAL | RELATIONSHIP_PERIOD valide | Conforme sur les catégories |
+| IS_FUND-MANAGED_BY | FUND | SOLE_PROPRIETOR | RELATIONSHIP_PERIOD valide | Conforme sur les catégories |
+| IS_SUBFUND_OF | FUND | FUND | RELATIONSHIP_PERIOD valide | Conforme sur les catégories |
+| IS_FEEDER_TO | FUND | FUND | RELATIONSHIP_PERIOD valide | Conforme sur les catégories |
+| relation de fonds ACTIVE | FUND | cible conforme | RELATIONSHIP_PERIOD sans EndDate | Conforme sur la période |
+| relation de fonds | FUND | cible conforme | ACCOUNTING_PERIOD présent | Violation à signaler |
+| IS_SUBFUND_OF ou IS_FEEDER_TO | FUND | cible conforme | plus d'un enregistrement de même type pour le fonds | Violation à signaler |
+| relation de fonds | catégorie inconnue | cible quelconque | période quelconque | Non vérifiable ; conserver la donnée |
+
+Référence normative : State Transition and Validation Rules GLEIF v2.8.6, §§ 3.50 et 3.51, notamment pages 103 et 81-82 du PDF officiel.
