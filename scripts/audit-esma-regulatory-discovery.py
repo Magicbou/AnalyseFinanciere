@@ -129,6 +129,9 @@ for offset in range(0, len(lei_list), 200):
             "registrationStatus": attrs.get("registration", {}).get("status", "")
         }
 
+fresh_categories = dict(collections.Counter(item.get("entityCategory") or "UNRESOLVED" for item in resolved.values()))
+checks["gleif_category_counts"] = fresh_categories == report.get("gleifEntityCategoryCounts", {})
+
 artifact_gleif = {}
 for item in products:
     for claim in item.get("issuerClaims", []):
