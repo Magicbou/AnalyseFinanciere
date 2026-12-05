@@ -1,0 +1,31 @@
+name: Live Issuer Feed Comparison (read-only)
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-issuer-feed-comparison-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Read-only production feed audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+      - name: Query deployed public issuer endpoints
+        run: node scripts/probe-live-issuer-feeds.mjs
+      - name: Upload source response summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-issuer-feed-audit
+          path: live-issuer-feed-audit.json
+          retention-days: 7
