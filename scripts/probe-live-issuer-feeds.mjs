@@ -2,6 +2,8 @@ import { writeFile } from "node:fs/promises";
 
 const baseUrl = process.env.INVESTPILOT_BASE_URL || "https://analysefinanciere.boudas-pascal.workers.dev";
 const feeds = [
+  { key: "health-control", path: "/api/health" },
+  { key: "amundi-control", path: "/api/catalog/amundi" },
   { key: "bnp", path: "/api/catalog/bnp-paribas" },
   { key: "ishares", path: "/api/catalog/ishares" },
   { key: "xtrackers", path: "/api/catalog/xtrackers" }
