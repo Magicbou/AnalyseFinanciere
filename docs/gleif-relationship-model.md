@@ -209,3 +209,25 @@ Les statuts d'une relation ne se valident pas uniquement par une matrice locale 
 Ces règles ne justifient aucune réécriture automatique. L'analyse doit conserver les valeurs sources, qualifier la précondition, et différencier violation, exception, non-applicable et non-vérifiable. Les contrôles C000253/C000254 portent sur `RelationshipStatus`, tandis que C000261/C000264/C000265/C000270/C000407 portent sur `RegistrationStatus` : aucune fusion de ces deux dimensions n'est permise.
 
 Référence officielle : catalogue GLEIF Data Quality Checks, règles C000253, C000254, C000261, C000264, C000265, C000270 et C000407.
+
+
+## Complément — contrôles du catalogue Data Quality GLEIF consulté le 5 décembre 2026
+
+La lecture du catalogue dynamique officiel (les versions affichées sont propres à chaque contrôle) révèle plusieurs règles spécifiques aux fonds en formation et à la valeur NULL qui complètent la matrice locale des statuts. Elles doivent être évaluées sur le contexte Level 1 de l'entité concernée et les relations Level 2 déclarées :
+
+- **C000326 — RelationshipStatus NULL :** précondition : au moins une relation déclarée avec `RelationshipStatus=NULL`, hors `PENDING_TRANSFER` et `PENDING_ARCHIVAL`. Pour une entité de catégorie `FUND`, le `RegistrationStatus` admis est `DUPLICATE`, `ANNULLED` ou `PUBLISHED`. Pour une entité qui n'est pas de catégorie `FUND`, seuls `DUPLICATE` et `ANNULLED` sont admis. Cette règle explique pourquoi `NULL + PUBLISHED` ne doit pas être accepté génériquement : il est réservé au cas des fonds.
+- **C000331 — DUPLICATE / ANNULLED :** une relation dont le `RegistrationStatus` vaut `DUPLICATE` ou `ANNULLED` doit avoir `RelationshipStatus=NULL`. À appliquer en complément de la section 3.52 du STVR.
+- **C000332 — catégorie des entités déclarant des relations de fonds :** si les relations déclarées comprennent `IS_SUBFUND_OF`, `IS_FUND-MANAGED_BY` ou `IS_FEEDER_TO` avec `RegistrationStatus=PUBLISHED` ou `LAPSED`, l'entité examinée doit être de catégorie `FUND`. Ce contrôle porte sur l'entité qui déclare ces relations ; il ne remplace pas le contrôle distinct de la catégorie du EndNode (notamment C000382).
+- **C000356 — date de création plausible d'un fonds en formation :** lorsque `EntityCreationDate` est absente, le contrôle attend `EntityStatus=NULL` et `EntityCategory=FUND`. Il s'agit d'une validation de contexte Level 1, pas d'une règle de remplissage automatique de date.
+- **C000472 — relations des fonds en formation :** précondition : présence d'au moins une relation `RelationshipStatus=NULL` et `RegistrationStatus=PUBLISHED`. L'entité doit alors être `FUND`, avoir `EntityCreationDate` absente et `EntityStatus=NULL`. Ce contrôle valide l'exception de formation de manière contextuelle ; il ne rend pas toute relation `NULL/PUBLISHED` valide.
+- **C000487 — fonds en formation non échus :** une entité `FUND` avec `EntityStatus=NULL` ne doit pas avoir `RegistrationStatus=LAPSED`. Cette règle doit être contrôlée au niveau de l'enregistrement Level 1 du fonds.
+
+### Conséquences pour l'analyse
+
+1. La combinaison `RelationshipStatus=NULL` / `RegistrationStatus=PUBLISHED` doit être classée « exception de fonds en formation à vérifier » jusqu'à validation conjointe de C000326, C000356 et C000472 ; elle ne doit être ni validée ni rejetée sur les deux champs seuls.
+2. Les cas `NULL/DUPLICATE` et `NULL/ANNULLED` sont des combinaisons prévues par les règles, mais doivent toujours être conservés et comptés séparément.
+3. Les contrôles de catégorie StartNode (C000332) et EndNode (C000382) sont distincts et nécessitent chacun les données Level 1 du nœud approprié.
+4. Le statut `LAPSED` d'un fonds en formation (`EntityStatus=NULL`, `EntityCategory=FUND`) est une anomalie dédiée C000487 ; ne pas la confondre avec le statut LAPSED d'une relation.
+5. Pour chaque contrôle, enregistrer version, précondition évaluée, données Level 1/Level 2 disponibles et résultat parmi conforme, anomalie, non applicable et non vérifiable.
+
+Référence officielle : catalogue GLEIF Data Quality Checks, page dynamique consultée le 5 décembre 2026, contrôles C000326, C000331, C000332, C000356, C000472 et C000487 : https://www.gleif.org/en/lei-data/gleif-data-quality-management/data-quality-checks/details. Les définitions affichées doivent être archivées avec la date de consultation lors de la production du rapport, car le catalogue est susceptible d'évoluer.
