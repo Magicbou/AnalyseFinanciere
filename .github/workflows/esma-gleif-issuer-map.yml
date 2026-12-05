@@ -125,4 +125,4 @@ jobs:
           name: esma-gleif-issuer-map
           path: esma-gleif-issuer-map.json
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 90
