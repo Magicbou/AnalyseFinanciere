@@ -23,7 +23,7 @@ jobs:
           r=requests.get(url,headers={"Accept":"text/html","User-Agent":"InvestPilot/0.1 (+catalogue source attribution)"},timeout=30)
           r.raise_for_status()
           html=r.text
-          pattern=re.compile(r"<h[23]\b[^>]*>([\s\S]*?)</h[23]>[\s\S]{0,1800}?<a\b[^>]*href=[\"']([^\"']*fundsheet[^\"']*)[\"'][^>]*>",re.I)
+          pattern=re.compile(r"<h3\b[^>]*>([\s\S]*?)</h3>[\s\S]{0,1800}?<a\b[^>]*href=[\"']([^\"']*fundsheet[^\"']*)[\"'][^>]*>",re.I)
           results=[]
           for m in pattern.finditer(html):
               name=re.sub(r"<[^>]+>"," ",m.group(1))
