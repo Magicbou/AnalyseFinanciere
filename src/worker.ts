@@ -555,6 +555,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     let publicPerformanceStatus: "ok" | "unavailable" = "unavailable";
     let publicPerformanceCoverage = 0;
     let publicPerformanceSourceTotal: number | null = null;
+    let publicPerformanceDiagnostics: Record<string, unknown> = { status: "not_checked" };
     try {
       const publicResponse = await getAmundiPublicCatalog({
         request: new Request("https://investpilot.internal/api/catalog/amundi")
@@ -576,20 +577,23 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
             performance10y?: string | null;
           }>;
         };
+        publicPerformanceDiagnostics = { httpStatus: publicResponse.status, status: publicPayload.status ?? null, completeness: publicPayload.completeness ?? null, sourceTotal: publicPayload.sourceTotal ?? null, productCount: publicPayload.productCount ?? null, failedPageCount: publicPayload.failedPageCount ?? null, paginationTruncated: publicPayload.paginationTruncated ?? null };
         const resolved = resolveAmundiOfficialPerformances(uniqueProducts, publicPayload);
         uniqueProducts = resolved.products;
         publicPerformanceStatus = resolved.status;
         publicPerformanceCoverage = resolved.coverage;
         publicPerformanceSourceTotal = resolved.sourceTotal;
       } else {
+        publicPerformanceDiagnostics = { httpStatus: publicResponse.status, status: "http_error" };
         uniqueProducts = resolveAmundiOfficialPerformances(uniqueProducts, {}).products;
       }
-    } catch {
+    } catch (error) {
       // No MAPI fallback: unavailable or incomplete public finder means no issuer performance is certified.
       uniqueProducts = resolveAmundiOfficialPerformances(uniqueProducts, {}).products;
       publicPerformanceStatus = "unavailable";
       publicPerformanceCoverage = 0;
       publicPerformanceSourceTotal = null;
+      publicPerformanceDiagnostics = { status: "exception", message: error instanceof Error ? error.message : "Erreur inconnue" };
     }
     const missingIsinCount = visibleProducts.filter(product => {
       const isin = asText(product.characteristics?.ISIN).toUpperCase();
@@ -652,6 +656,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         performanceSource: "Catalogue public officiel Amundi ETF Finder ; les métriques MAPI ne sont pas utilisées comme valeur de remplacement",
         publicPerformanceStatus,
         publicPerformanceSourceTotal,
+        publicPerformanceDiagnostics,
         productsWithPublicPerformance: publicPerformanceCoverage,
         performanceCoverage: {
           ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
