@@ -1,4 +1,7 @@
 import type { IssuerCatalogRecord } from "./issuer-catalog";
+import type { BnpEasyPublicProduct } from "./bnp-easy-parser";
+import type { IsharesPublicProduct } from "./ishares-parser";
+import type { XtrackersPublicProduct } from "./xtrackers-parser";
 import { isValidIsin, type EtfIssuer, type EtfProduct, type EtfSourceEvidence } from "./etf-product";
 
 export type UnresolvedListingCandidate = {
@@ -187,4 +190,62 @@ export function canonicalizeIssuerCatalogRecords(
   }
 
   return { products: [...products.values()], distributorAvailability, quarantined };
+}
+
+
+export type PublicIssuerFeedSnapshot = {
+  retrievedAt: string;
+  bnp?: readonly BnpEasyPublicProduct[];
+  ishares?: readonly IsharesPublicProduct[];
+  xtrackers?: readonly XtrackersPublicProduct[];
+};
+
+/**
+ * Bridges the actual source-specific parser outputs into the canonical adapter.
+ * Each feed's own retrieval timestamp and source URLs are retained. Fields such
+ * as iShares base currency are deliberately not re-labelled as share currency.
+ */
+export function canonicalizePublicIssuerFeeds(
+  feeds: PublicIssuerFeedSnapshot
+): CanonicalIssuerCatalogResult {
+  const records: IssuerCatalogRecord[] = [];
+  for (const product of feeds.bnp ?? []) {
+    records.push({
+      issuer: "BNP Paribas",
+      name: product.name,
+      isin: product.isin,
+      sourceUrl: product.sourceUrl,
+      productUrl: product.productUrl,
+      ticker: product.ticker ?? null,
+      tickerSourceUrl: product.tickerSourceUrl ?? null
+    });
+  }
+  for (const product of feeds.ishares ?? []) {
+    records.push({
+      issuer: "iShares",
+      name: product.name,
+      ticker: product.ticker,
+      isin: product.isin,
+      baseCurrency: product.baseCurrency,
+      terPct: product.terPct,
+      assetsUnderManagement: product.assetsUnderManagement,
+      aumDate: product.aumDate,
+      sourceUrl: product.sourceUrl,
+      productUrl: product.productUrl
+    });
+  }
+  for (const product of feeds.xtrackers ?? []) {
+    records.push({
+      issuer: "Xtrackers",
+      name: product.name,
+      isin: product.isin,
+      assetClass: product.assetClass,
+      terPct: product.terPct,
+      shareCurrency: product.shareCurrency,
+      assetsUnderManagement: product.assetsUnderManagement,
+      sourceUrl: product.sourceUrl,
+      productUrl: product.productUrl
+    });
+  }
+  return canonicalizeIssuerCatalogRecords(records, feeds.retrievedAt);
 }
