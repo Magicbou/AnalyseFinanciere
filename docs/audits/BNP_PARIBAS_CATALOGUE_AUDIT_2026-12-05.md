@@ -125,3 +125,36 @@ Commit contrôlé : `2e22c90b32ba11933d0adcca567154f6a53e8866`.
 - Tous les steps des deux jobs sont terminés avec la conclusion `success`.
 - Ces contrôles s'appliquent exactement au commit indiqué. Ils ne constituent pas une revue humaine, une analyse SonarQube ni une certification du contenu du catalogue BNP.
 - La PR reste en brouillon, non fusionnée et isolée de `develop`. Aucun déploiement n'a été lancé.
+
+
+## Relecture des pages ETF et Fund Explorer — 2026-12-05 13:02 UTC
+
+Consultation complémentaire de la page ETF France :
+https://www.bnpparibas-am.com/fr-fr/strategies-dinvestissement/etfs/
+
+Constats directement visibles sur la page officielle :
+- La gamme est explicitement décrite comme composée d'ETF actifs et passifs.
+- Le texte annonce 100 stratégies d'ETF et de fonds indiciels au 30 septembre 2025 ; la note précise que les données AXA Investment Managers sont intégrées. Ce chiffre reste un indicateur de gamme/stratégies, pas un nombre d'ISIN BNP Paribas AM.
+- La page publie également 88,6 milliards EUR d'actifs ETF sous gestion au 30 septembre 2026. Ce chiffre est un indicateur d'encours, pas un décompte de produits.
+- Les familles citées comprennent ETF Min TE, ESG Enhanced, thématiques, Alpha Enhanced, Active Fundamental et nouvelle génération. Cette segmentation confirme qu'un filtre « ETF » ne doit pas être réduit à la seule gestion indicielle passive.
+
+Relecture du Fund Explorer France :
+https://www.bnpparibas-am.com/fr-fr/fundexplorer/
+
+- Le contenu de la page présente un parcours de confirmation du type d'investisseur (particulier, conseiller/intermédiaire ou investisseur institutionnel/professionnel) et des conditions d'accès.
+- La présence d'un écran de sélection/confirmation ne constitue pas une authentification professionnelle vérifiée par InvestPilot. Ne pas automatiser le contournement de ce contrôle ni simuler une qualification.
+- Le site mentionne des données financières réservées aux investisseurs institutionnels/intermédiaires pour certaines stratégies. Les données de ces espaces ne doivent pas être extraites ou redistribuées sans vérifier les conditions applicables.
+
+Conséquence d'architecture :
+- Séparer dans le futur modèle « stratégie », « fonds/compartiment », « classe de parts (ISIN) » et « listing coté ».
+- Le décompte catalogue doit être calculé sur les ISIN uniques du périmètre explicitement défini, jamais sur le nombre de stratégies, les encours ou le nombre global de parts du Fund Explorer.
+- Conserver les catégories actif/passif et ETF/fonds indiciel dans des dimensions distinctes ; ne pas assimiler fonds indiciel à ETF coté.
+- Aucune nouvelle donnée produit n'est importée à ce stade. Le connecteur BNP reste partiel.
+
+## Contrôle CI final de la PR #144 — 2026-12-05 13:02 UTC
+
+La tête exacte de la PR est le commit `2e22c90b32ba11933d0adcca567154f6a53e8866`.
+- InvestPilot CI : run 47522605061, succès ; chaque étape du job `quality` est terminée avec succès.
+- Independent Regression Gate : run 47522605048, succès ; chaque étape du job `Independent regression audit` est terminée avec succès.
+- Il s'agit de contrôles automatisés indépendants exécutés par deux workflows distincts. Aucun reviewer humain n'est enregistré sur la PR et aucune analyse SonarQube n'est attestée.
+- La PR reste en brouillon et non fusionnée. Aucun déploiement n'a été exécuté.
