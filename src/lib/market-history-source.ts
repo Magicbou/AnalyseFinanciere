@@ -22,3 +22,27 @@ export function resolveVerifiedHistoryListing(
   }
   return null;
 }
+
+
+/**
+ * A BNP market-history listing is usable only when the issuer explicitly
+ * publishes its ticker, MIC and trading currency on an official product source.
+ * A Bloomberg suffix alone is not proof of the MIC or trading currency.
+ */
+export function hasCompleteVerifiedMarketListing(product: {
+  ticker: string | null | undefined;
+  mic: string | null | undefined;
+  currency: string | null | undefined;
+  verificationSource: string | null | undefined;
+}): boolean {
+  if (typeof product.ticker !== "string" || !product.ticker.trim()) return false;
+  if (typeof product.mic !== "string" || !/^[A-Z0-9]{4}$/.test(product.mic.trim().toUpperCase())) return false;
+  if (typeof product.currency !== "string" || !/^[A-Z]{3}$/.test(product.currency.trim().toUpperCase())) return false;
+  if (typeof product.verificationSource !== "string") return false;
+  try {
+    const source = new URL(product.verificationSource);
+    return source.protocol === "https:" && (source.hostname === "bnpparibas-am.com" || source.hostname.endsWith(".bnpparibas-am.com"));
+  } catch {
+    return false;
+  }
+}
