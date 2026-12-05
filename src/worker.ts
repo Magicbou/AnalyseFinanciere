@@ -15,6 +15,7 @@ import { calculateReturnPct } from "./lib/performance-consistency";
 import { auditHistoricalCloseSeries, auditTrailingReturns, calculateTrailingReturns } from "./lib/trailing-returns";
 import { extractAmundiCumulativePerformancePct } from "./lib/official-performance";
 import { parseAmundiAdjustedNavHistory, reconcileAmundiAdjustedNavReturns } from "./lib/amundi-adjusted-history";
+import { hasCompleteVerifiedMarketListing } from "./lib/market-history-source";
 
 
 
@@ -46,6 +47,7 @@ type VerifiedHistoryCatalogProduct = {
   ticker: string;
   exchangePlace: string | null;
   currency: string;
+  mic?: string | null;
   listings?: Array<{ ticker: string; exchangePlace: string | null }>;
   verificationSource?: string;
 };
@@ -113,13 +115,17 @@ async function getCachedBnpHistoryCatalogue(origin: string): Promise<VerifiedHis
       const response = await getBnpParibas({ request: new Request(origin + "/api/catalog/bnp-paribas") });
       const data = response.ok ? await response.json() as {
         status?: string;
-        products?: Array<{ isin: string; ticker?: string | null; tickerSourceUrl?: string | null; productUrl?: string; sourceUrl?: string }>;
+        products?: Array<{ isin: string; ticker?: string | null; mic?: string | null; currency?: string | null; tickerSourceUrl?: string | null; productUrl?: string; sourceUrl?: string }>;
       } : null;
       const products: VerifiedHistoryCatalogProduct[] = data?.status === "ok" && Array.isArray(data.products)
-        ? data.products.filter(item => typeof item.ticker === "string" && Boolean(item.ticker.trim()))
+        ? data.products.filter(item => hasCompleteVerifiedMarketListing({
+            ticker: item.ticker, mic: item.mic, currency: item.currency,
+            verificationSource: item.tickerSourceUrl ?? item.productUrl ?? item.sourceUrl
+          }))
           .map(item => ({
-            isin: item.isin, ticker: item.ticker as string, exchangePlace: null, currency: "",
-            verificationSource: item.tickerSourceUrl ?? item.productUrl ?? item.sourceUrl ?? "https://www.bnpparibas-am.com/"
+            isin: item.isin, ticker: item.ticker as string, mic: item.mic,
+            exchangePlace: null, currency: item.currency as string,
+            verificationSource: (item.tickerSourceUrl ?? item.productUrl ?? item.sourceUrl) as string
           }))
         : [];
       bnpHistoryCatalogueCache = { products, expiresAt: Date.now() + (products.length ? 15 * 60_000 : 60_000) };
@@ -1373,7 +1379,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
   // Amundi remains the first source; iShares is checked when no exact Amundi
   // ISIN/ticker pair exists. No browser-provided ticker is trusted by itself.
   let verifiedProduct: {
-    isin: string; ticker: string; exchangePlace: string | null; currency: string;
+    isin: string; ticker: string; exchangePlace: string | null; currency: string; mic?: string | null;
     listings?: Array<{ ticker: string; exchangePlace: string | null }>;
     verificationSource: string;
   } | undefined;
@@ -1428,7 +1434,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     return getAmundiAdjustedHistoryResponse(isin, verifiedProduct, forceRefresh);
   }
 
-  const verifiedListing = { ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace };
+  const verifiedListing = { ticker: verifiedProduct.ticker, exchangePlace: verifiedProduct.exchangePlace, mic: verifiedProduct.mic ?? null };
 
   const verifiedTicker = verifiedListing.ticker;
   const verifiedExchangePlace = verifiedListing.exchangePlace;
@@ -1575,7 +1581,7 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       dataQuality: { status: "validated", checkedPeriods: trailingAudit.checkedPeriods, pointCount: seriesAudit.pointCount, firstDate: seriesAudit.firstDate, lastDate: seriesAudit.lastDate, checks: ["dates ISO valides", "ordre chronologique strict", "absence de dates dupliquées", "cours positifs et finis", "rendements 1/3/5/10 ans recalculés depuis les mêmes points que le graphique"] },
       returnBasis: adjusted ? "yahoo_adjusted_close" : "yahoo_raw_close_ex_distributions",
       verifiedListing: {
-        isin, ticker: verifiedTicker, exchangePlace: verifiedExchangePlace,
+        isin, ticker: verifiedTicker, exchangePlace: verifiedExchangePlace, mic: verifiedListing.mic,
         yahooSymbol: symbol, verificationSource: verifiedProduct.verificationSource, verifiedAt: retrievedAt
       },
       shareClassCurrency: verifiedProduct.currency || null,
