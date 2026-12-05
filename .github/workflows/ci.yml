@@ -90,6 +90,31 @@ jobs:
           const product = payload.products?.[0];
           console.log("Amundi historics product", JSON.stringify({ productCount: payload.products?.length, isin: product?.characteristics?.ISIN, metrics: product?.metrics, historics: product?.historics?.map(item => ({ indicator: item.indicator, count: item.historicalData?.length, first: item.historicalData?.[0], last: item.historicalData?.at(-1) })) }, null, 2));
           NODE
+      - name: Compare Amundi adjusted NAV with official 1/3/5/10-year metrics (diagnostic only)
+        run: |
+          node --input-type=module <<'NODE'
+          const isin = "LU0496786574";
+          const url = "https://www.amundietf.fr/mapi/ProductAPI/getProductsData";
+          const context = { countryName: "France", countryCode: "FRA", googleCountryCode: "FR", domainName: "www.amundietf.fr", languageName: "French", languageCode: "fr", userProfileName: "RETAIL", bcp47Code: "fr-FR" };
+          const dateRange = { startDate: "1000-01-01T00:00:00.000Z", endDate: "2050-01-01T00:00:00.000Z" };
+          const body = { sortCriterias: [], characteristics: ["ISIN", "NAV_DATE_DISPLAYED"], metrics: ["ONE_YEAR", "THREE_YEARS", "FIVE_YEARS", "TEN_YEARS"].map(period => ({ indicator: "shareCumulativePerformance", period })), context, productType: "PRODUCT", historics: [{ indicator: "countervalorisedAdjustedNAV", ...dateRange }], url: true, filters: [{ filterType: "CHARACTERISTICS", fieldName: "ISIN", queryOperation: "IN", valid: true, values: [isin] }] };
+          const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", Origin: "https://www.amundietf.fr", Referer: "https://www.amundietf.fr/fr/professionnels/produits/equity/amundi-core-sp-500-swap-ucits-etf-eur-dist/lu0496786574", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.12.12)" }, body: JSON.stringify(body) });
+          const payload = await response.json();
+          const product = payload.products?.[0];
+          const points = (product?.historics?.find(item => item.indicator === "countervalorisedAdjustedNAV")?.historicalData ?? []).map(point => ({ date: new Date(point.date).toISOString().slice(0,10), value: point.data })).sort((a,b) => a.date.localeCompare(b.date));
+          const metrics = Object.fromEntries((product?.metrics ?? []).map(item => [item.period, Number(item.value) * 100]));
+          const trailing = {};
+          const end = points.at(-1);
+          for (const [years, period] of [[1,"ONE_YEAR"],[3,"THREE_YEARS"],[5,"FIVE_YEARS"],[10,"TEN_YEARS"]]) {
+            const [y,m,d] = end.date.split("-").map(Number);
+            const target = new Date(Date.UTC(y-years,m-1,d));
+            const targetDate = target.toISOString().slice(0,10);
+            const start = [...points].reverse().find(point => point.date <= targetDate);
+            const age = start ? (Date.parse(targetDate+"T00:00:00Z")-Date.parse(start.date+"T00:00:00Z"))/86400000 : null;
+            trailing[period] = start && age <= 7 ? { startDate:start.date,endDate:end.date,returnPct:(end.value/start.value-1)*100,officialMetricPct:metrics[period],deltaPp:(end.value/start.value-1)*100-metrics[period] } : null;
+          }
+          console.log("Amundi adjusted NAV reconciliation", JSON.stringify({ isin, pointCount:points.length, first:points[0], last:end, trailing }, null, 2));
+          NODE
       - name: Smoke-test the Cloudflare Worker and static assets
         shell: bash
         run: |
