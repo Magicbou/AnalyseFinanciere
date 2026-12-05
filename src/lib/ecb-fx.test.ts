@@ -44,7 +44,7 @@ describe("ECB FX observations", () => {
   });
 
   it("rejects malformed rows, unrecognized CSV and invalid currencies without inventing a rate", async () => {
-    const malformedFetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+    const malformedFetcher = vi.fn<typeof fetch>().mockImplementation(async () => new Response(
       "TIME_PERIOD,OBS_VALUE\nnot-a-date,not-a-rate\n",
       { status: 200 }
     ));
