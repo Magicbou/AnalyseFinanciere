@@ -61,38 +61,31 @@ jobs:
             "distinct_mic_codes":len({m for s in issuer_pairs.values() for _,m in s})
           },indent=2))
 
-          gleif_url="https://goldencopy.gleif.org/api/v2/golden-copies/publishes/lei2/latest.csv"
-          gr=requests.get(gleif_url,timeout=300); gr.raise_for_status()
-          raw=gr.content
-          print("GLEIF_RESPONSE",json.dumps({"status":gr.status_code,"content_type":gr.headers.get("content-type"),"bytes":len(raw),"prefix":raw[:8].hex()}))
-          if zipfile.is_zipfile(io.BytesIO(raw)):
-              gz=zipfile.ZipFile(io.BytesIO(raw))
-              csv_names=[n for n in gz.namelist() if n.lower().endswith(".csv")]
-              if not csv_names: raise RuntimeError("GLEIF archive contains no CSV")
-              csv_stream=io.TextIOWrapper(gz.open(csv_names[0]),encoding="utf-8-sig",newline="")
-          else:
-              csv_stream=io.TextIOWrapper(io.BytesIO(raw),encoding="utf-8-sig",newline="")
-          reader=csv.DictReader(csv_stream)
-          headers=reader.fieldnames or []
-          def norm(s): return "".join(ch.lower() for ch in s if ch.isalnum())
-          lei_col=next((h for h in headers if norm(h)=="lei"),None)
-          name_col=next((h for h in headers if norm(h) in ("entitylegalnamename","legalname","entitylegalname")),None)
-          status_col=next((h for h in headers if norm(h) in ("registrationstatus","entitystatus")),None)
-          if not lei_col or not name_col:
-              raise RuntimeError("Unrecognized GLEIF CSV columns: "+repr(headers[:40]))
-          targets=set(issuer_isins)
+          session=requests.Session()
+          targets=sorted(issuer_isins)
           mapped={}
-          for row in reader:
-              lei=(row.get(lei_col) or "").strip()
-              if lei in targets:
+          batch_size=100
+          for offset in range(0,len(targets),batch_size):
+              batch=targets[offset:offset+batch_size]
+              api_url="https://api.gleif.org/api/v1/lei-records"
+              resp=session.get(api_url,params={"filter[lei]":",".join(batch),"page[size]":str(len(batch))},timeout=90)
+              resp.raise_for_status()
+              payload=resp.json()
+              for item in payload.get("data",[]):
+                  lei=item.get("id","")
+                  attrs=item.get("attributes",{})
+                  entity=attrs.get("entity",{})
+                  legal=entity.get("legalName",{})
                   mapped[lei]={
-                    "legal_name":(row.get(name_col) or "").strip(),
-                    "registration_status":(row.get(status_col) or "").strip() if status_col else "",
-                    "isin_count":len(issuer_isins[lei]),
-                    "isin_mic_pair_count":len(issuer_pairs[lei]),
-                    "sample_fund_names":sorted(issuer_names[lei])[:3]
+                    "legal_name":legal.get("name","") if isinstance(legal,dict) else "",
+                    "registration_status":attrs.get("registration",{}).get("status",""),
+                    "entity_status":entity.get("status",""),
+                    "entity_category":entity.get("category",""),
+                    "isin_count":len(issuer_isins.get(lei,set())),
+                    "isin_mic_pair_count":len(issuer_pairs.get(lei,set())),
+                    "sample_fund_names":sorted(issuer_names.get(lei,set()))[:3]
                   }
-          unmatched=sorted(targets-set(mapped))
+                    unmatched=sorted(targets-set(mapped))
           ranking=sorted(
             [{"lei":lei,**data} for lei,data in mapped.items()],
             key=lambda x:(-x["isin_count"],x["legal_name"].lower())
