@@ -147,15 +147,19 @@ def parse_rrcdf_xml(xml_stream: Any, source: dict[str, Any]) -> dict[str, Any]:
             }
         elif name == "RelationshipRecord":
             total_records += 1
-            parsed = parse_relationship_record(element)
-            relation_type = parsed["relationshipType"]
+            relationship = direct_child(element, "Relationship")
+            registration_element = direct_child(element, "Registration")
+            if relationship is None or registration_element is None:
+                raise ValueError("RR-CDF RelationshipRecord is missing Relationship or Registration")
+            relation_type = direct_text(relationship, "RelationshipType")
+            if not relation_type:
+                raise ValueError("RR-CDF RelationshipRecord is missing RelationshipType")
             type_counts[relation_type] += 1
-            status_counts[parsed["relationshipStatus"] or "MISSING"] += 1
-            registration = parsed["registration"]
-            registration_counts[registration["registrationStatus"] or "MISSING"] += 1
-            validation_counts[registration["validationSources"] or "MISSING"] += 1
+            status_counts[direct_text(relationship, "RelationshipStatus") or "MISSING"] += 1
+            registration_counts[direct_text(registration_element, "RegistrationStatus") or "MISSING"] += 1
+            validation_counts[direct_text(registration_element, "ValidationSources") or "MISSING"] += 1
             if relation_type in TARGET_RELATIONSHIPS:
-                relationships.append(parsed)
+                relationships.append(parse_relationship_record(element))
 
             # Remove each completed record from its parent to keep memory bounded.
             if len(stack) >= 2:
