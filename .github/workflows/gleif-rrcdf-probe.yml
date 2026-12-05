@@ -77,16 +77,19 @@ jobs:
                       if depth == 2:
                           top_level_child_names.append(local(elem.tag))
                       continue
-                  if depth == 2:
-                      name = local(elem.tag)
-                      if name == "Header":
-                          for child in list(elem):
-                              header[local(child.tag)] = (child.text or "").strip()
-                      else:
+
+                  name = local(elem.tag)
+                  if depth == 2 and name == "Header":
+                      for child in list(elem):
+                          header[local(child.tag)] = (child.text or "").strip()
+                      elem.clear()
+                  else:
+                      child_names = {local(child.tag) for child in list(elem)}
+                      if {"Relationship", "Registration"}.issubset(child_names):
                           sample.append(ET.tostring(elem, encoding="unicode"))
+                          elem.clear()
                           if len(sample) >= 8:
                               break
-                      elem.clear()
                   depth -= 1
 
           report = {
