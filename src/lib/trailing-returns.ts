@@ -83,3 +83,106 @@ export function calculateTrailingReturns(
   }
   return result;
 }
+
+
+export type HistoricalSeriesAudit = {
+  valid: boolean;
+  pointCount: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  issues: string[];
+};
+
+/**
+ * Validates the exact ordered series that is passed to the chart.
+ * Duplicate dates, invalid values and non-chronological points are blocking:
+ * silently sorting or dropping them could hide a source/archive corruption.
+ */
+export function auditHistoricalCloseSeries(
+  points: readonly HistoricalClosePoint[]
+): HistoricalSeriesAudit {
+  const issues: string[] = [];
+  if (!Array.isArray(points) || points.length < 2) {
+    return { valid: false, pointCount: Array.isArray(points) ? points.length : 0, firstDate: null, lastDate: null, issues: ["Historique insuffisant : au moins deux observations sont nécessaires."] };
+  }
+  let previousDate: string | null = null;
+  for (let index = 0; index < points.length; index++) {
+    const point = points[index];
+    if (!point || !/^\\d{4}-\\d{2}-\\d{2}$/.test(point.date)
+      || !Number.isFinite(point.close) || point.close <= 0) {
+      issues.push("Observation invalide à l’index " + index + ".");
+      continue;
+    }
+    const [year, month, day] = point.date.split("-").map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) {
+      issues.push("Date calendrier invalide à l’index " + index + ".");
+      continue;
+    }
+    if (previousDate !== null && point.date <= previousDate) {
+      issues.push(point.date === previousDate
+        ? "Date dupliquée : " + point.date + "."
+        : "Historique non chronologique entre " + previousDate + " et " + point.date + ".");
+    }
+    previousDate = point.date;
+  }
+  return {
+    valid: issues.length === 0,
+    pointCount: points.length,
+    firstDate: points[0]?.date ?? null,
+    lastDate: points[points.length - 1]?.date ?? null,
+    issues: [...new Set(issues)]
+  };
+}
+
+/**
+ * Independently recomputes every published 1/3/5/10-year result and verifies
+ * that its exact dates and values exist in the chart's source series.
+ */
+export function auditTrailingReturns(
+  points: readonly HistoricalClosePoint[],
+  returns: TrailingReturns,
+  maxBaselineAgeDays = 7,
+  tolerance = 1e-8
+): { valid: boolean; checkedPeriods: number; issues: string[] } {
+  const issues: string[] = [];
+  const seriesAudit = auditHistoricalCloseSeries(points);
+  if (!seriesAudit.valid) issues.push(...seriesAudit.issues);
+  if (!Number.isInteger(maxBaselineAgeDays) || maxBaselineAgeDays < 0 || !Number.isFinite(tolerance) || tolerance < 0) {
+    issues.push("Paramètres de contrôle invalides.");
+    return { valid: false, checkedPeriods: 0, issues };
+  }
+  const end = points[points.length - 1];
+  let checkedPeriods = 0;
+  for (const period of PERIODS) {
+    const candidate = returns?.[period.key];
+    if (candidate === null || candidate === undefined) continue;
+    checkedPeriods++;
+    const targetDate = subtractCalendarYears(end.date, period.years);
+    const targetTime = targetDate ? Date.parse(targetDate + "T00:00:00Z") : Number.NaN;
+    let expectedStart: HistoricalClosePoint | null = null;
+    if (Number.isFinite(targetTime)) {
+      for (const point of points) {
+        if (point.date > targetDate!) break;
+        expectedStart = point;
+      }
+    }
+    const ageDays = expectedStart && Number.isFinite(targetTime)
+      ? (targetTime - Date.parse(expectedStart.date + "T00:00:00Z")) / 86400000
+      : Number.POSITIVE_INFINITY;
+    const expectedReturn = expectedStart ? calculateReturnPct(expectedStart.close, end.close) : null;
+    if (candidate.years !== period.years
+      || !expectedStart
+      || ageDays < 0
+      || ageDays > maxBaselineAgeDays
+      || candidate.startDate !== expectedStart.date
+      || candidate.endDate !== end.date
+      || candidate.startValue !== expectedStart.close
+      || candidate.endValue !== end.close
+      || expectedReturn === null
+      || Math.abs(candidate.returnPct - expectedReturn) > tolerance) {
+      issues.push("Rendement " + period.years + " ans incohérent avec la série du graphique.");
+    }
+  }
+  return { valid: issues.length === 0, checkedPeriods, issues: [...new Set(issues)] };
+}
