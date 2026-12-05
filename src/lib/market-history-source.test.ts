@@ -68,21 +68,18 @@ describe("BNP official market-history listing requirements", () => {
     verificationSource: "https://www.bnpparibas-am.com/fr-fr/fundsheet/equity/example"
   };
 
-  it("accepts only a complete official ticker, MIC, currency and source tuple", async () => {
-    const { hasCompleteVerifiedMarketListing } = await import("./market-history-source");
+  it("accepts only a complete official ticker, MIC, currency and source tuple", () => {
     expect(hasCompleteVerifiedMarketListing(validListing)).toBe(true);
   });
 
-  it("rejects ticker-only BNP rows and incomplete market metadata", async () => {
-    const { hasCompleteVerifiedMarketListing } = await import("./market-history-source");
+  it("rejects ticker-only BNP rows and incomplete market metadata", () => {
     expect(hasCompleteVerifiedMarketListing({ ...validListing, mic: null })).toBe(false);
     expect(hasCompleteVerifiedMarketListing({ ...validListing, currency: "" })).toBe(false);
     expect(hasCompleteVerifiedMarketListing({ ...validListing, ticker: "" })).toBe(false);
     expect(hasCompleteVerifiedMarketListing({ ...validListing, mic: "FP" })).toBe(false);
   });
 
-  it("rejects guessed or non-official metadata sources", async () => {
-    const { hasCompleteVerifiedMarketListing } = await import("./market-history-source");
+  it("rejects guessed or non-official metadata sources", () => {
     expect(hasCompleteVerifiedMarketListing({ ...validListing, verificationSource: "https://example.com/fund" })).toBe(false);
     expect(hasCompleteVerifiedMarketListing({ ...validListing, verificationSource: "http://www.bnpparibas-am.com/fund" })).toBe(false);
   });
