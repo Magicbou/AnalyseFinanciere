@@ -39,8 +39,12 @@ jobs:
           grep -q "performance10y" src/App.tsx
           grep -q "function MarketHistoryChart" src/App.tsx
           grep -q "calculateTrailingReturns" src/worker.ts
-          grep -q "trailingReturns: calculateTrailingReturns(displayedPoints)" src/worker.ts
+          grep -q "const trailingReturns = calculateTrailingReturns(displayedPoints)" src/worker.ts
+          grep -q "auditHistoricalCloseSeries(displayedPoints)" src/worker.ts
+          grep -q "auditTrailingReturns(displayedPoints, trailingReturns)" src/worker.ts
+          grep -q 'status: "validated"' src/worker.ts
           grep -q "history.trailingReturns" src/App.tsx
+          grep -q "history.dataQuality" src/App.tsx
           grep -q "onPointerMove" src/App.tsx
           grep -q 'performance3y: performance("THREE_YEARS")' src/worker.ts
           grep -q 'performance5y: performance("FIVE_YEARS")' src/worker.ts
