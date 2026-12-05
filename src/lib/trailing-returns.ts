@@ -108,7 +108,7 @@ export function auditHistoricalCloseSeries(
   let previousDate: string | null = null;
   for (let index = 0; index < points.length; index++) {
     const point = points[index];
-    if (!point || !/^\\d{4}-\\d{2}-\\d{2}$/.test(point.date)
+    if (!point || !/^\d{4}-\d{2}-\d{2}$/.test(point.date)
       || !Number.isFinite(point.close) || point.close <= 0) {
       issues.push("Observation invalide à l’index " + index + ".");
       continue;
@@ -147,17 +147,13 @@ export function auditTrailingReturns(
 ): { valid: boolean; checkedPeriods: number; issues: string[] } {
   const issues: string[] = [];
   const seriesAudit = auditHistoricalCloseSeries(points);
-  if (!seriesAudit.valid) issues.push(...seriesAudit.issues);
+  if (!seriesAudit.valid) return { valid: false, checkedPeriods: 0, issues: seriesAudit.issues };
   if (!Number.isInteger(maxBaselineAgeDays) || maxBaselineAgeDays < 0 || !Number.isFinite(tolerance) || tolerance < 0) {
-    issues.push("Paramètres de contrôle invalides.");
-    return { valid: false, checkedPeriods: 0, issues };
+    return { valid: false, checkedPeriods: 0, issues: ["Paramètres de contrôle invalides."] };
   }
   const end = points[points.length - 1];
   let checkedPeriods = 0;
   for (const period of PERIODS) {
-    const candidate = returns?.[period.key];
-    if (candidate === null || candidate === undefined) continue;
-    checkedPeriods++;
     const targetDate = subtractCalendarYears(end.date, period.years);
     const targetTime = targetDate ? Date.parse(targetDate + "T00:00:00Z") : Number.NaN;
     let expectedStart: HistoricalClosePoint | null = null;
@@ -170,16 +166,27 @@ export function auditTrailingReturns(
     const ageDays = expectedStart && Number.isFinite(targetTime)
       ? (targetTime - Date.parse(expectedStart.date + "T00:00:00Z")) / 86400000
       : Number.POSITIVE_INFINITY;
-    const expectedReturn = expectedStart ? calculateReturnPct(expectedStart.close, end.close) : null;
+    const expectedReturn = expectedStart && ageDays >= 0 && ageDays <= maxBaselineAgeDays
+      ? calculateReturnPct(expectedStart.close, end.close)
+      : null;
+    const candidate = returns?.[period.key];
+    if (expectedReturn === null) {
+      if (candidate !== null && candidate !== undefined) {
+        checkedPeriods++;
+        issues.push("Rendement " + period.years + " ans publié malgré une référence historique insuffisante.");
+      }
+      continue;
+    }
+    if (candidate === null || candidate === undefined) {
+      issues.push("Rendement " + period.years + " ans absent alors que la série permet son calcul.");
+      continue;
+    }
+    checkedPeriods++;
     if (candidate.years !== period.years
-      || !expectedStart
-      || ageDays < 0
-      || ageDays > maxBaselineAgeDays
-      || candidate.startDate !== expectedStart.date
+      || candidate.startDate !== expectedStart!.date
       || candidate.endDate !== end.date
-      || candidate.startValue !== expectedStart.close
+      || candidate.startValue !== expectedStart!.close
       || candidate.endValue !== end.close
-      || expectedReturn === null
       || Math.abs(candidate.returnPct - expectedReturn) > tolerance) {
       issues.push("Rendement " + period.years + " ans incohérent avec la série du graphique.");
     }
