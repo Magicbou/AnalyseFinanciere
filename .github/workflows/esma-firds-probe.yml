@@ -84,13 +84,15 @@ jobs:
             "distinct_mic_values":len(mic_values),
             "ce_records_missing_mic":mic_missing,
             "distinct_isin_mic_pairs":len(isin_mic),
+            "distinct_mic_codes":len({mic for _,mic in isin_mic}),
             "issuer_identifier_sample":sorted(issuer_values)[:100],
             "record_samples":samples,
             "cfi_counts":cfi_counts,
             "limitations":[
               "CFI CE records are candidates, not a fully validated legal ETF universe.",
               "The issuer field must be confirmed against the ESMA RTS 23 schema before mapping to issuer brands.",
-              "A MIC represents a trading venue; preserve ISIN/MIC pairs and do not equate venue count with fund count."
+              "The second Id value is treated as MIC based on the observed RTS 23 record structure; validate against the official schema before production use.",
+              "The 5,817 Issr identifiers are LEI-shaped issuer identifiers, not issuer brand names; map them through an authoritative LEI reference before grouping brands."
             ]
           }
           with open("esma-firds-probe.json","w") as f: json.dump(report,f,ensure_ascii=False,indent=2)
