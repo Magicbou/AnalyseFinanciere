@@ -55,9 +55,13 @@ jobs:
           parser = Links()
           parser.feed(page.text)
           candidates = [x for x in parser.links if "Download RR-CDF v2.1 Concatenated File" in x["text"]]
-          if not candidates:
-              raise RuntimeError("Official GLEIF RR-CDF v2.1 download link not found")
-          download_url = urljoin(PAGE, candidates[0]["href"])
+          hrefs = re.findall(r"""href=["']([^"']+)["']""", page.text, flags=re.IGNORECASE)
+          rr_hrefs = [href for href in hrefs if "/api/v1/concatenated-files/rr/get/" in href]
+          selected_href = candidates[0]["href"] if candidates else (rr_hrefs[0] if rr_hrefs else "")
+          if not selected_href:
+              matches = [page.text[max(0, m.start()-180):m.start()+300] for m in re.finditer("RR-CDF", page.text, flags=re.IGNORECASE)]
+              raise RuntimeError("Official GLEIF RR-CDF download link not found; page snippets=" + repr(matches[:5]))
+          download_url = urljoin(PAGE, selected_href)
           parsed = urlparse(download_url)
           if parsed.hostname != "leidata.gleif.org" or not parsed.path.startswith("/api/v1/concatenated-files/rr/get/"):
               raise RuntimeError(f"Unexpected GLEIF download host/path: {download_url}")
