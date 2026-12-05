@@ -74,6 +74,22 @@ jobs:
             }
           }
           NODE
+      - name: Fetch Amundi official and adjusted NAV history (diagnostic only)
+        run: |
+          node --input-type=module <<'NODE'
+          const isin = "LU0496786574";
+          const url = "https://www.amundietf.fr/mapi/ProductAPI/getProductsData";
+          const context = { countryName: "France", countryCode: "FRA", googleCountryCode: "FR", domainName: "www.amundietf.fr", languageName: "French", languageCode: "fr", userProfileName: "RETAIL", bcp47Code: "fr-FR" };
+          const dateRange = { startDate: "1000-01-01T00:00:00.000Z", endDate: "2050-01-01T00:00:00.000Z" };
+          const body = { sortCriterias: [], characteristics: ["ISIN", "TICKER", "CURRENCY", "SHARE_MARKETING_NAME", "NAV_DATE_DISPLAYED"], metrics: ["ONE_YEAR", "THREE_YEARS", "FIVE_YEARS", "TEN_YEARS"].map(period => ({ indicator: "shareCumulativePerformance", period })), context, productType: "PRODUCT", historics: ["officialNav", "countervalorisedAdjustedNAV", "fundAumInMCcy", "dividendAmount", "dividendCurrency", "navCurrency"].map(indicator => ({ indicator, ...dateRange })), url: true, filters: [{ filterType: "CHARACTERISTICS", fieldName: "ISIN", queryOperation: "IN", valid: true, values: [isin] }] };
+          const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", Origin: "https://www.amundietf.fr", Referer: "https://www.amundietf.fr/fr/professionnels/produits/equity/amundi-core-sp-500-swap-ucits-etf-eur-dist/lu0496786574", "User-Agent": "Mozilla/5.0 (compatible; InvestPilot/0.12.12)" }, body: JSON.stringify(body) });
+          const text = await response.text();
+          console.log("Amundi historics MAPI status", response.status);
+          if (!response.ok) { console.log(text.slice(0, 1500)); process.exit(0); }
+          const payload = JSON.parse(text);
+          const product = payload.products?.[0];
+          console.log("Amundi historics product", JSON.stringify({ productCount: payload.products?.length, isin: product?.characteristics?.ISIN, metrics: product?.metrics, historics: product?.historics?.map(item => ({ indicator: item.indicator, count: item.historicalData?.length, first: item.historicalData?.[0], last: item.historicalData?.at(-1) })) }, null, 2));
+          NODE
       - name: Smoke-test the Cloudflare Worker and static assets
         shell: bash
         run: |
