@@ -1,0 +1,115 @@
+name: Independent Regression Gate
+
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: independent-regression-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  independent-regression:
+    name: Independent regression audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout pull request and base history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Validate version and lockfile consistency
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const appVersion = fs.readFileSync('src/lib/app-version.ts', 'utf8');
+          const expected = `export const APP_VERSION = "${pkg.version}";`;
+          if (lock.version !== pkg.version || lock.packages?.['']?.version !== pkg.version || !appVersion.includes(expected)) {
+            throw new Error('Version mismatch between package.json, package-lock.json and src/lib/app-version.ts');
+          }
+          console.log('Version consistency verified:', pkg.version);
+          NODE
+
+      - name: Ensure application changes carry a version increment
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          git fetch origin "$BASE_REF" --depth=1
+          changed="$(git diff --name-only "origin/$BASE_REF"...HEAD)"
+          if echo "$changed" | grep -Eq '^(src/|functions/|migrations/|wrangler[^/]*)' ; then
+            base_version="$(git show "origin/$BASE_REF:package.json" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).version')"
+            head_version="$(node -p 'require("./package.json").version')"
+            node - "$base_version" "$head_version" <<'NODE'
+          const [base, head] = process.argv.slice(2);
+          const parse = value => value.split('.').map(Number);
+          const a = parse(base), b = parse(head);
+          if (a.length !== 3 || b.length !== 3 || [...a,...b].some(Number.isNaN)) throw new Error('Versions must use MAJOR.MINOR.PATCH');
+          const expected = [...a];
+          expected[2] += 1;
+          if (b[0] !== expected[0] || b[1] !== expected[1] || b[2] !== expected[2]) {
+            throw new Error(`Application code changed but version was not incremented exactly one patch: ${base} -> ${head}; expected ${expected.join('.')}`);
+          }
+          console.log(`Patch version increment verified: ${base} -> ${head}`);
+          NODE
+          fi
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Independent dependency vulnerability audit
+        run: npm audit --audit-level=high
+
+      - name: Independent TypeScript verification
+        run: npm run typecheck
+
+      - name: Independent complete test suite
+        run: npm test
+
+      - name: Independent production build
+        run: npm run build
+
+      - name: Check patch whitespace and conflict markers
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --check
+          if git grep -n -E '^(<<<<<<< |=======|>>>>>>> )' -- ':!package-lock.json'; then
+            echo "Conflict markers found in tracked source"
+            exit 1
+          fi
+
+      - name: Publish gate summary
+        if: always()
+        run: |
+          {
+            echo "## Independent regression gate"
+            echo ""
+            echo "- Separate GitHub Actions workflow and runner"
+            echo "- Locked dependency installation and vulnerability audit"
+            echo "- TypeScript, full test suite and production build"
+            echo "- Application version and lockfile consistency"
+            echo "- Exact patch-version increment for application/runtime changes"
+            echo "- Whitespace and merge-conflict marker checks"
+            echo ""
+            echo "This gate is deterministic and does not use a paid AI API."
+          } >> "$GITHUB_STEP_SUMMARY"
