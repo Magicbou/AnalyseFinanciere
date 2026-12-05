@@ -14,8 +14,7 @@ import { APP_VERSION } from "./lib/app-version";
 import { classifyDividendDistributionPolicy } from "./lib/etf-distribution";
 import { calculateReturnPct } from "./lib/performance-consistency";
 import { auditHistoricalCloseSeries, auditTrailingReturns, calculateTrailingReturns } from "./lib/trailing-returns";
-import { extractOfficialPerformancePct } from "./lib/official-performance";
-import { resolveAmundiOfficialPerformances } from "./lib/amundi-performance";
+import { extractAmundiCumulativePerformancePct, extractOfficialPerformancePct } from "./lib/official-performance";
 
 
 
@@ -398,17 +397,6 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     // Mirror the live Amundi finder: all PRODUCT records visible for France/RETAIL
     // are listed, including products explicitly classified by Amundi as ETP.
     const visibleProducts = franceRetailVisibleProducts;
-    const diagnosticPerformanceIsins = new Set(["FR0007052782", "FR0013380607", "LU0496786574", "LU2439735890", "LU2611732046", "LU3206583067", "FR0010655704", "FR001400ZGQ9"]);
-    const mapiReferenceSamples = visibleProducts
-      .filter(product => diagnosticPerformanceIsins.has(String(product.characteristics?.ISIN ?? "").trim().toUpperCase()))
-      .map(product => ({
-        isin: String(product.characteristics?.ISIN ?? "").trim().toUpperCase(),
-        navDate: product.characteristics?.NAV_DATE_DISPLAYED ?? null,
-        metrics: (product.metrics ?? [])
-          .filter(metric => String(metric.indicator ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") === "SHARECUMULATIVEPERFORMANCE")
-          .map(metric => ({ period: metric.period ?? null, value: metric.value ?? null, unit: metric.unit ?? metric.units ?? metric.measureUnit ?? metric.unitOfMeasure ?? null }))
-      }));
-
     const asText = (value: unknown): string => {
       if (typeof value === "string") return value.trim();
       if (typeof value === "number" && Number.isFinite(value)) return String(value);
@@ -514,7 +502,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         ? [primaryListing, ...listingRows.filter(listing => listing.ticker !== ticker)]
         : listingRows;
       const performance = (period: string) => {
-        const value = extractOfficialPerformancePct(product.metrics, period);
+        const value = extractAmundiCumulativePerformancePct(product.metrics, period);
         return value === null ? null : String(value);
       };
       const exposure = asText(data.INVESTMENT_ZONE)
@@ -562,49 +550,6 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
     let uniqueProducts = [...new Map(mapped.map(product => [product.isin, product])).values()];
     // Always reconcile displayed Amundi performance with the complete public ETF finder.
     // MAPI metrics can be present yet disagree with the values exposed on Amundi's finder.
-    let publicPerformanceStatus: "ok" | "unavailable" = "unavailable";
-    let publicPerformanceCoverage = 0;
-    let publicPerformanceSourceTotal: number | null = null;
-    let publicPerformanceDiagnostics: Record<string, unknown> = { status: "not_checked" };
-    try {
-      const publicResponse = await getAmundiPublicCatalog({
-        request: new Request("https://investpilot.internal/api/catalog/amundi")
-      });
-      if (publicResponse.ok) {
-        const publicPayload = await publicResponse.json() as {
-          status?: string;
-          completeness?: string | null;
-          sourceTotal?: number | null;
-          productCount?: number | null;
-          failedPageCount?: number | null;
-          paginationTruncated?: boolean | null;
-          products?: Array<{
-            isin: string;
-            performanceYtd?: string | null;
-            performance1y?: string | null;
-            performance3y?: string | null;
-            performance5y?: string | null;
-            performance10y?: string | null;
-          }>;
-        };
-        publicPerformanceDiagnostics = { httpStatus: publicResponse.status, status: publicPayload.status ?? null, completeness: publicPayload.completeness ?? null, sourceTotal: publicPayload.sourceTotal ?? null, productCount: publicPayload.productCount ?? null, failedPageCount: publicPayload.failedPageCount ?? null, paginationTruncated: publicPayload.paginationTruncated ?? null };
-        const resolved = resolveAmundiOfficialPerformances(uniqueProducts, publicPayload);
-        uniqueProducts = resolved.products;
-        publicPerformanceStatus = resolved.status;
-        publicPerformanceCoverage = resolved.coverage;
-        publicPerformanceSourceTotal = resolved.sourceTotal;
-      } else {
-        publicPerformanceDiagnostics = { httpStatus: publicResponse.status, status: "http_error" };
-        uniqueProducts = resolveAmundiOfficialPerformances(uniqueProducts, {}).products;
-      }
-    } catch (error) {
-      // No MAPI fallback: unavailable or incomplete public finder means no issuer performance is certified.
-      uniqueProducts = resolveAmundiOfficialPerformances(uniqueProducts, {}).products;
-      publicPerformanceStatus = "unavailable";
-      publicPerformanceCoverage = 0;
-      publicPerformanceSourceTotal = null;
-      publicPerformanceDiagnostics = { status: "exception", message: error instanceof Error ? error.message : "Erreur inconnue" };
-    }
     const missingIsinCount = visibleProducts.filter(product => {
       const isin = asText(product.characteristics?.ISIN).toUpperCase();
       return !/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin);
@@ -663,12 +608,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         missingNameCount,
         totalDistinctListings: uniqueProducts.reduce((total, product) => total + (product.listings?.length ?? 0), 0),
         listingsWithoutRecognizedVenue: uniqueProducts.reduce((total, product) => total + (product.listings ?? []).filter(listing => !listing.exchangePlace).length, 0),
-        performanceSource: "Catalogue public officiel Amundi ETF Finder ; les métriques MAPI ne sont pas utilisées comme valeur de remplacement",
-        publicPerformanceStatus,
-        publicPerformanceSourceTotal,
-        publicPerformanceDiagnostics,
-        mapiReferenceSamples,
-        productsWithPublicPerformance: publicPerformanceCoverage,
+        performanceSource: "API MAPI Amundi · shareCumulativePerformance en ratio décimal converti en pourcentage",
         performanceCoverage: {
           ytd: uniqueProducts.filter(product => product.performanceYtd !== null).length,
           oneYear: uniqueProducts.filter(product => product.performance1y !== null).length,
