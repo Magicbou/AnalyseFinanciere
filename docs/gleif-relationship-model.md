@@ -119,7 +119,7 @@ Aucune intégration applicative ne peut être proposée tant que ne sont pas dis
 ## Références officielles examinées
 
 - RR-CDF 2.1 — documentation du format : https://www.gleif.org/content/4_lei-data/1_access-and-use-lei-data/4_level-2-data-relationship-record-rr-cdf-2-1-format/rr-cdf_version_2.1-documentation.html
-- State Transition and Validation Rules v2.8.6 (2026-09-30), notamment §§ 3.52 et 3.57 : https://www.gleif.org/media/pages/lei-data/gleif-data-quality-management/downloads/fc99ee12dc-1791359395/2026-09-30_state-transition-validation-rules_2.8.6_final.pdf
+- State Transition and Validation Rules v2.8.6 (2026-09-30), notamment §§ 3.50 à 3.52 et 3.57 : https://www.gleif.org/media/pages/lei-data/gleif-data-quality-management/downloads/fc99ee12dc-1791359395/2026-09-30_state-transition-validation-rules_2.8.6_final.pdf
 - GLEIF Data Quality Check C000256 : https://www.gleif.org/en/lei-data/gleif-data-quality-management/data-quality-checks/details
 - GLEIF API Changes — relations de fonds : https://www.gleif.org/content/4_lei-data/1_access-and-use-lei-data/6_supporting-documents/GLEIF-API-Changes-Documentation.html
 
@@ -153,3 +153,18 @@ Ces contrôles exigent l'accès aux enregistrements Level 1 des nœuds pour vér
 | relation de fonds | catégorie inconnue | cible quelconque | période quelconque | Non vérifiable ; conserver la donnée |
 
 Référence normative : State Transition and Validation Rules GLEIF v2.8.6, §§ 3.50 et 3.51, notamment pages 103 et 81-82 du PDF officiel.
+
+## Contrôles qualité transverses à ne pas oublier
+
+Les contrôles GLEIF publiés complètent les règles structurelles précédentes. Ils doivent être implémentés comme des contrôles distincts, avec leur niveau de sévérité et leur précondition, et non comme des rejets génériques :
+
+- **C000260 / C000266 — période de relation :** pour les relations applicables, présence d'un `RELATIONSHIP_PERIOD` avec `StartDate`. Les enregistrements `ANNULLED`, `DUPLICATE`, `PENDING_TRANSFER` et `PENDING_ARCHIVAL` sont exclus de certaines préconditions ; ne pas leur appliquer aveuglément le contrôle des relations publiables.
+- **C000252 — relation retirée :** un enregistrement `RETIRED` doit avoir un `RELATIONSHIP_PERIOD` avec `StartDate` et `EndDate`. Ne pas appliquer l'exigence « sans EndDate » des relations actives aux relations retirées.
+- **C000366 — date plausible :** lorsque la date de création de l'entité Level 1 est connue et que la relation est dans le périmètre du contrôle, `RelationshipPeriod/StartDate` ne doit pas précéder `EntityCreationDate`. Si la fiche Level 1 manque, classer le contrôle non vérifiable.
+- **C000301 — doublons :** appliquer la règle GLEIF de détection aux types concernés, notamment `IS_SUBFUND_OF`, `IS_FUND-MANAGED_BY` et `IS_FEEDER_TO`, en tenant compte des préconditions et des dates de période. Ne pas assimiler automatiquement deux lignes partageant seulement StartNode et EndNode à un doublon : préserver les différences de période, statut, type et provenance, puis qualifier selon la règle officielle.
+- **C000365 — périodes comptables des fonds :** aucune période `ACCOUNTING_PERIOD` ne doit être présente dans les relations de fonds. Ce contrôle confirme l'interdiction déjà décrite plus haut.
+- **C000383 / C000384 — catégories et gestion :** contrôler la catégorie des fonds et la cohérence des relations de gestion avec les catégories Level 1 et les éventuels liens `IS_SUBFUND_OF`. Ne pas conclure sur la seule catégorie du nœud sans charger la fiche Level 1 correspondante.
+
+La sévérité GLEIF (REQUIRED, EXPECTED, EXCELLENT, etc.) doit être conservée dans le rapport d'audit. Un contrôle « non vérifiable » faute de fiche Level 1 ne doit pas être compté comme conforme.
+
+Référence : catalogue officiel des contrôles qualité GLEIF, identifiants C000252, C000260, C000266, C000301, C000365, C000366, C000383 et C000384.
