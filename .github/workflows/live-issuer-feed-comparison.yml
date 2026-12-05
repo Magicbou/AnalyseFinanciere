@@ -23,6 +23,10 @@ jobs:
     steps:
       - name: Checkout audit branch
         uses: actions/checkout@v4
+      - name: Resolve deployed baseline version
+        run: |
+          git fetch origin develop --depth=1
+          node --input-type=module -e 'import { execFileSync } from "node:child_process"; import { appendFileSync } from "node:fs"; const p=JSON.parse(execFileSync("git", ["show", "FETCH_HEAD:package.json"], {encoding:"utf8"})); appendFileSync(process.env.GITHUB_ENV, `INVESTPILOT_EXPECTED_VERSION=${p.version}\\n`);'
       - name: Query deployed public issuer endpoints
         run: node scripts/probe-live-issuer-feeds.mjs
       - name: Upload source response summary
