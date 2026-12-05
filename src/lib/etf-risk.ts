@@ -1,5 +1,13 @@
 import type { EtfRiskIndicator } from "./catalog";
 
+/** Parse only an explicit SRRI/SRI class from 1 to 7; never infer or round a value. */
+export function getCatalogSrriValue(value: unknown): number | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const raw = String(value).trim();
+  if (!/^[1-7]$/.test(raw)) return null;
+  return Number(raw);
+}
+
 /** Return only an issuer-published risk class with a traceable official KID/KIID source. */
 export function getVerifiedEtfRiskIndicator(registry: Record<string, unknown>, isin: string): EtfRiskIndicator | null {
   const raw = registry[isin.trim().toUpperCase()];

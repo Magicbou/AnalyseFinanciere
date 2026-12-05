@@ -37,6 +37,9 @@ jobs:
           grep -q "Fortuneo" src/App.tsx
           grep -q "performance3y" src/App.tsx
           grep -q "performance10y" src/App.tsx
+          grep -q "Risque SRRI" src/App.tsx
+          grep -q "value=\"srriAsc\"" src/App.tsx
+          grep -q "getCatalogSrriValue" src/lib/etf-risk.ts
           grep -q "function MarketHistoryChart" src/App.tsx
           grep -q "calculateTrailingReturns" src/worker.ts
           grep -q "const trailingReturns = calculateTrailingReturns(displayedPoints)" src/worker.ts
