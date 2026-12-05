@@ -54,3 +54,5 @@ it("parses the four official finder periods for LU0496786574 as numeric percenta
     normalizeOfficialPerformancePct(product.performance10y, null)
   ]).toEqual([18.11, 66.83, 71.95, 276.87]);
 });
+
+
