@@ -82,3 +82,22 @@ describe("Amundi finder completeness guard", () => {
     })).toBe(false);
   });
 });
+
+it("parses the current official finder performance values for LU0496786574", () => {
+  const html = "<div>ETF_FINDER_SUMMARY</div><table><tbody><tr>" +
+    "<td>LYPS GY</td><td>LYX0FS</td><td>Amundi Core S&P 500 Swap UCITS ETF EUR Dist ISIN code LU0496786574</td>" +
+    "<td>EUR</td><td>0.05 %</td><td>EUR 30,249.35 M</td><td>Article 6</td><td>140 contrats</td>" +
+    "<td>Etats-Unis</td><td>70.7708 03/12/2026</td><td>18.10 %</td><td>17.09 %</td>" +
+    "<td>66.50 %</td><td>79.94 %</td><td>286.04 %</td>" +
+    "</tr></tbody></table>";
+  const [product] = parseAmundiRows(html, source);
+  expect(product).toMatchObject({
+    isin: "LU0496786574",
+    navDate: "03/12/2026",
+    performanceYtd: "18.10 %",
+    performance1y: "17.09 %",
+    performance3y: "66.50 %",
+    performance5y: "79.94 %",
+    performance10y: "286.04 %"
+  });
+});
