@@ -74,3 +74,34 @@ Les noms d'entités, catégories, dates de validité et autres attributs ne doiv
 - Aucun changement sur le catalogue Amundi, les connecteurs émetteurs ou l'épargne salariale.
 - La branche `develop` reste la référence 0.12.16 ; les PR #144 et #145 restent isolées et ne sont ni fusionnées ni retargetées par ce chantier.
 - Pas de fusion ni de déploiement sans audit indépendant, tests complets et accord explicite.
+
+
+## Matrice de tests de séparation des statuts
+
+Les cas suivants sont des tests de conservation des champs, pas une affirmation que chaque combinaison est présente dans l'archive :
+
+| relationship_status | record_status | Résultat attendu |
+|---|---|---|
+| ACTIVE | PUBLISHED | Conserver les deux valeurs |
+| INACTIVE | PUBLISHED | Conserver les deux valeurs ; ne pas promouvoir en actif |
+| NULL | PUBLISHED | Conserver le statut de relation NULL |
+| ACTIVE | RETIRED | Conserver les deux valeurs ; ne pas réactiver l'enregistrement |
+| INACTIVE | ANNULLED | Conserver les deux valeurs |
+| NULL | valeur absente | Conserver les deux champs comme NULL |
+| valeur inconnue | valeur inconnue | Préserver la valeur brute et signaler la valeur non reconnue |
+
+Les tests doivent aussi vérifier que :
+- filtrer les enregistrements `PUBLISHED` ne réécrit pas le statut de relation ;
+- filtrer les relations `ACTIVE` ne réécrit pas le statut d'enregistrement ;
+- l'ordre d'application de ces deux filtres ne change pas les valeurs conservées ;
+- une valeur inconnue n'est jamais convertie silencieusement en `NULL`.
+
+## Conditions de passage à une phase applicative
+
+Aucune intégration applicative ne peut être proposée tant que les éléments suivants ne sont pas réunis :
+1. revue indépendante de la sémantique et du sens source/cible ;
+2. échantillons GLEIF réels et traçables pour les trois types de relation ;
+3. vérification de la structure exacte des champs XML/JSON du fichier officiel ;
+4. rapport des distributions et valeurs nulles des deux statuts, calculées séparément ;
+5. tests automatisés couvrant la matrice ci-dessus et les trois relations ;
+6. preuve explicite qu'aucune donnée de l'archive n'a été importée dans InvestPilot pendant la phase d'analyse.
