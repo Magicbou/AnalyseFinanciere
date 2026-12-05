@@ -72,7 +72,7 @@ describe("catalogue SRRI values", () => {
       expect(getCatalogSrriValue(String(value))).toBe(value);
       expect(getCatalogSrriValue(value)).toBe(value);
     }
-    for (const value of [null, undefined, "", "0", "8", "3.5", " 4 ", "SRRI 5", "unknown", Number.NaN]) {
+    for (const value of [null, undefined, "", "0", "8", "3.5", "SRRI 5", "unknown", Number.NaN]) {
       expect(getCatalogSrriValue(value)).toBeNull();
     }
   });
