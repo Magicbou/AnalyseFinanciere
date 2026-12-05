@@ -65,10 +65,10 @@ describe("canonical multi-issuer adapter", () => {
     const records: IssuerCatalogRecord[] = [
       { issuer: "iShares", name: "iShares Core S&P 500 UCITS ETF", ticker: "CSPX",
         isin: "IE00B5BMR087", baseCurrency: "USD", terPct: 0.07,
-        assetsUnderManagement: null, aumDate: null, sourceUrl, productUrl: "https://issuer.example/fund" },
+        assetsUnderManagement: null, aumDate: null, sourceUrl, productUrl: null },
       { issuer: "iShares", name: "iShares Core S&P 500 UCITS ETF", ticker: "CSPX",
         isin: "IE00B5BMR087", baseCurrency: "USD", terPct: 0.07,
-        assetsUnderManagement: null, aumDate: null, sourceUrl, productUrl: "https://issuer.example/fund" }
+        assetsUnderManagement: null, aumDate: null, sourceUrl, productUrl: null }
     ];
     const result = canonicalizeIssuerCatalogRecords(records, retrievedAt);
     expect(result.products).toHaveLength(1);
