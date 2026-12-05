@@ -236,3 +236,23 @@ Le CFI `CE` doit être contrôlé sur les données brutes et les versions de cla
 6. Ajouter les nouveaux connecteurs sur branches isolées, avec tests de parsing, ISIN, dédoublonnage, provenance et non-régression globale.
 7. Aucun changement de production avant vérification indépendante, gates CI verts et revue métier.
 
+
+
+## Contrôle de cohérence du rapport ESMA/GLEIF et re-sonde production — 2026-12-05 14:19 UTC
+
+### Décompte BNP — distinction FUND / GENERAL
+
+Le fichier de découverte courant contient 88 ISIN pour lesquels le nom légal GLEIF comporte « BNP PARIBAS » si l'on inclut toutes les catégories d'entités. Après application du périmètre strict annoncé dans cet audit — entités GLEIF de catégorie `FUND` uniquement — le décompte est bien de **37 LEI FUND et 87 ISIN distincts**. Le 88e ISIN (`LU3257630437`) est rattaché dans le fichier à `BNP PARIBAS ASSET MANAGEMENT LUXEMBOURG`, catégorie GLEIF `GENERAL` ; il est donc exclu du décompte FUND strict. Le chiffre de 87 est conservé pour ce périmètre, sans assimiler automatiquement une entité GENERAL à un fonds.
+
+### Re-sonde des routes de production
+
+Une première exécution de la sonde a renvoyé HTTP 404 sur les trois routes émetteurs. Pour éviter de conclure à une panne sur cette seule observation, le script de sonde a été complété avec deux contrôles indépendants : `/api/health` et le catalogue Amundi, qui sert de témoin de disponibilité du Worker et du routage API.
+
+Sur le run GitHub Actions **47529793347**, terminé avec succès le 2026-12-05 vers 14:19 UTC, le résultat contrôlé est :
+- `/api/health` : HTTP 200, statut `ok` ;
+- catalogue Amundi : HTTP 200, 658 produits, 658 ISIN uniques et valides, zéro doublon, couverture `complete` ;
+- BNP Paribas : HTTP 200, 6 produits, 6 ISIN uniques et valides, zéro doublon, couverture explicitement `partial` ;
+- iShares : HTTP 502, source BlackRock HTTP 500 ;
+- Xtrackers : HTTP 502, source HTTP 200 mais HTML Nuxt de 2 588 octets sans catalogue exploitable.
+
+La première observation 404 n'est pas reproduite par cette re-sonde contrôlée et ne permet pas de conclure à une régression du Worker. La disponibilité d'Amundi et BNP est confirmée à la date/heure de ce second relevé. Les connecteurs iShares et Xtrackers restent indisponibles et exclus de toute certification ou intégration de données.
