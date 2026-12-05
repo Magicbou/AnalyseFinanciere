@@ -59,11 +59,6 @@ export type GleifFinding = {
 
 const LEI_PATTERN = /^[A-Z0-9]{18}[0-9]{2}$/;
 const RELATIONSHIP_STATUSES = new Set(["ACTIVE", "INACTIVE", "NULL"]);
-const REGISTRATION_STATUSES = new Set([
-  "PUBLISHED", "RETIRED", "LAPSED", "ANNULLED", "DUPLICATE",
-  "PENDING_TRANSFER", "PENDING_ARCHIVAL", "PENDING",
-  "CANCELLED", "MERGED", "OBSOLETE"
-]);
 
 /** Returns a normalized LEI only when its 20-character syntax is valid. */
 export function normalizeGleifLei(value: unknown): string | null {
@@ -77,7 +72,10 @@ export function normalizeGleifLei(value: unknown): string | null {
  * Context-dependent GLEIF rules (fund formation, Level 1 node category,
  * jurisdiction, Managing LOU and cross-record cardinality) are not guessed.
  */
-export function auditGleifFundRelationship(record: GleifRelationshipRecord): GleifFinding[] {
+export function auditGleifFundRelationship(
+  record: GleifRelationshipRecord,
+  options: { recognizedRegistrationStatuses?: readonly string[] } = {}
+): GleifFinding[] {
   const findings: GleifFinding[] = [];
   const add = (code: GleifFindingCode, outcome: GleifFinding["outcome"], message: string) =>
     findings.push({ code, outcome, message });
@@ -98,8 +96,9 @@ export function auditGleifFundRelationship(record: GleifRelationshipRecord): Gle
   if (relationshipStatus !== null && !RELATIONSHIP_STATUSES.has(relationshipStatus)) {
     add("unknown_relationship_status", "review", "Unknown RelationshipStatus is preserved and requires rule-version review.");
   }
-  if (registrationStatus !== null && !REGISTRATION_STATUSES.has(registrationStatus)) {
-    add("unknown_registration_status", "review", "Unknown RegistrationStatus is preserved and requires rule-version review.");
+  if (registrationStatus !== null && options.recognizedRegistrationStatuses
+    && !options.recognizedRegistrationStatuses.includes(registrationStatus)) {
+    add("unknown_registration_status", "review", "RegistrationStatus is not in the caller-supplied, versioned status vocabulary; the raw value is preserved.");
   }
 
   if (registrationStatus === "PUBLISHED" && relationshipStatus !== "ACTIVE" && relationshipStatus !== "NULL") {
