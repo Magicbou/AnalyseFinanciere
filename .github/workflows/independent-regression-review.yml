@@ -1,0 +1,48 @@
+name: Independent regression auditor
+
+on:
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: independent-regression-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  independent-regression-audit:
+    name: Independent regression audit (no deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Independent dependency vulnerability check
+        run: npm audit --audit-level=high
+
+      - name: Independent static regression audit
+        run: node scripts/independent-regression-audit.mjs
+
+      - name: Independent TypeScript check
+        run: npm run typecheck
+
+      - name: Independent full unit-test suite
+        run: npm test
+
+      - name: Independent production build
+        run: npm run build
