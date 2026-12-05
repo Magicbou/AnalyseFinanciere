@@ -68,11 +68,15 @@ export async function fetchEcbFxObservation(
 
     const observationTime = Date.parse(`${observationDate}T00:00:00.000Z`);
     const retrievedTime = Date.parse(retrievedAt);
-    const ageDays = (Date.parse(new Date(retrievedTime).toISOString().slice(0, 10)) - observationTime) / 86_400_000;
-    if (!Number.isFinite(retrievedTime) || !Number.isFinite(observationTime) || ageDays < 0 || ageDays > 7) {
+    if (!Number.isFinite(retrievedTime) || !Number.isFinite(observationTime)
+      || new Date(observationTime).toISOString().slice(0, 10) !== observationDate) {
+      return { currency: normalizedCurrency, rate: null, observationDate, status: "invalid_observation" };
+    }
+    const retrievalDate = new Date(retrievedTime).toISOString().slice(0, 10);
+    const ageDays = (Date.parse(`${retrievalDate}T00:00:00.000Z`) - observationTime) / 86_400_000;
+    if (ageDays < 0 || ageDays > 7) {
       return { currency: normalizedCurrency, rate: null, observationDate, status: "stale" };
     }
-
     return { currency: normalizedCurrency, rate: parsed, observationDate, status: "ok" };
   } catch {
     return { currency: normalizedCurrency, rate: null, observationDate: null, status: "source_unavailable" };
