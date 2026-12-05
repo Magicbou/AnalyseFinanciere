@@ -35,18 +35,21 @@ export function parseBnpEasyPublicSelection(html: string, sourceUrl: string): Bn
   const headingPattern = /<h3\b[^>]*>([\s\S]*?)<\/h3>([\s\S]{0,1800}?)(?=<h[1-6]\b|$)/gi;
   for (const match of html.matchAll(headingPattern)) {
     const name = match[1].replace(/<[^>]+>/g, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
-    const link = match[2].match(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/i);
-    if (!name || !link) continue;
-    let href: string;
-    try { href = new URL(link[1], sourceUrl).toString(); } catch { continue; }
-    const pathIsins = (() => {
-      try { return new URL(href).pathname.match(/[A-Z]{2}[A-Z0-9]{10}/gi) ?? []; }
-      catch { return []; }
-    })();
-    if (pathIsins.length !== 1) continue;
-    const isin = pathIsins[0].toUpperCase();
-    if (!isOfficialBnpProductUrl(href, isin)) continue;
-    products.set(isin, { issuer: "BNP Paribas", name, isin, sourceUrl, productUrl: href });
+    if (!name) continue;
+    const links = [...match[2].matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>/gi)];
+    for (const link of links) {
+      let href: string;
+      try { href = new URL(link[1], sourceUrl).toString(); } catch { continue; }
+      const pathIsins = (() => {
+        try { return new URL(href).pathname.match(/[A-Z]{2}[A-Z0-9]{10}/gi) ?? []; }
+        catch { return []; }
+      })();
+      if (pathIsins.length !== 1) continue;
+      const isin = pathIsins[0].toUpperCase();
+      if (!isOfficialBnpProductUrl(href, isin)) continue;
+      products.set(isin, { issuer: "BNP Paribas", name, isin, sourceUrl, productUrl: href });
+      break;
+    }
   }
   return [...products.values()];
 }
