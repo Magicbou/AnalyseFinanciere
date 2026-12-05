@@ -1,0 +1,127 @@
+name: ESMA ETF issuer to GLEIF mapping
+
+on:
+  push:
+    branches:
+      - audit/bnp-catalogue-complet
+    paths:
+      - .github/workflows/esma-gleif-issuer-map.yml
+
+permissions:
+  contents: read
+
+jobs:
+  map-issuers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Match ESMA ETF issuer LEIs to GLEIF Golden Copy
+        run: |
+          python - <<'PY'
+          import csv, io, json, zipfile, requests, collections
+          from datetime import datetime, timedelta, timezone
+
+          now=datetime.now(timezone.utc)
+          api="https://registers.esma.europa.eu/solr/esma_registers_firds_files/select"
+          start=(now-timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
+          end=now.strftime("%Y-%m-%dT%H:%M:%SZ")
+          q={"q":"*:*","fq":f"publication_date:[{start} TO {end}]","wt":"json","rows":1000,"sort":"publication_date desc"}
+          docs=requests.get(api,params=q,timeout=60).json().get("response",{}).get("docs",[])
+          full=next(d for d in docs if str(d.get("file_name","")).startswith("FULINS_C_") and d.get("download_link"))
+          z=zipfile.ZipFile(io.BytesIO(requests.get(full["download_link"],timeout=180).content))
+          xml_name=next(n for n in z.namelist() if n.lower().endswith(".xml"))
+          from xml.etree import ElementTree as ET
+          def local(t): return t.rsplit("}",1)[-1]
+          def vals(node,tag): return [(x.text or "").strip() for x in node.iter() if local(x.tag)==tag and (x.text or "").strip()]
+          issuer_isins=collections.defaultdict(set)
+          issuer_pairs=collections.defaultdict(set)
+          issuer_names=collections.defaultdict(set)
+          cfi_counts=collections.Counter()
+          with z.open(xml_name) as f:
+              for _,rec in ET.iterparse(f,events=("end",)):
+                  if local(rec.tag)!="RefData": continue
+                  cfi=(vals(rec,"ClssfctnTp") or [""])[0]
+                  if cfi.startswith("CE"):
+                      ids=vals(rec,"Id"); isin=ids[0] if ids else ""; mic=ids[1] if len(ids)>1 else ""
+                      lei=(vals(rec,"Issr") or [""])[0]
+                      if lei and isin:
+                          issuer_isins[lei].add(isin)
+                          if mic: issuer_pairs[lei].add((isin,mic))
+                          nm=(vals(rec,"FullNm") or [""])[0]
+                          if nm: issuer_names[lei].add(nm)
+                      cfi_counts[cfi]+=1
+                  rec.clear()
+
+          print("ESMA",json.dumps({
+            "file":full.get("file_name"),"publication_date":full.get("publication_date"),
+            "cfi_ce_records":sum(cfi_counts.values()),
+            "distinct_isins":len({i for s in issuer_isins.values() for i in s}),
+            "distinct_issuer_leis":len(issuer_isins),
+            "distinct_isin_mic_pairs":sum(len(v) for v in issuer_pairs.values()),
+            "distinct_mic_codes":len({m for s in issuer_pairs.values() for _,m in s})
+          },indent=2))
+
+          gleif_url="https://goldencopy.gleif.org/api/v2/golden-copies/publishes/lei2/latest.csv"
+          gr=requests.get(gleif_url,timeout=300); gr.raise_for_status()
+          raw=gr.content
+          print("GLEIF_RESPONSE",json.dumps({"status":gr.status_code,"content_type":gr.headers.get("content-type"),"bytes":len(raw),"prefix":raw[:8].hex()}))
+          if zipfile.is_zipfile(io.BytesIO(raw)):
+              gz=zipfile.ZipFile(io.BytesIO(raw))
+              csv_names=[n for n in gz.namelist() if n.lower().endswith(".csv")]
+              if not csv_names: raise RuntimeError("GLEIF archive contains no CSV")
+              csv_stream=io.TextIOWrapper(gz.open(csv_names[0]),encoding="utf-8-sig",newline="")
+          else:
+              csv_stream=io.TextIOWrapper(io.BytesIO(raw),encoding="utf-8-sig",newline="")
+          reader=csv.DictReader(csv_stream)
+          headers=reader.fieldnames or []
+          def norm(s): return "".join(ch.lower() for ch in s if ch.isalnum())
+          lei_col=next((h for h in headers if norm(h)=="lei"),None)
+          name_col=next((h for h in headers if norm(h) in ("entitylegalnamename","legalname","entitylegalname")),None)
+          status_col=next((h for h in headers if norm(h) in ("registrationstatus","entitystatus")),None)
+          if not lei_col or not name_col:
+              raise RuntimeError("Unrecognized GLEIF CSV columns: "+repr(headers[:40]))
+          targets=set(issuer_isins)
+          mapped={}
+          for row in reader:
+              lei=(row.get(lei_col) or "").strip()
+              if lei in targets:
+                  mapped[lei]={
+                    "legal_name":(row.get(name_col) or "").strip(),
+                    "registration_status":(row.get(status_col) or "").strip() if status_col else "",
+                    "isin_count":len(issuer_isins[lei]),
+                    "isin_mic_pair_count":len(issuer_pairs[lei]),
+                    "sample_fund_names":sorted(issuer_names[lei])[:3]
+                  }
+          unmatched=sorted(targets-set(mapped))
+          ranking=sorted(
+            [{"lei":lei,**data} for lei,data in mapped.items()],
+            key=lambda x:(-x["isin_count"],x["legal_name"].lower())
+          )
+          result={
+            "source":"ESMA FIRDS + GLEIF Golden Copy",
+            "retrieved_at_utc":now.isoformat(),
+            "esma_file":full.get("file_name"),
+            "gleif_source":"https://goldencopy.gleif.org/api/v2/golden-copies/publishes/lei2/latest.csv",
+            "gleif_headers":headers[:40],
+            "distinct_esma_issuer_leis":len(targets),
+            "lei_mapped_to_gleif_legal_entity":len(mapped),
+            "lei_unmatched_in_gleif":len(unmatched),
+            "top_100_issuer_legal_entities":ranking[:100],
+            "unmatched_lei_sample":unmatched[:100],
+            "limitations":[
+              "ESMA CFI CE records are discovery candidates; not all are confirmed ETF funds.",
+              "LEI legal entity is not automatically equivalent to commercial ETF brand or asset manager.",
+              "The issuer ranking counts distinct ISINs per LEI; final product catalogue requires issuer-group review."
+            ]
+          }
+          with open("esma-gleif-issuer-map.json","w") as f: json.dump(result,f,ensure_ascii=False,indent=2)
+          print("MAPPING_SUMMARY",json.dumps({k:v for k,v in result.items() if k not in ("top_100_issuer_legal_entities","unmatched_lei_sample","gleif_headers")},indent=2))
+          print("TOP_ISSUERS",json.dumps(ranking[:50],ensure_ascii=False,indent=2))
+          PY
+      - name: Preserve issuer mapping report
+        uses: actions/upload-artifact@v4
+        with:
+          name: esma-gleif-issuer-map
+          path: esma-gleif-issuer-map.json
+          if-no-files-found: error
+          retention-days: 7
