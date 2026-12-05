@@ -3,6 +3,7 @@ import {
   auditGleifFundRelationship,
   gleifRelationshipIdentity,
   normalizeGleifLei,
+  summarizeGleifAudit,
   type GleifAuditContext,
   type GleifRelationshipRecord
 } from "./gleif-relationship-model";
@@ -14,6 +15,7 @@ const base: GleifRelationshipRecord = {
   relationshipStatus: "ACTIVE",
   registrationStatus: "PUBLISHED",
   validationSources: "FULLY_CORROBORATED",
+  managingLou: "529900T8BM49AURSDO55",
   periods: [{ periodType: "RELATIONSHIP_PERIOD", startDate: "2020-01-01", endDate: null }],
   source: {
     fileName: "GLEIF_FULL_PUBLISHED.zip",
@@ -102,6 +104,8 @@ describe("GLEIF fund relationship model", () => {
     const findings = auditGleifFundRelationship(record, validContext);
     expect(record.relationshipStatus).toBe("FUTURE_STATUS");
     expect(record.registrationStatus).toBe("NEW_STATUS");
+    expect(record.validationSources).toBe("FULLY_CORROBORATED");
+    expect(record.managingLou).toBe("529900T8BM49AURSDO55");
     expect(findings.map(item => item.code)).toContain("unknown_relationship_status");
     expect(findings.map(item => item.code)).toContain("unknown_registration_status");
   });
@@ -164,10 +168,25 @@ describe("GLEIF fund relationship model", () => {
       .toContain("invalid_source_url");
   });
 
+  it("classifies conformant, issue, not applicable and not verifiable outcomes distinctly", () => {
+    expect(summarizeGleifAudit([], true)).toBe("conformant");
+    expect(summarizeGleifAudit([{ code: "invalid_start_lei", outcome: "issue", message: "x" }])).toBe("issue");
+    expect(summarizeGleifAudit([], false)).toBe("not_applicable");
+    expect(summarizeGleifAudit([{ code: "start_node_context_unverified", outcome: "not_verifiable", message: "x" }])).toBe("not_verifiable");
+  });
+
+  it("rejects Level 1 context whose LEI differs from the RR-CDF node", () => {
+    expect(codes(base, {
+      ...validContext,
+      startNode: { ...validContext.startNode!, lei: "529900T8BM49AURSDO55" }
+    })).toContain("start_node_context_lei_mismatch");
+  });
+
   it("uses collision-safe canonical serialization and preserves identity dimensions", () => {
     expect(gleifRelationshipIdentity(base)).not.toBe(gleifRelationshipIdentity({
       ...base, registrationStatus: "LAPSED"
     }));
+    expect(gleifRelationshipIdentity(base)).not.toBe(gleifRelationshipIdentity({ ...base, managingLou: "5493001KJTIIGC8Y1R12" }));
     expect(gleifRelationshipIdentity(base)).not.toBe(gleifRelationshipIdentity({
       ...base, periods: [{ periodType: "RELATIONSHIP_PERIOD", startDate: "2020-01-01", endDate: "2025-01-01" }]
     }));
