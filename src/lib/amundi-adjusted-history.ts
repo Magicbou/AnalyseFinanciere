@@ -1,4 +1,5 @@
-import { HistoricalClosePoint, TrailingReturns, calculateTrailingReturns } from "./trailing-returns";
+import { calculateTrailingReturns } from "./trailing-returns";
+import type { HistoricalClosePoint, TrailingReturns } from "./trailing-returns";
 import { extractAmundiCumulativePerformancePct } from "./official-performance";
 
 export type AmundiHistoricalRecord = {
