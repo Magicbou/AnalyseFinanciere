@@ -62,6 +62,7 @@ for (const feed of feeds) {
       avPeaEligibility: products.filter(p => p.avEligible !== undefined || p.peaEligible !== undefined).length
     };
     entry.notice = typeof payload.notice === "string" ? payload.notice : null;
+    entry.sourceError = payload.message || payload.reason || payload.upstreamStatus || null;
     if (!response.ok) entry.httpError = response.statusText;
   } catch (error) {
     entry.error = error instanceof Error ? error.message : String(error);
@@ -70,5 +71,28 @@ for (const feed of feeds) {
   console.log(JSON.stringify(entry, null, 2));
 }
 
+const upstreams = [
+  { key: "ishares-upstream", url: "https://www.blackrock.com/es/profesionales/product-screener/product-screener-v3.1.jsn" },
+  { key: "xtrackers-upstream", url: "https://etf.deutsche-am.com/en-be/product-finder/" }
+];
+report.upstreams = [];
+for (const upstream of upstreams) {
+  const result = { key: upstream.key, url: upstream.url, status: null, contentType: null, bytes: 0 };
+  try {
+    const response = await fetch(upstream.url, {
+      headers: { accept: "application/json,text/html,application/xhtml+xml", "accept-language": "fr-FR,fr;q=0.9,en;q=0.8", "user-agent": "Mozilla/5.0 (compatible; InvestPilot-independent-live-feed-audit/1.0)" },
+      signal: AbortSignal.timeout(25000)
+    });
+    result.status = response.status;
+    result.contentType = response.headers.get("content-type");
+    const body = await response.arrayBuffer();
+    result.bytes = body.byteLength;
+    result.sample = new TextDecoder().decode(body.slice(0, 180)).replace(/\\s+/g, " ");
+  } catch (error) {
+    result.error = error instanceof Error ? error.message : String(error);
+  }
+  report.upstreams.push(result);
+  console.log(JSON.stringify(result, null, 2));
+}
 await writeFile("live-issuer-feed-audit.json", JSON.stringify(report, null, 2));
 console.log("Wrote live-issuer-feed-audit.json");
