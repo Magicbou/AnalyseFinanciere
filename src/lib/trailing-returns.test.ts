@@ -113,10 +113,10 @@ describe("historical series integrity and horizon coherence", () => {
     const corrupted = { ...returns, oneYear: { ...returns.oneYear!, endValue: 260 } };
     expect(auditTrailingReturns(annualGrowthSeries, corrupted).valid).toBe(false);
   });
-});
-
   it("rejects a missing horizon when the series contains enough history", () => {
     const returns = calculateTrailingReturns(annualGrowthSeries);
     const corrupted = { ...returns, fiveYears: null };
     expect(auditTrailingReturns(annualGrowthSeries, corrupted).valid).toBe(false);
   });
+
+});
