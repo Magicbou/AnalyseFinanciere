@@ -70,7 +70,7 @@ try {
   const base = process.env.GITHUB_BASE_REF;
   if (base) {
     execFileSync("git", ["fetch", "origin", base, "--depth=1"], { stdio: "ignore" });
-    changed = execFileSync("git", ["diff", "--name-only", `origin/${base}...HEAD], { encoding: "utf8" })
+    changed = execFileSync("git", ["diff", "--name-only", `origin/${base}...HEAD`], { encoding: "utf8" })
       .split("\n").filter(Boolean);
   } else {
     changed = execFileSync("git", ["diff", "--name-only", "HEAD^...HEAD"], { encoding: "utf8" })
