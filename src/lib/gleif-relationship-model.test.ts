@@ -161,6 +161,15 @@ describe("GLEIF fund relationship model", () => {
     }
   });
 
+  it("rejects impossible calendar dates and non-ISO source timestamps", () => {
+    expect(codes({ ...base, periods: [{
+      periodType: "RELATIONSHIP_PERIOD", startDate: "2025-02-30", endDate: null
+    }] })).toContain("invalid_period_date");
+    expect(codes({ ...base, source: {
+      ...base.source, contentDate: "yesterday"
+    } })).toContain("invalid_source_timestamp");
+  });
+
   it("validates source metadata format without claiming digest verification", () => {
     expect(codes({ ...base, source: { ...base.source, sha256: "not-a-hash" } }))
       .toContain("invalid_source_sha256");
