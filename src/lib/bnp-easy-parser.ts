@@ -36,7 +36,7 @@ export function parseBnpEasyPublicSelection(html: string, sourceUrl: string): Bn
   for (const match of html.matchAll(headingPattern)) {
     const name = match[1].replace(/<[^>]+>/g, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
     if (!name) continue;
-    const links = [...match[2].matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>/gi)];
+    const links = [...match[2].matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi)];
     for (const link of links) {
       let href: string;
       try { href = new URL(link[1], sourceUrl).toString(); } catch { continue; }
