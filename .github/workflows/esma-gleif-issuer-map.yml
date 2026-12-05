@@ -1,4 +1,4 @@
-name: ESMA ETF issuer to GLEIF mapping
+name: ESMA ETF issuer to GLEIF mapping # retain complete legal-entity inventory
 
 on:
   push:
