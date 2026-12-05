@@ -73,7 +73,8 @@ export type GleifAuditContext = {
 export type GleifFindingCode =
   | "unsupported_relationship_type" | "invalid_start_lei" | "invalid_end_lei"
   | "unknown_relationship_status" | "unknown_registration_status"
-  | "published_not_active" | "retired_not_inactive" | "inactive_registration_mismatch"
+  | "published_not_active" | "pending_validation_in_published_file" | "null_status_registration_mismatch"
+  | "retired_not_inactive" | "inactive_registration_mismatch"
   | "cancelled_registration" | "duplicate_or_annulled_not_null"
   | "published_pending_validation_sources" | "null_published_context_unverified"
   | "null_status_context_mismatch" | "missing_relationship_period"
@@ -174,6 +175,12 @@ export function auditGleifFundRelationship(
 
   if (reg === "PUBLISHED" && rs !== "ACTIVE" && rs !== "NULL") {
     add("published_not_active", "issue", "PUBLISHED normally requires ACTIVE; only the contextual fund-formation exception may use NULL.");
+  }
+  if (reg === "PENDING_VALIDATION") {
+    add("pending_validation_in_published_file", "issue", "PENDING_VALIDATION records must not appear in published RR-CDF files.");
+  }
+  if (rs === "NULL" && reg !== "DUPLICATE" && reg !== "ANNULLED" && reg !== "PUBLISHED") {
+    add("null_status_registration_mismatch", "issue", "RelationshipStatus=NULL is reserved for DUPLICATE/ANNULLED records or the documented PUBLISHED fund-formation exception.");
   }
   if (reg === "PUBLISHED" && validationSources === "PENDING") {
     add("published_pending_validation_sources", "issue", "PUBLISHED is inconsistent with ValidationSources=PENDING under the documented transition rule.");
