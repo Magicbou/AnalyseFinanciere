@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateTrailingReturns } from "./trailing-returns";
+import { auditHistoricalCloseSeries, auditTrailingReturns, calculateTrailingReturns } from "./trailing-returns";
 
 describe("calculateTrailingReturns", () => {
   it("calculates 1, 3, 5 and 10 year returns from one common close series", () => {
@@ -59,5 +59,58 @@ describe("calculateTrailingReturns", () => {
     expect(calculateTrailingReturns([{ date: "2024-01-01", close: 0 }]).oneYear).toBeNull();
     expect(calculateTrailingReturns([{ date: "not-a-date", close: 10 }]).oneYear).toBeNull();
     expect(calculateTrailingReturns([{ date: "2025-02-31", close: 10 }]).oneYear).toBeNull();
+  });
+});
+
+
+describe("historical series integrity and horizon coherence", () => {
+  const annualGrowthSeries = [
+    { date: "2015-12-31", close: 100 },
+    { date: "2016-12-30", close: 110 },
+    { date: "2017-12-29", close: 121 },
+    { date: "2018-12-31", close: 133.1 },
+    { date: "2019-12-31", close: 146.41 },
+    { date: "2020-12-31", close: 161.051 },
+    { date: "2021-12-31", close: 177.1561 },
+    { date: "2022-12-30", close: 194.87171 },
+    { date: "2023-12-29", close: 214.358881 },
+    { date: "2024-12-31", close: 235.7947691 },
+    { date: "2025-12-31", close: 259.37424601 }
+  ];
+
+  it("reconciles 1, 3, 5 and 10 year cumulative returns from the same chart series", () => {
+    const returns = calculateTrailingReturns(annualGrowthSeries);
+    expect(returns.oneYear?.returnPct).toBeCloseTo(10, 8);
+    expect(returns.threeYears?.returnPct).toBeCloseTo(33.1, 8);
+    expect(returns.fiveYears?.returnPct).toBeCloseTo(61.051, 8);
+    expect(returns.tenYears?.returnPct).toBeCloseTo(159.37424601, 8);
+    expect(auditTrailingReturns(annualGrowthSeries, returns)).toMatchObject({ valid: true, checkedPeriods: 4, issues: [] });
+  });
+
+  it("rejects duplicated dates, invalid closes and out-of-order chart observations", () => {
+    expect(auditHistoricalCloseSeries([
+      { date: "2025-01-01", close: 10 },
+      { date: "2025-01-01", close: 11 }
+    ]).valid).toBe(false);
+    expect(auditHistoricalCloseSeries([
+      { date: "2025-01-02", close: 10 },
+      { date: "2025-01-01", close: 11 }
+    ]).issues).toContain("Historique non chronologique entre 2025-01-02 et 2025-01-01.");
+    expect(auditHistoricalCloseSeries([
+      { date: "2025-01-01", close: 10 },
+      { date: "2025-01-02", close: Number.NaN }
+    ]).valid).toBe(false);
+  });
+
+  it("rejects a return that does not reconcile to the exact chart endpoints", () => {
+    const returns = calculateTrailingReturns(annualGrowthSeries);
+    const corrupted = { ...returns, tenYears: { ...returns.tenYears!, returnPct: 266.23 } };
+    expect(auditTrailingReturns(annualGrowthSeries, corrupted).valid).toBe(false);
+  });
+
+  it("rejects a return with a shifted end date or endpoint value", () => {
+    const returns = calculateTrailingReturns(annualGrowthSeries);
+    const corrupted = { ...returns, oneYear: { ...returns.oneYear!, endValue: 260 } };
+    expect(auditTrailingReturns(annualGrowthSeries, corrupted).valid).toBe(false);
   });
 });
