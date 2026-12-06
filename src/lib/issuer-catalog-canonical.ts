@@ -1,7 +1,5 @@
 import type { IssuerCatalogRecord } from "./issuer-catalog";
 import type { BnpEasyPublicProduct } from "./bnp-easy-parser";
-import type { IsharesPublicProduct } from "./ishares-parser";
-import type { XtrackersPublicProduct } from "./xtrackers-parser";
 import { isValidIsin, type EtfIssuer, type EtfProduct, type EtfSourceEvidence } from "./etf-product";
 
 export type UnresolvedListingCandidate = {
@@ -65,11 +63,6 @@ function recordTicker(record: Exclude<IssuerCatalogRecord, { issuer: "Fortuneo" 
       ? { ticker: record.ticker.trim(), sourceUrl: record.tickerSourceUrl, evidenceType: "official_product_page" }
       : null;
   }
-  if (record.issuer === "iShares") {
-    return record.ticker?.trim()
-      ? { ticker: record.ticker.trim(), sourceUrl: record.sourceUrl, evidenceType: "official_catalogue" }
-      : null;
-  }
   return null;
 }
 
@@ -90,6 +83,10 @@ export function canonicalizeIssuerCatalogRecords(
   const quarantined: CanonicalizationIssue[] = [];
 
   for (const record of records) {
+    // Restricted publishers are rejected before any source fields are copied.
+    if (record.issuer === "iShares" || record.issuer === "Xtrackers") {
+      throw new Error(record.issuer + " source ingestion is disabled pending written reuse authorization");
+    }
     const isin = record.isin.trim().toUpperCase();
     if (!isValidIsin(isin)) {
       quarantined.push({ record, reason: "invalid_isin" });
@@ -142,9 +139,8 @@ export function canonicalizeIssuerCatalogRecords(
         }]
       : [];
 
-    const shareCurrency = record.issuer === "Xtrackers" ? record.shareCurrency : null;
-    const ongoingChargesPct =
-      record.issuer === "iShares" || record.issuer === "Xtrackers" ? record.terPct : null;
+    const shareCurrency = null;
+    const ongoingChargesPct = null;
 
     if (existing) {
       if (
@@ -196,14 +192,11 @@ export function canonicalizeIssuerCatalogRecords(
 export type PublicIssuerFeedSnapshot = {
   retrievedAt: string;
   bnp?: readonly BnpEasyPublicProduct[];
-  ishares?: readonly IsharesPublicProduct[];
-  xtrackers?: readonly XtrackersPublicProduct[];
 };
 
 /**
- * Bridges the actual source-specific parser outputs into the canonical adapter.
- * Each feed's own retrieval timestamp and source URLs are retained. Fields such
- * as iShares base currency are deliberately not re-labelled as share currency.
+ * Bridges only the authorized BNP retail feed into the canonical adapter.
+ * iShares and Xtrackers remain excluded pending written reuse authorization.
  */
 export function canonicalizePublicIssuerFeeds(
   feeds: PublicIssuerFeedSnapshot
@@ -218,33 +211,6 @@ export function canonicalizePublicIssuerFeeds(
       productUrl: product.productUrl,
       ticker: product.ticker ?? null,
       tickerSourceUrl: product.tickerSourceUrl ?? null
-    });
-  }
-  for (const product of feeds.ishares ?? []) {
-    records.push({
-      issuer: "iShares",
-      name: product.name,
-      ticker: product.ticker,
-      isin: product.isin,
-      baseCurrency: product.baseCurrency,
-      terPct: product.terPct,
-      assetsUnderManagement: product.assetsUnderManagement,
-      aumDate: product.aumDate,
-      sourceUrl: product.sourceUrl,
-      productUrl: product.productUrl
-    });
-  }
-  for (const product of feeds.xtrackers ?? []) {
-    records.push({
-      issuer: "Xtrackers",
-      name: product.name,
-      isin: product.isin,
-      assetClass: product.assetClass,
-      terPct: product.terPct,
-      shareCurrency: product.shareCurrency,
-      assetsUnderManagement: product.assetsUnderManagement,
-      sourceUrl: product.sourceUrl,
-      productUrl: product.productUrl
     });
   }
   return canonicalizeIssuerCatalogRecords(records, feeds.retrievedAt);
