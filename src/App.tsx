@@ -492,6 +492,14 @@ function App() {
   const [performanceSort, setPerformanceSort] = useState<EtfPerformanceSort | "none">("performance1y");
   const [riskSort, setRiskSort] = useState<EtfRiskSort>("none");
   const [srriFilter, setSrriFilter] = useState("Toutes");
+  const [terMin, setTerMin] = useState("");
+  const [terMax, setTerMax] = useState("");
+  const [performancePeriod, setPerformancePeriod] = useState<"performance1y"|"performance3y"|"performance5y"|"performance10y">("performance5y");
+  const [performanceMin, setPerformanceMin] = useState("");
+  const [performanceMax, setPerformanceMax] = useState("");
+  const [savedSearches, setSavedSearches] = useState<Array<{name:string;state:{terMin:string;terMax:string;performancePeriod:"performance1y"|"performance3y"|"performance5y"|"performance10y";performanceMin:string;performanceMax:string;currency:string;venue:string;sfdr:string;exposure:string;srriFilter:string;eligibilityFilter:"all"|"assurance-vie"|"pea"|"both"|"cto-only";search:string}}>>(() => {
+    try { const value = JSON.parse(localStorage.getItem("investpilot.etfSearches") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; }
+  });
   const [overviewPerformanceSort, setOverviewPerformanceSort] = useState<"performance1y" | "performance3y" | "performance5y" | "performance10y">("performance1y");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [manualProducts, setManualProducts] = useState<AmundiCatalogProduct[]>(() => {
@@ -977,10 +985,23 @@ function App() {
     const srriValue = getCatalogSrriValue(p.srri);
     const matchesSrri = srriFilter === "Toutes"
       || (srriFilter === "Non disponible" ? srriValue === null : srriValue === Number(srriFilter));
-    return eligible && matchesSrri && matchesAmundiSearch(p, search)
+    const parsePercent = (value: string | null | undefined): number | null => {
+      if (!value) return null;
+      const normalized = value.replace(/\s/g, "").replace(",", ".").replace("%", "");
+      const parsed = Number(normalized);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    const ter = parsePercent(p.ongoingCharges);
+    const performanceRaw = p[performancePeriod];
+    const performance = parsePercent(performanceRaw);
+    const matchesTer = (!terMin || (ter !== null && ter >= Number(terMin)))
+      && (!terMax || (ter !== null && ter <= Number(terMax)));
+    const matchesPerformance = (!performanceMin || (performance !== null && performance >= Number(performanceMin)))
+      && (!performanceMax || (performance !== null && performance <= Number(performanceMax)));
+    return eligible && matchesSrri && matchesTer && matchesPerformance && matchesAmundiSearch(p, search)
       && matchesAmundiFilters(p, { ...filters, venue: "Toutes" }, exchangeFromTicker(p.ticker))
       && matchesVenue;
-  }), [issuerScopedProducts, search, filters, srriFilter, eligibilityFilter, documentedAvIsins, verifiedPeaIsins, amundiAvEvidenceComplete, peaEvidenceComplete]);
+  }), [issuerScopedProducts, search, filters, srriFilter, eligibilityFilter, documentedAvIsins, verifiedPeaIsins, amundiAvEvidenceComplete, peaEvidenceComplete, terMin, terMax, performancePeriod, performanceMin, performanceMax]);
   const calculatedPerformance = (product: AmundiCatalogProduct, period: EtfPerformanceSort): number | null => {
     const returns = historyByIsin[product.isin.toUpperCase()]?.trailingReturns;
     const value = period === "performance1y" ? returns?.oneYear
@@ -1111,8 +1132,28 @@ function App() {
     void loadEuronext([product]);
   };
   const removeManualProduct = (isin: string) => setManualProducts(current => current.filter(product => product.isin !== isin));
-  const resetFilters = () => { setSearch(""); setFilters(emptyFilters); setSrriFilter("Toutes"); };
-  const hasFilters = search.length > 0 || srriFilter !== "Toutes" || Object.values(filters).some(v=>v!=="Toutes");
+  const resetFilters = () => { setSearch(""); setFilters(emptyFilters); setSrriFilter("Toutes"); setTerMin(""); setTerMax(""); setPerformanceMin(""); setPerformanceMax(""); setPerformancePeriod("performance5y"); };
+  const hasFilters = search.length > 0 || srriFilter !== "Toutes" || Boolean(terMin || terMax || performanceMin || performanceMax) || Object.values(filters).some(v=>v!=="Toutes");
+  const saveCurrentSearch = () => {
+    const name = window.prompt("Nom de cette recherche");
+    if (!name?.trim()) return;
+    const state = {terMin,terMax,performancePeriod,performanceMin,performanceMax,currency:filters.currency,venue:filters.venue,sfdr:filters.sfdr,exposure:filters.exposure,srriFilter,eligibilityFilter,search};
+    const next = [...savedSearches.filter(item=>item.name!==name.trim()),{name:name.trim(),state}];
+    setSavedSearches(next);
+    localStorage.setItem("investpilot.etfSearches",JSON.stringify(next));
+  };
+  const restoreSearch = (name:string) => {
+    const item=savedSearches.find(entry=>entry.name===name); if(!item)return;
+    const state=item.state;
+    setTerMin(state.terMin);setTerMax(state.terMax);setPerformancePeriod(state.performancePeriod);
+    setPerformanceMin(state.performanceMin);setPerformanceMax(state.performanceMax);
+    setFilters({currency:state.currency,venue:state.venue,sfdr:state.sfdr,exposure:state.exposure});
+    setSrriFilter(state.srriFilter);setEligibilityFilter(state.eligibilityFilter);setSearch(state.search);
+  };
+  const deleteSavedSearch = (name:string) => {
+    const next=savedSearches.filter(item=>item.name!==name);setSavedSearches(next);
+    localStorage.setItem("investpilot.etfSearches",JSON.stringify(next));
+  };
   const nav = [
     { id: "overview" as const, label: "Vue d'ensemble", icon: ChartNoAxesCombined },
     { id: "etfs" as const, label: "Catalogue ETF", icon: Layers3 },
@@ -1260,6 +1301,14 @@ function App() {
           <label className="filter-control"><span>Classification SFDR</span><select value={filters.sfdr} onChange={e=>setFilters(p=>({...p,sfdr:e.target.value}))}><option>Toutes</option>{sfdrs.map(v=><option key={v}>{v}</option>)}</select></label>
           <label className="filter-control"><span>Exposition publiée</span><select value={filters.exposure} onChange={e=>setFilters(p=>({...p,exposure:e.target.value}))}><option>Toutes</option>{exposures.map(v=><option key={v}>{v}</option>)}</select></label>
           <label className="filter-control"><span>Risque SRRI</span><select aria-label="Filtrer par risque SRRI" value={srriFilter} onChange={e=>setSrriFilter(e.target.value)}><option value="Toutes">Toutes les classes</option>{[1,2,3,4,5,6,7].map(value=><option key={value} value={String(value)}>SRRI {value} / 7</option>)}<option value="Non disponible">Non disponible</option></select></label>
+          <label className="filter-control"><span>TER minimum (%)</span><input type="number" min="0" step="0.01" value={terMin} onChange={e=>setTerMin(e.target.value)} placeholder="Sans minimum"/></label>
+          <label className="filter-control"><span>TER maximum (%)</span><input type="number" min="0" step="0.01" value={terMax} onChange={e=>setTerMax(e.target.value)} placeholder="Sans maximum"/></label>
+          <label className="filter-control"><span>Performance officielle</span><select value={performancePeriod} onChange={e=>setPerformancePeriod(e.target.value as typeof performancePeriod)}><option value="performance1y">1 an</option><option value="performance3y">3 ans</option><option value="performance5y">5 ans</option><option value="performance10y">10 ans</option></select></label>
+          <label className="filter-control"><span>Performance min. (%)</span><input type="number" step="0.01" value={performanceMin} onChange={e=>setPerformanceMin(e.target.value)} placeholder="Sans minimum"/></label>
+          <label className="filter-control"><span>Performance max. (%)</span><input type="number" step="0.01" value={performanceMax} onChange={e=>setPerformanceMax(e.target.value)} placeholder="Sans maximum"/></label>
+          <button className="secondary-button" type="button" onClick={saveCurrentSearch}>Enregistrer la recherche</button>
+          {savedSearches.length>0&&<label className="filter-control"><span>Recherches favorites</span><select defaultValue="" onChange={e=>{if(e.target.value)restoreSearch(e.target.value);e.target.value="";}}><option value="">Charger une recherche…</option>{savedSearches.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>}
+          {savedSearches.length>0&&<div className="saved-search-list">{savedSearches.map(item=><button type="button" key={item.name} className="reset-button" onClick={()=>deleteSavedSearch(item.name)} aria-label={"Supprimer "+item.name}>Supprimer « {item.name} »</button>)}</div>}
           <button className="reset-button" onClick={resetFilters} disabled={!hasFilters}><FilterX size={15}/> Réinitialiser</button>
         </div>}
         <div className="catalog-summary"><div><strong>{visibleResultCount} résultats affichés sur {issuerScopedProducts.length} produits chargés</strong><span> · {groups.length} ISIN dans le résultat filtré</span></div><span className={`data-status ${issuerFilter==="Amundi"&&catalog?.completeness==="complete"?"verified":"warning"}`}><i/>{issuerFilter==="Amundi"&&catalog?.completeness==="complete"?"Contrôle Amundi complet":"Couverture partielle : exhaustivité non démontrée"}</span></div>
