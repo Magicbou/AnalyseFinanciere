@@ -48,7 +48,8 @@ type PortfolioAlert = {
 
 type Page = "overview" | "etfs" | "epargne-salariale" | "assurance" | "portfolio" | "sources";
 type Filters = { currency: string; venue: string; sfdr: string; exposure: string };
-type EtfCatalogSort = "performance1y" | "performance3y" | "performance5y" | "performance10y" | "srriAsc" | "srriDesc";
+type EtfPerformanceSort = "performance1y" | "performance3y" | "performance5y" | "performance10y";
+type EtfRiskSort = "none" | "srriAsc" | "srriDesc";
 type EuronextTrade = { isin:string; status:string; price:string|null; currency?:string; tradeTime?:string; publicationTime?:string; quantity?:string };
 type EuronextResponse = { status:string; source?:string; sourceName?:string; retrievedAt?:string; delayPolicy?:string; results?:EuronextTrade[]; message?:string };
 type AssuranceSortPeriod = "1" | "3" | "5" | "8";
@@ -488,7 +489,8 @@ function App() {
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(true);
   const [grouped, setGrouped] = useState(false);
-  const [performanceSort, setPerformanceSort] = useState<EtfCatalogSort>("performance1y");
+  const [performanceSort, setPerformanceSort] = useState<EtfPerformanceSort | "none">("performance1y");
+  const [riskSort, setRiskSort] = useState<EtfRiskSort>("none");
   const [srriFilter, setSrriFilter] = useState("Toutes");
   const [overviewPerformanceSort, setOverviewPerformanceSort] = useState<"performance1y" | "performance3y" | "performance5y" | "performance10y">("performance1y");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -979,7 +981,7 @@ function App() {
       && matchesAmundiFilters(p, { ...filters, venue: "Toutes" }, exchangeFromTicker(p.ticker))
       && matchesVenue;
   }), [issuerScopedProducts, search, filters, srriFilter, eligibilityFilter, documentedAvIsins, verifiedPeaIsins, amundiAvEvidenceComplete, peaEvidenceComplete]);
-  const calculatedPerformance = (product: AmundiCatalogProduct, period: Exclude<EtfCatalogSort, "srriAsc" | "srriDesc">): number | null => {
+  const calculatedPerformance = (product: AmundiCatalogProduct, period: EtfPerformanceSort): number | null => {
     const returns = historyByIsin[product.isin.toUpperCase()]?.trailingReturns;
     const value = period === "performance1y" ? returns?.oneYear
       : period === "performance3y" ? returns?.threeYears
@@ -987,21 +989,22 @@ function App() {
     return value?.returnPct ?? null;
   };
   const sortedFiltered = useMemo(() => [...filtered].sort((a,b) => {
-    if (performanceSort === "srriAsc" || performanceSort === "srriDesc") {
+    if (riskSort === "srriAsc" || riskSort === "srriDesc") {
       const avRisk = getCatalogSrriValue(a.srri);
       const bvRisk = getCatalogSrriValue(b.srri);
       if (avRisk === null && bvRisk === null) return a.name.localeCompare(b.name, "fr");
       if (avRisk === null) return 1;
       if (bvRisk === null) return -1;
-      return performanceSort === "srriAsc" ? avRisk - bvRisk : bvRisk - avRisk;
+      return riskSort === "srriAsc" ? avRisk - bvRisk : bvRisk - avRisk;
     }
+    if (performanceSort === "none") return a.name.localeCompare(b.name, "fr");
     const av = calculatedPerformance(a, performanceSort);
     const bv = calculatedPerformance(b, performanceSort);
     if (av === null && bv === null) return a.name.localeCompare(b.name, "fr");
     if (av === null) return 1;
     if (bv === null) return -1;
     return bv - av;
-  }), [filtered, performanceSort, historyByIsin]);
+  }), [filtered, performanceSort, riskSort, historyByIsin]);
   const overviewSortedProducts = useMemo(() => [...issuerProducts].sort((a,b) => {
     const av = calculatedPerformance(a, overviewPerformanceSort);
     const bv = calculatedPerformance(b, overviewPerformanceSort);
@@ -1231,7 +1234,7 @@ function App() {
         </div>}
         {(issuerFilter==="iShares"||issuerFilter==="Xtrackers")&&<div className="eligibility-notice" role="status"><strong>{issuerFilter} — indisponible : autorisation ou source à régulariser.</strong> {issuerFilter==="iShares"?"La source renvoie actuellement une erreur HTTP 500. Les conditions de réutilisation nécessitent une autorisation préalable. Aucun produit n’est chargé tant que la source et les droits de republication ne sont pas régularisés.":"Le connecteur actuel ne fournit plus de catalogue exploitable. Les conditions de réutilisation nécessitent un accord écrit. Aucun produit n’est chargé tant que la source et les droits de republication ne sont pas régularisés."} L’émetteur reste référencé, mais n’alimente ni le catalogue actif ni les flux de données.</div>}
         <div className="catalog-intro"><div><span className="eyebrow">{issuerFilter==="Tous"?"MULTI-ÉMETTEURS · SOURCES PUBLIQUES":(issuerFilter==="iShares"||issuerFilter==="Xtrackers")?"ÉMETTEUR RÉFÉRENCÉ · CATALOGUE INDISPONIBLE":issuerFilter.toUpperCase()+" · SOURCE PUBLIQUE"}</span><h2>Le catalogue, lisible à votre rythme.</h2><p>Produits identifiés par ISIN à partir des sources officielles disponibles. Les données de marché, performances et éligibilités ne sont affichées que lorsqu'elles sont justifiées.</p></div><div className="catalog-count"><Layers3 size={19}/><span><strong>{issuerScopedProducts.length} produits chargés</strong><small>{catalog?.retrievedAt?new Date(catalog.retrievedAt).toLocaleString("fr-FR"):"Sources en cours de synchronisation"}</small></span></div></div>
-        <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><label className="filter-control sort-control"><span>Trier par</span><select aria-label="Trier les ETF par rendement ou risque SRRI" value={performanceSort} onChange={e=>setPerformanceSort(e.target.value as EtfCatalogSort)}><option value="performance1y">Performance sur 1 an</option><option value="performance3y">Performance sur 3 ans</option><option value="performance5y">Performance sur 5 ans</option><option value="performance10y">Performance sur 10 ans</option><option value="srriAsc">Risque SRRI croissant (1 → 7)</option><option value="srriDesc">Risque SRRI décroissant (7 → 1)</option></select></label><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>{if(issuerFilter==="Amundi")void loadCatalog();else if(issuerFilter==="BNP Paribas")void loadBnpCatalog();else if(issuerFilter==="Fortuneo")void loadFortuneoCatalog();else{void loadCatalog();void loadBnpCatalog();void loadFortuneoCatalog();}}} disabled={loading||bnpLoading||fortuneoLoading} title="Actualiser les catalogues"><RefreshCw size={16} className={loading||bnpLoading||fortuneoLoading?"spin":""}/></button></div>
+        <div className="catalog-toolbar"><div className="search-field"><Search size={17}/><input aria-label="Rechercher un ETF" placeholder="Nom, ISIN, ticker, WKN ou indice…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button className="clear-search" onClick={()=>setSearch("")} aria-label="Effacer">×</button>}</div><button className={`secondary-button ${showFilters?"selected":""}`} onClick={()=>setShowFilters(v=>!v)}><SlidersHorizontal size={16}/> Filtres <ChevronDown size={14}/></button><label className="filter-control sort-control"><span>Trier la performance</span><select aria-label="Trier les ETF par performance" value={performanceSort} onChange={e=>{setPerformanceSort(e.target.value as EtfPerformanceSort | "none");setRiskSort("none");}}><option value="none">Sans tri performance</option><option value="performance1y">Performance sur 1 an</option><option value="performance3y">Performance sur 3 ans</option><option value="performance5y">Performance sur 5 ans</option><option value="performance10y">Performance sur 10 ans</option></select></label><label className="filter-control sort-control risk-sort-control"><span>Trier le risque (SRRI)</span><select aria-label="Trier les ETF par risque SRRI" value={riskSort} onChange={e=>{setRiskSort(e.target.value as EtfRiskSort);setPerformanceSort("none");}}><option value="none">Sans tri risque</option><option value="srriAsc">Risque croissant (1 → 7)</option><option value="srriDesc">Risque décroissant (7 → 1)</option></select></label><div className="view-switch"><button className={grouped?"chosen":""} onClick={()=>setGrouped(true)}>Par produit</button><button className={!grouped?"chosen":""} onClick={()=>setGrouped(false)}>Par cotation</button></div><button className="refresh-button" onClick={()=>{if(issuerFilter==="Amundi")void loadCatalog();else if(issuerFilter==="BNP Paribas")void loadBnpCatalog();else if(issuerFilter==="Fortuneo")void loadFortuneoCatalog();else{void loadCatalog();void loadBnpCatalog();void loadFortuneoCatalog();}}} disabled={loading||bnpLoading||fortuneoLoading} title="Actualiser les catalogues"><RefreshCw size={16} className={loading||bnpLoading||fortuneoLoading?"spin":""}/></button></div>
         <div className="manual-entry-bar"><div><strong>Un ETF manque au catalogue ?</strong><small>Ajoute-le localement sans le faire passer pour une donnée Amundi vérifiée.</small></div><button className="secondary-button" onClick={()=>setShowManualForm(value=>!value)}>{showManualForm?"Fermer":"Ajouter un ETF manuellement"}</button></div>
         {showManualForm&&<section className="manual-entry-panel">
           <div className="manual-entry-heading"><strong>Ajout manuel d'un ETF</strong><span>Enregistré dans ce navigateur uniquement</span></div>
