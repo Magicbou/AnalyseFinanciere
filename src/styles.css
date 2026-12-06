@@ -82,6 +82,7 @@
 .performance-value{display:grid;grid-template-columns:repeat(2,minmax(42px,1fr));gap:4px 8px;color:#778579;font-size:9px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .performance-value>span{display:flex;justify-content:space-between;gap:3px}
 .performance-value strong{font-size:9px;color:#c77726}
+.performance-value strong.is-negative{color:#c62828!important}
 .performance-status{display:block;color:#89918b;font-size:9px;white-space:normal;line-height:1.35}
 .risk-value{display:grid;gap:3px;font-size:10px;color:#8a958b}
 .risk-value strong{font:700 13px Manrope;color:#526b48}
