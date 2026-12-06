@@ -110,6 +110,7 @@ async function salaryWorker() {
       const payload = await response.json();
       entry.status = payload.status || "unknown";
       entry.label = payload.label || null;
+      entry.returnedLabel = payload.returnedLabel || null;
       entry.currency = payload.currency || null;
       entry.latestNav = payload.latestNav ?? null;
       entry.latestNavDate = payload.latestNavDate || null;
@@ -146,7 +147,7 @@ report.salaryHistory = {
   checkedProducts: salaryProducts.length,
   statusCounts,
   successfulHistories: salaryResults.filter(item => item.status === "ok" && item.identityMatches && item.historyValid).length,
-  exceptions: salaryResults.filter(item => item.status !== "ok" || item.freshness === "stale").map(item => ({ isin: item.isin, expectedName: item.expectedName, status: item.status, label: item.label || null, latestNavDate: item.latestNavDate || null, freshness: item.freshness || null, reason: item.reason || null })),
+  exceptions: salaryResults.filter(item => item.status !== "ok" || item.freshness === "stale").map(item => ({ isin: item.isin, expectedName: item.expectedName, status: item.status, label: item.label || null, returnedLabel: item.returnedLabel || null, sourcePortal: item.sourcePortal || null, httpStatus: item.httpStatus, latestNavDate: item.latestNavDate || null, freshness: item.freshness || null, reason: item.reason || null })),
   freshHistories: salaryResults.filter(item => item.status === "ok" && item.freshness === "fresh").length,
   staleHistories: salaryResults.filter(item => item.status === "ok" && item.freshness === "stale").length,
   results: salaryResults
