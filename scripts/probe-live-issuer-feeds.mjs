@@ -113,11 +113,11 @@ async function salaryWorker() {
       entry.sourcePortal = payload.source?.portal || payload.sourcePortal || null;
       entry.reason = payload.reason || payload.message || null;
       if (payload.status === "ok") {
-        const normalize = value => String(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+        const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const identityMatches = typeof payload.label === "string" && normalize(payload.label).startsWith(normalize(product.name));
         const observations = Array.isArray(payload.observations) ? payload.observations : [];
         const historyValid = observations.length > 0 && observations.every(item =>
-          /^\\d{4}-\\d{2}-\\d{2}$/.test(item.date) && Number.isFinite(item.value)
+          /^\d{4}-\d{2}-\d{2}$/.test(item.date) && Number.isFinite(item.value)
           && item.value > 0 && item.currency === payload.currency
         );
         entry.identityMatches = identityMatches;
