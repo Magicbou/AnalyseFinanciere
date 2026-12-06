@@ -691,13 +691,31 @@ async function getAmundiFcpeHistory(request: Request): Promise<Response> {
     }
     let matches = findAmundiFcpeMatches(resolved.payload, isin);
 
-    if (matches.length === 0 && expected.shareClass === "PER CA") {
-      sourcePortal = "ca-els.com";
-      resolved = await requestPortal("https://www.ca-els.com/epargnant/product/view/" + isin);
-      if (!resolved.response.ok) {
-        return json({ status: "source_unavailable", isin, source: sourceUrl, sourcePortal, httpStatus: resolved.response.status, retrievedAt }, 502);
+    // PER CA entries can exist in the Amundi portal without the technical
+    // share code or NAV history needed to build a usable series. In that case,
+    // retry the dedicated CA ELS portal instead of treating the incomplete
+    // Amundi object as authoritative.
+    const hasUsablePerCaHistory = (candidates: Record<string, unknown>[]) => {
+      if (candidates.length !== 1) return false;
+      const candidate = candidates[0];
+      const label = String(candidate.label ?? "").trim();
+      return Boolean(label)
+        && normalizeFcpeLabel(label).startsWith(normalizeFcpeLabel(expected.name))
+        && Boolean(candidate.shareCode)
+        && Array.isArray(candidate.navHistory)
+        && candidate.navHistory.length > 0;
+    };
+
+    if (expected.shareClass === "PER CA" && !hasUsablePerCaHistory(matches)) {
+      const caResolved = await requestPortal("https://www.ca-els.com/epargnant/product/view/" + isin);
+      if (!caResolved.response.ok) {
+        return json({ status: "source_unavailable", isin, source: sourceUrl, sourcePortal: "ca-els.com", httpStatus: caResolved.response.status, retrievedAt }, 502);
       }
-      matches = findAmundiFcpeMatches(resolved.payload, isin);
+      const caMatches = findAmundiFcpeMatches(caResolved.payload, isin);
+      if (caMatches.length > 0) {
+        matches = caMatches;
+        sourcePortal = "ca-els.com";
+      }
     }
 
     if (matches.length !== 1) {
