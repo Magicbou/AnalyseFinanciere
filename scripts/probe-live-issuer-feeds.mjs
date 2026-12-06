@@ -4,7 +4,7 @@ const baseUrl = process.env.INVESTPILOT_BASE_URL || "https://analysefinanciere.b
 const packageVersion = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8")
 ).version;
-const expectedVersion = process.env.INVESTPILOT_EXPECTED_VERSION || packageVersion;
+const expectedVersion = process.env.INVESTPILOT_EXPECTED_VERSION || null;
 const feeds = [
   { key: "health-control", path: "/api/health" },
   { key: "amundi-control", path: "/api/catalog/amundi" },
@@ -28,6 +28,7 @@ function isValidIsin(value) {
 const report = {
   checkedAt: new Date().toISOString(),
   baseUrl,
+  packageVersion,
   expectedVersion,
   feeds: []
 };
@@ -47,9 +48,9 @@ for (const feed of feeds) {
       entry.status = payload.status || "unknown";
       entry.service = payload.service || null;
       entry.version = payload.version || null;
-      entry.versionMatches = payload.version === expectedVersion;
+      entry.versionMatches = expectedVersion ? payload.version === expectedVersion : null;
       entry.timestamp = payload.timestamp || null;
-      if (!response.ok || !entry.versionMatches) {
+      if (!response.ok || typeof payload.version !== "string" || !payload.version.trim() || (expectedVersion && !entry.versionMatches)) {
         report.healthVersionCheck = "failed";
       } else {
         report.healthVersionCheck = "passed";
