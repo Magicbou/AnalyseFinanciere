@@ -61,20 +61,24 @@ for (const feed of feeds) {
       entry.validIsinCount = valid.length;
       entry.invalidIsinCount = isins.length - valid.length;
       entry.duplicateIsinRows = isins.length - unique.size;
+      const hasTer = p => Number.isFinite(p.terPct)
+        || (typeof p.ongoingCharges === "string" && p.ongoingCharges.trim().length > 0);
       entry.coverage = {
         name: products.filter(p => typeof p.name === "string" && p.name.trim()).length,
         sourceUrl: products.filter(p => typeof p.sourceUrl === "string" && p.sourceUrl.startsWith("https://")).length,
         productUrl: products.filter(p => typeof (p.productUrl || p.officialProductUrl) === "string" && String(p.productUrl || p.officialProductUrl).startsWith("https://")).length,
         ticker: products.filter(p => typeof p.ticker === "string" && p.ticker.trim()).length,
-        ter: products.filter(p => Number.isFinite(p.terPct)).length,
+        ter: products.filter(hasTer).length,
         nav: products.filter(p => p.nav !== null && p.nav !== undefined).length,
+        navDate: products.filter(p => typeof p.navDate === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(p.navDate)).length,
         performance1y: products.filter(p => p.performance1y !== null && p.performance1y !== undefined).length,
-        avPeaEligibility: products.filter(p => p.avEligible !== undefined || p.peaEligible !== undefined).length
+        inlineEligibilityFields: products.filter(p => p.avEligible !== undefined || p.peaEligible !== undefined).length
       };
       entry.missingProductUrl = products.filter(p => !String(p.productUrl || p.officialProductUrl || "").startsWith("https://")).map(p => ({ isin: p.isin || null, name: p.name || null }));
       entry.missingSourceUrl = products.filter(p => !String(p.sourceUrl || "").startsWith("https://")).map(p => ({ isin: p.isin || null, name: p.name || null }));
       entry.missingNav = products.filter(p => p.nav === null || p.nav === undefined).map(p => ({ isin: p.isin || null, name: p.name || null }));
-      entry.missingTer = products.filter(p => !Number.isFinite(p.terPct) && (p.ongoingCharges === null || p.ongoingCharges === undefined)).map(p => ({ isin: p.isin || null, name: p.name || null }));
+      entry.missingTer = products.filter(p => !hasTer(p)).map(p => ({ isin: p.isin || null, name: p.name || null }));
+      entry.missingNavDate = products.filter(p => typeof p.navDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(p.navDate)).map(p => ({ isin: p.isin || null, name: p.name || null }));
       entry.contractCounts = feed.key === "amundi-av" ? payload.contractCounts || null : undefined;
       entry.pageCount = payload.pageCount ?? null;
       entry.failedPageCount = payload.failedPageCount ?? null;
