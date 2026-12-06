@@ -4,8 +4,6 @@ import etfRiskRegistry from "../data/amundi-etf-risk-verified.json";
 import { onRequestGet as getAmundiPea } from "../functions/api/catalog/amundi-pea";
 import { onRequestGet as getAmundiAv } from "../functions/api/catalog/amundi-av";
 import { onRequestGet as getBnpParibas } from "../functions/api/catalog/bnp-paribas";
-import { onRequestGet as getIshares } from "../functions/api/catalog/ishares";
-import { onRequestGet as getXtrackers } from "../functions/api/catalog/xtrackers";
 import { onRequestGet as getFortuneo } from "../functions/api/catalog/fortuneo";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
 import { fetchWithRetry } from "./lib/retry-fetch";
@@ -55,8 +53,6 @@ type VerifiedHistoryCatalogProduct = {
 type CachedHistoryCatalogue = { expiresAt: number; products: VerifiedHistoryCatalogProduct[] };
 let amundiHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
 let amundiHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
-let iSharesHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
-let iSharesHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
 let bnpHistoryCatalogueCache: CachedHistoryCatalogue | null = null;
 let bnpHistoryCataloguePending: Promise<VerifiedHistoryCatalogProduct[]> | null = null;
 
@@ -81,32 +77,6 @@ async function getCachedAmundiHistoryCatalogue(origin: string): Promise<Verified
     }
   })();
   return amundiHistoryCataloguePending;
-}
-async function getCachedIsharesHistoryCatalogue(origin: string): Promise<VerifiedHistoryCatalogProduct[]> {
-  if (iSharesHistoryCatalogueCache && iSharesHistoryCatalogueCache.expiresAt > Date.now()) return iSharesHistoryCatalogueCache.products;
-  if (iSharesHistoryCataloguePending) return iSharesHistoryCataloguePending;
-  iSharesHistoryCataloguePending = (async () => {
-    try {
-      const response = await getIshares({ request: new Request(origin + "/api/catalog/ishares") });
-      const data = response.ok ? await response.json() as {
-        status?: string;
-        products?: Array<{ isin: string; ticker: string | null; baseCurrency: string | null; sourceUrl: string }>;
-      } : null;
-      const products: VerifiedHistoryCatalogProduct[] = data?.status === "ok" && Array.isArray(data.products)
-        ? data.products.filter(item => typeof item.ticker === "string" && Boolean(item.ticker.trim()))
-          .map(item => ({ isin: item.isin, ticker: item.ticker as string, exchangePlace: null, currency: item.baseCurrency ?? "" }))
-        : [];
-      iSharesHistoryCatalogueCache = { products, expiresAt: Date.now() + (products.length ? 15 * 60_000 : 60_000) };
-      return products;
-    } catch {
-      iSharesHistoryCatalogueCache = { products: [], expiresAt: Date.now() + 60_000 };
-      return [];
-    } finally {
-      iSharesHistoryCataloguePending = null;
-    }
-  })();
-
-  return iSharesHistoryCataloguePending;
 }
 async function getCachedBnpHistoryCatalogue(origin: string): Promise<VerifiedHistoryCatalogProduct[]> {
   if (bnpHistoryCatalogueCache && bnpHistoryCatalogueCache.expiresAt > Date.now()) return bnpHistoryCatalogueCache.products;
@@ -907,32 +877,6 @@ async function refreshStoredEtfMarketHistory(env: Env): Promise<void> {
     };
     if (catalogue.status !== "ok" || !Array.isArray(catalogue.products)) return;
     verifiedProducts = catalogue.products;
-    // Extend scheduled refresh verification to exact iShares ISIN/ticker pairs.
-    // An iShares outage must never block the already verified Amundi refresh.
-    try {
-      const iSharesResponse = await getIshares({
-        request: new Request("https://investpilot.internal/api/catalog/ishares")
-      });
-      if (iSharesResponse.ok) {
-        const iSharesCatalogue = await iSharesResponse.json() as {
-          status?: string;
-          products?: Array<{ isin: string; ticker: string | null }>;
-        };
-        if (iSharesCatalogue.status === "ok" && Array.isArray(iSharesCatalogue.products)) {
-          const knownIsins = new Set(verifiedProducts.map(product => product.isin.toUpperCase()));
-          for (const product of iSharesCatalogue.products) {
-            const isin = product.isin.trim().toUpperCase();
-            const ticker = product.ticker?.trim() ?? "";
-            if (!knownIsins.has(isin) && /^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) && ticker) {
-              verifiedProducts.push({ isin, listings: [{ ticker, exchangePlace: null }] });
-              knownIsins.add(isin);
-            }
-          }
-        }
-      }
-    } catch {
-      // Keep Amundi verification active even if iShares is temporarily unavailable.
-    }
   } catch {
     return;
   }
@@ -1382,16 +1326,6 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
       if (bnpProduct) verifiedProduct = { ...bnpProduct, verificationSource: bnpProduct.verificationSource ?? "https://www.bnpparibas-am.com/" };
     }
 
-    if (!verifiedProduct) {
-      const iSharesProducts = await getCachedIsharesHistoryCatalogue(url.origin);
-      const iSharesProduct = iSharesProducts.find(product =>
-        product.isin.trim().toUpperCase() === isin
-        && normalizeTicker(product.ticker) === requestedTicker
-      );
-      if (iSharesProduct) {
-        verifiedProduct = { ...iSharesProduct, verificationSource: "https://www.ishares.com/" };
-      }
-    }
   } catch {
     return json({
       status: "instrument_verification_unavailable", isin, ticker: requestedTicker,
@@ -1813,8 +1747,6 @@ export default {
       if (url.pathname === "/api/catalog/amundi-pea") return getAmundiPea({ request });
       if (url.pathname === "/api/catalog/amundi-av") return getAmundiAv({ request });
       if (url.pathname === "/api/catalog/bnp-paribas") return getBnpParibas({ request });
-      if (url.pathname === "/api/catalog/ishares") return getIshares({ request });
-      if (url.pathname === "/api/catalog/xtrackers") return getXtrackers({ request });
       if (url.pathname === "/api/catalog/fortuneo") return getFortuneo({ request });
       if (url.pathname === "/api/fcpe/history") return getAmundiFcpeHistory(request);
       if (url.pathname === "/api/market/fx") return getEcbFx();
