@@ -610,7 +610,7 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
 
 
 function normalizeFcpeLabel(value: string): string {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().replace(/\s*-\s*/g, "-").toUpperCase();
 }
 
 function findAmundiFcpeMatches(value: unknown, isin: string, matches: Record<string, unknown>[] = [], seen = new Set<object>()): Record<string, unknown>[] {
