@@ -23,7 +23,7 @@ describe("canonical issuer adapter", () => {
   it("rejects restricted iShares and Xtrackers feeds before copying their data", () => {
     const restricted: IssuerCatalogRecord[] = [
       { issuer: "iShares", name: "iShares Example", ticker: "CSPX", isin: "IE00B5BMR087", baseCurrency: "USD", terPct: 0.07, assetsUnderManagement: null, aumDate: null, sourceUrl: "https://www.blackrock.com/catalogue", productUrl: null },
-      { issuer: "Xtrackers", name: "Xtrackers Example", isin: "IE00BJ0KDQ92", assetClass: "Equity", terPct: 0.19, shareCurrency: "USD", assetsUnderManagement: null, currencyExposure: "Global", distributionPolicy: "1D", launchDate: null, sourceUrl: "https://etf.deutsche-am.com/product-finder/", productUrl: null }
+      { issuer: "Xtrackers", name: "Xtrackers Example", isin: "IE00BJ0KDQ92", assetClass: "Equity", terPct: 0.19, shareCurrency: "USD", assetsUnderManagement: null, sourceUrl: "https://etf.deutsche-am.com/product-finder/", productUrl: null }
     ];
     for (const record of restricted) expect(() => canonicalizeIssuerCatalogRecords([record], retrievedAt)).toThrow(/source ingestion is disabled pending written reuse authorization/);
   });
