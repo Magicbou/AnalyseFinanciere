@@ -738,7 +738,7 @@ async function getAmundiFcpeHistory(request: Request): Promise<Response> {
       return json({ status: "identity_mismatch", isin, expectedName: expected.name, returnedLabel: label || null, source: sourceUrl, retrievedAt }, 409);
     }
     if (!share.shareCode || !Array.isArray(share.navHistory) || share.navHistory.length === 0) {
-      return json({ status: "history_unavailable", isin, label, reason: "Code technique ou historique VL absent.", source: sourceUrl, retrievedAt }, 404);
+      return json({ status: "history_unavailable", isin, expectedName: expected.name, label, sourcePortal, shareCodeAvailable: Boolean(share.shareCode), navHistoryCount: Array.isArray(share.navHistory) ? share.navHistory.length : 0, reason: "Code technique ou historique VL absent.", source: sourceUrl, retrievedAt }, 404);
     }
 
     const observationsByDate = new Map<string, { date: string; value: number; currency: string }>();
