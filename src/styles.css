@@ -476,3 +476,8 @@
 .dashboard-etf-summary-row .is-negative,.dashboard-etf-return-source>strong.is-negative{color:#c62828!important}
 .dashboard-etf-summary-row .is-positive,.dashboard-etf-return-source>strong.is-positive{color:#237a45!important}
 .dashboard-etf-summary-row .is-neutral,.dashboard-etf-return-source>strong.is-neutral{color:#89918b!important}
+
+
+/* InvestPilot — saved catalogue searches */
+.saved-search-list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.saved-search-list .reset-button{font-size:11px;padding:6px 9px}
