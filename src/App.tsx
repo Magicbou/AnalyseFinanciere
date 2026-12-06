@@ -498,7 +498,7 @@ function App() {
   const [performancePeriod, setPerformancePeriod] = useState<"performance1y"|"performance3y"|"performance5y"|"performance10y">("performance5y");
   const [performanceMin, setPerformanceMin] = useState("");
   const [performanceMax, setPerformanceMax] = useState("");
-  const [savedSearches, setSavedSearches] = useState<Array<{name:string;state:{terMin:string;terMax:string;performancePeriod:"performance1y"|"performance3y"|"performance5y"|"performance10y";performanceMin:string;performanceMax:string;currency:string;venue:string;sfdr:string;exposure:string;srriFilter:string;eligibilityFilter:"all"|"assurance-vie"|"pea"|"both"|"cto-only";search:string}}>>(() => {
+  const [savedSearches, setSavedSearches] = useState<Array<{name:string;state:{terMin:string;terMax:string;performancePeriod:"performance1y"|"performance3y"|"performance5y"|"performance10y";performanceMin:string;performanceMax:string;currency:string;venue:string;sfdr:string;exposure:string;issuerFilter:IssuerFilter;srriFilter:string;eligibilityFilter:"all"|"assurance-vie"|"pea"|"both"|"cto-only";search:string}}>>(() => {
     try { const value = JSON.parse(localStorage.getItem("investpilot.etfSearches") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; }
   });
   const [overviewPerformanceSort, setOverviewPerformanceSort] = useState<"performance1y" | "performance3y" | "performance5y" | "performance10y">("performance1y");
@@ -1127,7 +1127,7 @@ function App() {
   const saveCurrentSearch = () => {
     const name = window.prompt("Nom de cette recherche");
     if (!name?.trim()) return;
-    const state = {terMin,terMax,performancePeriod,performanceMin,performanceMax,currency:filters.currency,venue:filters.venue,sfdr:filters.sfdr,exposure:filters.exposure,srriFilter,eligibilityFilter,search};
+    const state = {terMin,terMax,performancePeriod,performanceMin,performanceMax,currency:filters.currency,venue:filters.venue,sfdr:filters.sfdr,exposure:filters.exposure,issuerFilter,srriFilter,eligibilityFilter,search};
     const next = [...savedSearches.filter(item=>item.name!==name.trim()),{name:name.trim(),state}];
     setSavedSearches(next);
     localStorage.setItem("investpilot.etfSearches",JSON.stringify(next));
@@ -1138,7 +1138,7 @@ function App() {
     setTerMin(state.terMin);setTerMax(state.terMax);setPerformancePeriod(state.performancePeriod);
     setPerformanceMin(state.performanceMin);setPerformanceMax(state.performanceMax);
     setFilters({currency:state.currency,venue:state.venue,sfdr:state.sfdr,exposure:state.exposure});
-    setSrriFilter(state.srriFilter);setEligibilityFilter(state.eligibilityFilter);setSearch(state.search);
+    setIssuerFilter(state.issuerFilter ?? "Tous");setSrriFilter(state.srriFilter);setEligibilityFilter(state.eligibilityFilter);setSearch(state.search);
   };
   const deleteSavedSearch = (name:string) => {
     const next=savedSearches.filter(item=>item.name!==name);setSavedSearches(next);
