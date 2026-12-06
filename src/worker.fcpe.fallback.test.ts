@@ -89,4 +89,34 @@ describe("FCPE identity matching against the official Amundi label", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+ 
+describe("FCPE fallback source diagnostics", () => {
+  it("reports CA ELS as the source when it returns the exact share identity without a usable history", async () => {
+    const isin = "FR0014001A74";
+    const calls: { input: RequestInfo | URL; init?: RequestInit }[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input, init });
+      return new Response(JSON.stringify([{
+        isin,
+        label: "AMUNDI LABEL EQUILIBRE SOLIDAIRE ESR - PER CA (C)"
+      }]), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await worker.fetch(
+      new Request("https://investpilot.test/api/fcpe/history?isin=" + isin),
+      { ASSETS: { fetch: async request => new Response(request.url) } }
+    );
+    const body = await response.json() as any;
+    expect(response.status).toBe(404);
+    expect(body).toMatchObject({
+      status: "history_unavailable",
+      isin,
+      sourcePortal: "ca-els.com",
+      shareCodeAvailable: false,
+      navHistoryCount: 0
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new Headers(calls[1].init?.headers).get("referer")).toBe("https://www.ca-els.com/epargnant/product/view/" + isin);
+  });
+});
 
