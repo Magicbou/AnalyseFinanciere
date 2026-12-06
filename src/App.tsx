@@ -942,7 +942,7 @@ function App() {
     ...products,
     ...mapIssuerCatalogRecords(bnpData?.products ?? []),
     ...mapIssuerCatalogRecords(fortuneoData?.products ?? [])
-  ], [products,bnpData,isharesData,xtrackersData,fortuneoData]);
+  ], [products,bnpData,fortuneoData]);
   const issuerScopedProducts = useMemo(() => issuerFilter === "Tous"
     ? issuerProducts
     : issuerProducts.filter(product => (product.issuer ?? "Amundi") === issuerFilter),
