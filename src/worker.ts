@@ -1295,9 +1295,8 @@ async function getEtfHistory(request: Request, env: Env): Promise<Response> {
     return json({ status: "invalid_request", message: "Ticker de cotation manquant." }, 400);
   }
 
-  // Verify against the official catalogue of the issuer, not Amundi alone.
-  // Amundi remains the first source; iShares is checked when no exact Amundi
-  // ISIN/ticker pair exists. No browser-provided ticker is trusted by itself.
+  // Verify against the official catalogues of authorized issuers only.
+  // No browser-provided ticker is trusted by itself.
   let verifiedProduct: {
     isin: string; ticker: string; exchangePlace: string | null; currency: string; mic?: string | null;
     listings?: Array<{ ticker: string; exchangePlace: string | null }>;
