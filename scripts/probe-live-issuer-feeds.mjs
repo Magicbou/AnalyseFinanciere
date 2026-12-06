@@ -7,8 +7,11 @@ const packageVersion = JSON.parse(
 const expectedVersion = process.env.INVESTPILOT_EXPECTED_VERSION || packageVersion;
 const feeds = [
   { key: "health-control", path: "/api/health" },
-  { key: "amundi-control", path: "/api/catalog/amundi" },
-  { key: "bnp", path: "/api/catalog/bnp-paribas" }
+  { key: "amundi", path: "/api/catalog/amundi", shape: "products" },
+  { key: "bnp", path: "/api/catalog/bnp-paribas", shape: "products" },
+  { key: "fortuneo", path: "/api/catalog/fortuneo", shape: "products" },
+  { key: "amundi-av", path: "/api/catalog/amundi-av", shape: "isins" },
+  { key: "amundi-pea", path: "/api/catalog/amundi-pea", shape: "isins" }
 ];
 
 function isValidIsin(value) {
@@ -62,7 +65,7 @@ for (const feed of feeds) {
       entry.status = payload.status || "unknown";
       entry.retrievedAt = payload.retrievedAt || null;
       entry.completeness = payload.completeness || "unspecified";
-      entry.productCount = products.length;
+      entry.productCount = feed.shape === "isins" ? evidenceIsins.length : products.length;
       entry.uniqueIsinCount = unique.size;
       entry.validIsinCount = valid.length;
       entry.invalidIsinCount = isins.length - valid.length;
@@ -79,7 +82,7 @@ for (const feed of feeds) {
         srri: products.filter(p => p.srri !== null && p.srri !== undefined).length,
         avPeaEligibility: products.filter(p => p.avEligible !== undefined || p.peaEligible !== undefined).length
       };
-      entry.notice = typeof payload.notice === "string" ? payload.notice : null;
+      entry.contractCounts = feed.key === "amundi-av" ? payload.contractCounts || null : undefined;\n      entry.pageCount = payload.pageCount ?? null;\n      entry.failedPageCount = payload.failedPageCount ?? null;\n      entry.paginationTruncated = payload.paginationTruncated ?? null;\n      entry.notice = typeof payload.notice === "string" ? payload.notice : null;
       entry.sourceError = payload.message || payload.reason || payload.upstreamStatus || null;
       if (!response.ok) entry.httpError = response.statusText;
     }
@@ -97,3 +100,66 @@ if (report.healthVersionCheck !== "passed") {
   console.error("Production health/version verification failed.");
   process.exitCode = 1;
 }
+
+
+const seed = JSON.parse(await readFile(new URL("../data/amundi-epargne-salariale-verified.json", import.meta.url), "utf8"));
+const salaryProducts = seed.products ?? [];
+const salaryResults = [];
+let cursor = 0;
+async function salaryWorker() {
+  while (cursor < salaryProducts.length) {
+    const product = salaryProducts[cursor++];
+    const url = new URL("/api/fcpe/history", baseUrl);
+    url.searchParams.set("isin", product.isin);
+    const entry = { isin: product.isin, expectedName: product.name, httpStatus: null, status: "unavailable" };
+    try {
+      const response = await fetch(url, {
+        headers: { accept: "application/json", "user-agent": "InvestPilot-independent-FCPE-history-audit/1.0" },
+        signal: AbortSignal.timeout(35000)
+      });
+      entry.httpStatus = response.status;
+      const payload = await response.json();
+      entry.status = payload.status || "unknown";
+      entry.label = payload.label || null;
+      entry.currency = payload.currency || null;
+      entry.latestNav = payload.latestNav ?? null;
+      entry.latestNavDate = payload.latestNavDate || null;
+      entry.freshness = payload.freshness || null;
+      entry.observationCount = payload.observationCount ?? 0;
+      entry.performances = payload.performances || null;
+      entry.sourcePortal = payload.source?.portal || payload.sourcePortal || null;
+      entry.reason = payload.reason || payload.message || null;
+      if (payload.status === "ok") {
+        const labelMatches = typeof payload.label === "string"
+          && payload.label.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
+            .startsWith(product.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase());
+        const validObservations = Array.isArray(payload.observations) && payload.observations.length > 0
+          && payload.observations.every(item => /^\\d{4}-\\d{2}-\\d{2}$/.test(item.date)
+            && Number.isFinite(item.value) && item.value > 0 && item.currency === payload.currency);
+        entry.identityMatches = labelMatches;
+        entry.historyValid = validObservations;
+        if (!labelMatches || !validObservations || !Number.isFinite(payload.latestNav) || payload.latestNav <= 0
+          || payload.latestNavDate !== payload.observations.at(-1)?.date) {
+          entry.status = "audit_invalid_payload";
+        }
+      }
+    } catch (error) {
+      entry.error = error instanceof Error ? error.message : String(error);
+    }
+    salaryResults.push(entry);
+  }
+}
+await Promise.all(Array.from({ length: Math.min(4, salaryProducts.length) }, () => salaryWorker()));
+salaryResults.sort((a, b) => a.isin.localeCompare(b.isin));
+const statusCounts = Object.fromEntries([...new Set(salaryResults.map(item => item.status))].map(status => [status, salaryResults.filter(item => item.status === status).length]));
+report.salaryHistory = {
+  source: "Amundi Épargne Salariale public FCPE history endpoint",
+  checkedProducts: salaryProducts.length,
+  statusCounts,
+  successfulHistories: salaryResults.filter(item => item.status === "ok" && item.identityMatches && item.historyValid).length,
+  freshHistories: salaryResults.filter(item => item.status === "ok" && item.freshness === "fresh").length,
+  staleHistories: salaryResults.filter(item => item.status === "ok" && item.freshness === "stale").length,
+  results: salaryResults
+};
+console.log("Amundi FCPE history coverage", JSON.stringify(report.salaryHistory, null, 2));
+await writeFile("live-issuer-feed-audit.json", JSON.stringify(report, null, 2));
