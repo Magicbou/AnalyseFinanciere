@@ -8,6 +8,8 @@ const feeds = [
   { key: "amundi", path: "/api/catalog/amundi", shape: "products" },
   { key: "bnp", path: "/api/catalog/bnp-paribas", shape: "products" },
   { key: "fortuneo", path: "/api/catalog/fortuneo", shape: "products" },
+  { key: "ishares", path: "/api/catalog/ishares", shape: "products" },
+  { key: "xtrackers", path: "/api/catalog/xtrackers", shape: "products" },
   { key: "amundi-av", path: "/api/catalog/amundi-av", shape: "isins" },
   { key: "amundi-pea", path: "/api/catalog/amundi-pea", shape: "isins" }
 ];
@@ -69,6 +71,10 @@ for (const feed of feeds) {
         performance1y: products.filter(p => p.performance1y !== null && p.performance1y !== undefined).length,
         avPeaEligibility: products.filter(p => p.avEligible !== undefined || p.peaEligible !== undefined).length
       };
+      entry.missingProductUrl = products.filter(p => !String(p.productUrl || p.officialProductUrl || "").startsWith("https://")).map(p => ({ isin: p.isin || null, name: p.name || null }));
+      entry.missingSourceUrl = products.filter(p => !String(p.sourceUrl || "").startsWith("https://")).map(p => ({ isin: p.isin || null, name: p.name || null }));
+      entry.missingNav = products.filter(p => p.nav === null || p.nav === undefined).map(p => ({ isin: p.isin || null, name: p.name || null }));
+      entry.missingTer = products.filter(p => !Number.isFinite(p.terPct) && (p.ongoingCharges === null || p.ongoingCharges === undefined)).map(p => ({ isin: p.isin || null, name: p.name || null }));
       entry.contractCounts = feed.key === "amundi-av" ? payload.contractCounts || null : undefined;
       entry.pageCount = payload.pageCount ?? null;
       entry.failedPageCount = payload.failedPageCount ?? null;
@@ -140,6 +146,7 @@ report.salaryHistory = {
   checkedProducts: salaryProducts.length,
   statusCounts,
   successfulHistories: salaryResults.filter(item => item.status === "ok" && item.identityMatches && item.historyValid).length,
+  exceptions: salaryResults.filter(item => item.status !== "ok" || item.freshness === "stale").map(item => ({ isin: item.isin, expectedName: item.expectedName, status: item.status, label: item.label || null, latestNavDate: item.latestNavDate || null, freshness: item.freshness || null, reason: item.reason || null })),
   freshHistories: salaryResults.filter(item => item.status === "ok" && item.freshness === "fresh").length,
   staleHistories: salaryResults.filter(item => item.status === "ok" && item.freshness === "stale").length,
   results: salaryResults
