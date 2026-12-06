@@ -1,0 +1,109 @@
+name: ESMA FIRDS discovery probe
+
+on:
+  push:
+    branches:
+      - audit/bnp-catalogue-complet
+    paths:
+      - .github/workflows/esma-firds-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Query ESMA FIRDS and parse complete instrument records
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, io, zipfile, requests
+          from datetime import datetime, timedelta, timezone
+          from urllib.parse import urlparse
+          from xml.etree import ElementTree as ET
+
+          now=datetime.now(timezone.utc)
+          start=(now-timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
+          end=now.strftime("%Y-%m-%dT%H:%M:%SZ")
+          api="https://registers.esma.europa.eu/solr/esma_registers_firds_files/select"
+          params={"q":"*:*","fq":f"publication_date:[{start} TO {end}]","wt":"json","rows":1000,"sort":"publication_date desc"}
+          response=requests.get(api,params=params,timeout=60); response.raise_for_status()
+          docs=response.json().get("response",{}).get("docs",[])
+          files=[d for d in docs if str(d.get("file_name","")).startswith("FULINS_C_") and d.get("download_link")]
+          if not files: raise RuntimeError("No current full CFI-C file found")
+          doc=files[0]; link=doc["download_link"]
+          zresp=requests.get(link,timeout=180); zresp.raise_for_status()
+          zf=zipfile.ZipFile(io.BytesIO(zresp.content))
+          xml_name=next(n for n in zf.namelist() if n.lower().endswith(".xml"))
+          def local(tag): return tag.rsplit("}",1)[-1]
+          def values(node, tag):
+              return [(x.text or "").strip() for x in node.iter() if local(x.tag)==tag and (x.text or "").strip()]
+          instruments=0; etf_records=0
+          isin_values=set(); issuer_values=set(); mic_values=set(); isin_mic=set()
+          cfi_counts={}; issuer_missing=0; mic_missing=0; samples=[]
+          with zf.open(xml_name) as stream:
+              for _,record in ET.iterparse(stream,events=("end",)):
+                  if local(record.tag)!="RefData": continue
+                  instruments+=1
+                  cfi=(values(record,"ClssfctnTp") or [""])[0]
+                  if cfi:
+                      cfi_counts[cfi]=cfi_counts.get(cfi,0)+1
+                  if cfi.startswith("CE"):
+                      etf_records+=1
+                      ids=values(record,"Id")
+                      isin=ids[0] if ids else ""
+                      mic=ids[1] if len(ids)>1 else ""
+                      issuer=(values(record,"Issr") or [""])[0]
+                      if isin: isin_values.add(isin)
+                      if issuer: issuer_values.add(issuer)
+                      else: issuer_missing+=1
+                      if mic: mic_values.add(mic)
+                      else: mic_missing+=1
+                      if isin and mic: isin_mic.add((isin,mic))
+                      if len(samples)<3:
+                          fields={}
+                          for x in record.iter():
+                              val=(x.text or "").strip()
+                              if val: fields.setdefault(local(x.tag),[]).append(val[:100])
+                          samples.append(fields)
+                  record.clear()
+          report={
+            "source":"ESMA FIRDS",
+            "retrieved_at_utc":now.isoformat(),
+            "selected_file":doc.get("file_name"),
+            "publication_date":doc.get("publication_date"),
+            "download_host":urlparse(link).netloc,
+            "zip_bytes":len(zresp.content),
+            "xml_entry":xml_name,
+            "instrument_records":instruments,
+            "cfi_ce_records":etf_records,
+            "distinct_ce_isins":len(isin_values),
+            "distinct_ce_issuer_identifiers":len(issuer_values),
+            "ce_records_missing_issuer":issuer_missing,
+            "distinct_mic_values":len(mic_values),
+            "ce_records_missing_mic":mic_missing,
+            "distinct_isin_mic_pairs":len(isin_mic),
+            "distinct_mic_codes":len({mic for _,mic in isin_mic}),
+            "issuer_identifier_sample":sorted(issuer_values)[:100],
+            "record_samples":samples,
+            "cfi_counts":cfi_counts,
+            "limitations":[
+              "CFI CE records are candidates, not a fully validated legal ETF universe.",
+              "The issuer field must be confirmed against the ESMA RTS 23 schema before mapping to issuer brands.",
+              "The second Id value is treated as MIC based on the observed RTS 23 record structure; validate against the official schema before production use.",
+              "The 5,817 Issr identifiers are LEI-shaped issuer identifiers, not issuer brand names; map them through an authoritative LEI reference before grouping brands."
+            ]
+          }
+          with open("esma-firds-probe.json","w") as f: json.dump(report,f,ensure_ascii=False,indent=2)
+          print(json.dumps({k:v for k,v in report.items() if k not in ("record_samples","cfi_counts")},ensure_ascii=False,indent=2))
+          print("SAMPLE_RECORDS",json.dumps(samples,ensure_ascii=False,indent=2))
+          PY
+      - name: Preserve probe report
+        uses: actions/upload-artifact@v4
+        with:
+          name: esma-firds-probe
+          path: esma-firds-probe.json
+          if-no-files-found: error
+          retention-days: 7

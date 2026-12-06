@@ -1,0 +1,53 @@
+name: Independent Code Review (CodeQL)
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: read
+
+concurrency:
+  group: independent-code-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code-review:
+    name: Independent static security review
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout proposed changes
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Initialize CodeQL for TypeScript and JavaScript
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+
+      - name: Analyze independently
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
+
+      - name: Publish review boundary
+        if: always()
+        run: |
+          {
+            echo "## Independent code review"
+            echo ""
+            echo "- Separate GitHub-hosted runner and CodeQL analysis"
+            echo "- JavaScript/TypeScript security-extended queries"
+            echo "- Read-only source access; no write, merge or deployment permissions"
+            echo "- Findings must be triaged before merge"
+            echo ""
+            echo "CodeQL is an independent static analyzer, not a substitute for human architectural review or runtime tests."
+          } >> "$GITHUB_STEP_SUMMARY"

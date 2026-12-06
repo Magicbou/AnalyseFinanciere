@@ -1,0 +1,274 @@
+name: ESMA FIRDS regulatory ETF discovery catalogue
+
+on:
+  push:
+    branches: [audit/bnp-catalogue-complet]
+    paths:
+      - .github/workflows/esma-regulatory-discovery.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: esma-regulatory-discovery
+  cancel-in-progress: true
+
+jobs:
+  build-discovery:
+    name: Build regulator-sourced ETF instrument inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Download latest ESMA full reference file and resolve GLEIF entities
+        shell: bash
+        run: |
+          python - <<'PY'
+          import collections, io, json, re, time, zipfile
+          from datetime import datetime, timedelta, timezone
+          from xml.etree import ElementTree as ET
+          import requests
+
+          now = datetime.now(timezone.utc)
+          solr = "https://registers.esma.europa.eu/solr/esma_registers_firds_files/select"
+          params = {
+              "q": "*:*",
+              "fq": f"publication_date:[{(now-timedelta(days=14)).strftime('%Y-%m-%dT%H:%M:%SZ')} TO {now.strftime('%Y-%m-%dT%H:%M:%SZ')}]",
+              "wt": "json", "rows": 1000, "sort": "publication_date desc"
+          }
+          session = requests.Session()
+          response = session.get(solr, params=params, timeout=60)
+          response.raise_for_status()
+          docs = response.json().get("response", {}).get("docs", [])
+          full_files = [d for d in docs if str(d.get("file_name", "")).startswith("FULINS_C_") and d.get("download_link")]
+          if not full_files:
+              raise RuntimeError("No current ESMA full CFI-C file found")
+          source_file = full_files[0]
+          archive_response = session.get(source_file["download_link"], timeout=180)
+          archive_response.raise_for_status()
+          archive = zipfile.ZipFile(io.BytesIO(archive_response.content))
+          xml_name = next(n for n in archive.namelist() if n.lower().endswith(".xml"))
+
+          def local(tag):
+              return tag.rsplit("}", 1)[-1]
+
+          def direct(node, tag):
+              return next((child for child in list(node) if local(child.tag) == tag), None)
+
+          def child_text(node, tag):
+              child = direct(node, tag)
+              return (child.text or "").strip() if child is not None else ""
+
+          def isin_valid(value):
+              if not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{10}", value or ""):
+                  return False
+              expanded = "".join(str(ord(c)-55) if c.isalpha() else c for c in value)
+              total = 0
+              for index, char in enumerate(reversed(expanded)):
+                  digit = int(char)
+                  if index % 2:
+                      digit *= 2
+                      if digit > 9:
+                          digit -= 9
+                  total += digit
+              return total % 10 == 0
+
+          # Keep one product per ISIN and all distinct venue listings / issuer claims.
+          products = {}
+          cfi_counts = collections.Counter()
+          missing_issuer = 0
+          missing_mic = 0
+          invalid_isin_rows = 0
+          raw_ce_records = 0
+          duplicate_listing_rows = 0
+          all_leis = set()
+          all_mics = set()
+
+          with archive.open(xml_name) as stream:
+              for _, record in ET.iterparse(stream, events=("end",)):
+                  if local(record.tag) != "RefData":
+                      continue
+                  general = direct(record, "FinInstrmGnlAttrbts")
+                  if general is None:
+                      record.clear()
+                      continue
+                  cfi = child_text(general, "ClssfctnTp")
+                  if not cfi.startswith("CE"):
+                      record.clear()
+                      continue
+
+                  raw_ce_records += 1
+                  cfi_counts[cfi] += 1
+                  isin = child_text(general, "Id").upper()
+                  if not isin_valid(isin):
+                      invalid_isin_rows += 1
+                      record.clear()
+                      continue
+                  name = child_text(general, "FullNm")
+                  short_name = child_text(general, "ShrtNm")
+                  national_currency = child_text(general, "NtnlCcy")
+                  issuer_lei = child_text(record, "Issr").upper()
+                  if issuer_lei:
+                      all_leis.add(issuer_lei)
+                  else:
+                      missing_issuer += 1
+
+                  venue_group = direct(record, "TradgVnRltdAttrbts")
+                  mic = child_text(venue_group, "Id").upper() if venue_group is not None else ""
+                  first_trading_date = child_text(venue_group, "FrstTradDt") if venue_group is not None else ""
+                  if mic:
+                      all_mics.add(mic)
+                  else:
+                      missing_mic += 1
+
+                  tech = direct(record, "TechAttrbts")
+                  relevant_venue = child_text(tech, "RlvntTradgVn") if tech is not None else ""
+                  publication_period = direct(tech, "PblctnPrd") if tech is not None else None
+                  publication_from = child_text(publication_period, "FrDt") if publication_period is not None else ""
+
+                  product = products.setdefault(isin, {
+                      "isin": isin,
+                      "officialName": name or None,
+                      "shortName": short_name or None,
+                      "cfiCodes": [],
+                      "nationalCurrencies": [],
+                      "issuerClaims": [],
+                      "listings": []
+                  })
+                  if name and product["officialName"] and name != product["officialName"]:
+                      product.setdefault("sourceNameVariants", [])
+                      if name not in product["sourceNameVariants"]:
+                          product["sourceNameVariants"].append(name)
+                  if cfi not in product["cfiCodes"]:
+                      product["cfiCodes"].append(cfi)
+                  if national_currency and national_currency not in product["nationalCurrencies"]:
+                      product["nationalCurrencies"].append(national_currency)
+
+                  if issuer_lei:
+                      claim = {"lei": issuer_lei}
+                      if claim not in product["issuerClaims"]:
+                          product["issuerClaims"].append(claim)
+
+                  listing = {
+                      "mic": mic or None,
+                      "firstTradingDate": first_trading_date or None,
+                      "publicationPeriodFrom": publication_from or None,
+                      "relevantTradingVenueCode": relevant_venue or None
+                  }
+                  if listing not in product["listings"]:
+                      product["listings"].append(listing)
+                  else:
+                      duplicate_listing_rows += 1
+                  record.clear()
+
+          # Resolve every LEI independently against GLEIF's public legal-entity API.
+          gleif = {}
+          lei_list = sorted(all_leis)
+          for offset in range(0, len(lei_list), 200):
+              batch = lei_list[offset:offset+200]
+              url = "https://api.gleif.org/api/v1/lei-records"
+              last_error = None
+              for attempt in range(3):
+                  try:
+                      r = session.get(url, params={"filter[lei]": ",".join(batch), "page[size]": str(len(batch))}, timeout=90)
+                      r.raise_for_status()
+                      payload = r.json()
+                      for item in payload.get("data", []):
+                          attrs = item.get("attributes", {})
+                          entity = attrs.get("entity", {})
+                          legal = entity.get("legalName", {})
+                          gleif[item.get("id", "")] = {
+                              "legalName": legal.get("name", "") if isinstance(legal, dict) else "",
+                              "entityCategory": entity.get("category", ""),
+                              "entityStatus": entity.get("status", ""),
+                              "registrationStatus": attrs.get("registration", {}).get("status", "")
+                          }
+                      last_error = None
+                      break
+                  except Exception as exc:
+                      last_error = str(exc)
+                      time.sleep(2 ** attempt)
+              if last_error:
+                  raise RuntimeError(f"GLEIF batch {offset//200 + 1} failed: {last_error}")
+
+          # Attach GLEIF names without turning legal entities into commercial brands.
+          for product in products.values():
+              for claim in product["issuerClaims"]:
+                  claim["gleif"] = gleif.get(claim["lei"])
+              product["issuerConflict"] = len(product["issuerClaims"]) > 1
+              product["listingCount"] = len(product["listings"])
+
+          category_counts = collections.Counter(
+              value.get("entityCategory") or "UNRESOLVED"
+              for value in gleif.values()
+          )
+          mapped = len(gleif)
+          report = {
+              "source": "ESMA FIRDS + GLEIF public API",
+              "retrievedAtUtc": now.isoformat(),
+              "esmaFile": source_file.get("file_name"),
+              "esmaPublicationDate": source_file.get("publication_date"),
+              "esmaDownloadUrl": source_file.get("download_link"),
+              "esmaChecksum": source_file.get("checksum"),
+              "xmlEntry": xml_name,
+              "esmaRecordCountCfiCE": raw_ce_records,
+              "uniqueIsinCount": len(products),
+              "uniqueIssuerLeiCount": len(all_leis),
+              "gleifResolvedLeiCount": mapped,
+              "gleifUnresolvedLeiCount": len(all_leis - set(gleif)),
+              "gleifEntityCategoryCounts": dict(category_counts),
+              "uniqueMicCount": len(all_mics),
+              "uniqueIsinMicListingCount": sum(len(p["listings"]) for p in products.values()),
+              "duplicateListingRows": duplicate_listing_rows,
+              "invalidIsinRows": invalid_isin_rows,
+              "missingIssuerLeiRows": missing_issuer,
+              "missingMicRows": missing_mic,
+              "productsWithIssuerConflict": sum(1 for p in products.values() if p["issuerConflict"]),
+              "products": list(products.values()),
+              "limitations": [
+                  "CFI prefix CE is retained as the ESMA ETF-group classification; it is not a claim that the record contains commercial product metadata.",
+                  "ISIN identifies a financial instrument/share class; each MIC listing is retained separately.",
+                  "NtnlCcy is stored as ESMA national currency and is not relabelled as a listing trading currency.",
+                  "Issuer LEI and GLEIF legal entity are regulatory legal-entity evidence, not automatically a commercial brand or asset manager.",
+                  "Multiple issuer claims for one ISIN are retained and flagged; no automatic winner is selected.",
+                  "This EEA FIRDS universe does not include every worldwide product or every non-traded share class."
+              ]
+          }
+          with open("esma-etf-regulatory-discovery.json", "w") as f:
+              json.dump(report, f, ensure_ascii=False, indent=2)
+          print(json.dumps({k:v for k,v in report.items() if k != "products"}, ensure_ascii=False, indent=2))
+          print("SAMPLE_PRODUCTS", json.dumps(report["products"][:3], ensure_ascii=False, indent=2))
+          PY
+      - name: Preserve regulator-sourced discovery inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: esma-etf-regulatory-discovery
+          path: esma-etf-regulatory-discovery.json
+          if-no-files-found: error
+          retention-days: 90
+
+
+  independent-audit:
+    name: Independent ESMA and GLEIF data audit
+    needs: build-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout independent audit code
+        uses: actions/checkout@v4
+      - name: Download producer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: esma-etf-regulatory-discovery
+          path: artifact
+      - name: Re-download ESMA and independently recompute all counts
+        run: python scripts/audit-esma-regulatory-discovery.py
+      - name: Preserve independent audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-esma-data-audit
+          path: artifact/independent-esma-audit.json
+          if-no-files-found: error
+          retention-days: 90

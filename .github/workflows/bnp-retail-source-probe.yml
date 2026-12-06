@@ -1,0 +1,40 @@
+name: BNP retail ETF source probe
+
+on:
+  push:
+    branches:
+      - audit/bnp-catalogue-complet
+    paths:
+      - .github/workflows/bnp-retail-source-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch current public BNP retail ETF selection and test parser pattern
+        run: |
+          python - <<'PY'
+          import requests,re,json
+          url="https://mabanque.bnpparibas/fr/epargner/fonds-investissement/investir-etf/"
+          r=requests.get(url,headers={"Accept":"text/html","User-Agent":"InvestPilot/0.1 (+catalogue source attribution)"},timeout=30)
+          r.raise_for_status()
+          html=r.text
+          pattern=re.compile(r"<h3\b[^>]*>([\s\S]*?)</h3>[\s\S]{0,1800}?<a\b[^>]*href=[\"']([^\"']*fundsheet[^\"']*)[\"'][^>]*>",re.I)
+          results=[]
+          for m in pattern.finditer(html):
+              name=re.sub(r"<[^>]+>"," ",m.group(1))
+              name=re.sub(r"\s+"," ",name).strip()
+              href=requests.compat.urljoin(url,m.group(2))
+              isin=re.search(r"\b([A-Z]{2}[A-Z0-9]{10})\b",href,re.I)
+              if name and isin:
+                  results.append({"name":name,"isin":isin.group(1).upper(),"product_url":href})
+          print(json.dumps({
+            "source":url,"http_status":r.status_code,"html_bytes":len(html),
+            "parser_matches":len(results),"products":results[:100],
+            "scope":"BNP retail ETF selection page only; not BNPP AM full fund universe"
+          },ensure_ascii=False,indent=2))
+          PY

@@ -1,0 +1,62 @@
+name: Independent Test Agent
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: independent-test-agent-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-agent:
+    name: Independent data-contract and regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout proposed changes
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install exact locked dependencies
+        run: npm ci
+
+      - name: Independently test canonical issuer adapter edge cases
+        run: npx vitest run src/lib/issuer-catalog-canonical.test.ts
+
+      - name: Independently typecheck the complete project
+        run: npm run typecheck
+
+      - name: Run complete regression suite
+        run: npm test
+
+      - name: Audit production dependency vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Build production assets and Worker
+        run: npm run build
+
+      - name: Publish independent test report
+        if: always()
+        run: |
+          {
+            echo "## Independent test agent"
+            echo ""
+            echo "- Separate runner from implementation and CodeQL review"
+            echo "- Focused edge cases: invalid ISIN, conflicting issuers, duplicate evidence, distributor separation, missing MIC and source provenance"
+            echo "- Full TypeScript, Vitest, production dependency audit and Worker build"
+            echo "- Read-only source access; no write, merge or deployment permissions"
+          } >> "$GITHUB_STEP_SUMMARY"
