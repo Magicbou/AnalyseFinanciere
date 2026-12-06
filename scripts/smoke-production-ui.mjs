@@ -44,6 +44,7 @@ try {
   await page.screenshot({ path: outputDir + "/fortuneo-38-visible.png", fullPage: true });
 
   await page.goto(new URL("/#epargne-salariale", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelectorAll(".salary-risk-chip").length === 68, null, { timeout: 60_000 });
   await page.locator(".salary-history-expanded .history-line-chart").waitFor({ timeout: 180_000 });
   const chartCount = await page.locator(".salary-history-expanded .history-line-chart").count();
