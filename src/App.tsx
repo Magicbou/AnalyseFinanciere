@@ -63,11 +63,9 @@ type EsmaReferenceResponse = { status:string; isin:string; source:string; source
 type FcpeHistoryResponse = { status:string; isin?:string; label?:string; currency?:string; latestNav?:number; latestNavDate?:string; latestNavAgeDays?:number; freshness?:"fresh"|"stale"; freshnessPolicy?:string; firstNavDate?:string; observationCount?:number; duplicateRowsRemoved?:number; performances?:{oneYear:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;threeYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null;fiveYears:{cumulativePct:number;annualizedPct:number;startDate:string;endDate:string}|null}; observations?:{date:string;value:number;currency:string}[]; source?:{provider?:string;url?:string;retrievedAt?:string;method?:string}; reason?:string; message?:string };
 type AssuranceContract = { slug:string; name:string; insurer:string|null; distributor:string|null; management:string|null; entryFeePct:number|null; ucManagementFeePct:number|null; euroManagementFeePct:number|null; arbitrationFeePct:number|null; supportCount:number|null; etfCount:number|null; scpiCount:number|null; minimumInitialEur:number|null; euroFund:string|null; euroRate2025Pct:number|null; euroRate2024Pct:number|null; euroRate2023Pct:number|null; annualRates?:AnnualRate[]; euroPerformance:Record<AssuranceSortPeriod,AssurancePerformance>; feeCheckedAt:string|null; rateCheckedAt:string|null; contractSourceUrl:string|null; rateSourceUrl:string|null; detailUrl:string|null };
 type AssuranceResponse = { status:string; sourceName?:string; retrievedAt?:string; sourceLicense?:string; sourceUrls?:{fees:string;euroRates:string}; methodology?:string; rateDefinition?:string; performanceEndYear?:number; contractCount?:number; sourceCoverage?:{feeRows:number;feeAssuranceVieRows:number;euroRows:number;euroAssuranceVieRows:number;coverageNotice:string}; contracts?:AssuranceContract[]; message?:string };
-type IssuerFilter = "Tous" | "Amundi" | "BNP Paribas" | "Fortuneo" | "HSBC" | "iShares" | "SPDR" | "Xtrackers";
+type IssuerFilter = "Tous" | "Amundi" | "BNP Paribas" | "Fortuneo" | "HSBC" | "SPDR";
 type IssuerResponse<T> = { status:string; source:string; retrievedAt?:string; productCount?:number; completeness?:string; notice?:string; products:T[] };
 type BnpRecord = Extract<IssuerCatalogRecord,{issuer:"BNP Paribas"}>;
-type IsharesRecord = Extract<IssuerCatalogRecord,{issuer:"iShares"}>;
-type XtrackersRecord = Extract<IssuerCatalogRecord,{issuer:"Xtrackers"}>;
 type FortuneoRecord = Extract<IssuerCatalogRecord,{issuer:"Fortuneo"}>;
 const issuerOptions: {label:IssuerFilter}[] = [
   {label:"Tous"},{label:"Amundi"},{label:"BNP Paribas"},{label:"Fortuneo"}
@@ -476,16 +474,10 @@ function App() {
   const [issuerFilter, setIssuerFilter] = useState<IssuerFilter>("Tous");
   const [eligibilityFilter, setEligibilityFilter] = useState<"all"|"assurance-vie"|"pea"|"both"|"cto-only">("all");
   const [bnpData, setBnpData] = useState<IssuerResponse<BnpRecord>|null>(null);
-  const [isharesData, setIsharesData] = useState<IssuerResponse<IsharesRecord>|null>(null);
-  const [xtrackersData, setXtrackersData] = useState<IssuerResponse<XtrackersRecord>|null>(null);
   const [fortuneoData, setFortuneoData] = useState<IssuerResponse<FortuneoRecord>|null>(null);
   const [bnpLoading, setBnpLoading] = useState(false);
-  const [isharesLoading, setIsharesLoading] = useState(false);
-  const [xtrackersLoading, setXtrackersLoading] = useState(false);
   const [fortuneoLoading, setFortuneoLoading] = useState(false);
   const [bnpError, setBnpError] = useState<string|null>(null);
-  const [isharesError, setIsharesError] = useState<string|null>(null);
-  const [xtrackersError, setXtrackersError] = useState<string|null>(null);
   const [fortuneoError, setFortuneoError] = useState<string|null>(null);
   const [amundiAvContractCounts, setAmundiAvContractCounts] = useState<Record<string,number>>({});
   const [verifiedPeaIsins, setVerifiedPeaIsins] = useState<Set<string>>(new Set());
@@ -840,7 +832,7 @@ function App() {
       setCatalogError(error instanceof Error ? error.message : "Erreur inconnue lors du chargement.");
     } finally { setLoading(false); }
   };
-  const loadIssuerSource = async <T,>(issuer:"BNP Paribas"|"Fortuneo"|"iShares"|"Xtrackers",path:string,setData:(data:IssuerResponse<T>)=>void,setLoading:(value:boolean)=>void,setError:(value:string|null)=>void) => {
+  const loadIssuerSource = async <T,>(issuer:"BNP Paribas"|"Fortuneo",path:string,setData:(data:IssuerResponse<T>)=>void,setLoading:(value:boolean)=>void,setError:(value:string|null)=>void) => {
     setLoading(true); setError(null);
     try {
       const response = await fetch(path,{headers:{Accept:"application/json"}});
@@ -852,8 +844,6 @@ function App() {
     } finally { setLoading(false); }
   };
   const loadBnpCatalog = () => loadIssuerSource<BnpRecord>("BNP Paribas","/api/catalog/bnp-paribas",setBnpData,setBnpLoading,setBnpError);
-  const loadIsharesCatalog = () => loadIssuerSource<IsharesRecord>("iShares","/api/catalog/ishares",setIsharesData,setIsharesLoading,setIsharesError);
-  const loadXtrackersCatalog = () => loadIssuerSource<XtrackersRecord>("Xtrackers","/api/catalog/xtrackers",setXtrackersData,setXtrackersLoading,setXtrackersError);
   const loadFortuneoCatalog = () => loadIssuerSource<FortuneoRecord>("Fortuneo","/api/catalog/fortuneo",setFortuneoData,setFortuneoLoading,setFortuneoError);
   const loadAmundiAvEvidence = async () => {
     try {
@@ -1024,8 +1014,6 @@ function App() {
     if (page !== "overview" && page !== "etfs") return;
     if (!catalog && !catalogError) return;
     const sourcesSettled = (bnpData !== null || bnpError !== null)
-      && (isharesData !== null || isharesError !== null)
-      && (xtrackersData !== null || xtrackersError !== null)
       && (fortuneoData !== null || fortuneoError !== null);
     if (!sourcesSettled) return;
     if (historyAutoLoadGenerationRef.current !== historyAutoLoadGeneration) {
@@ -1047,7 +1035,7 @@ function App() {
     };
     void Promise.all(Array.from({ length: Math.min(3, uniqueProducts.length) }, () => worker()));
     return () => { cancelled = true; };
-  }, [page, catalog, catalogError, bnpData, bnpError, isharesData, isharesError, xtrackersData, xtrackersError, fortuneoData, fortuneoError, issuerProducts, historyAutoLoadGeneration]);
+  }, [page, catalog, catalogError, bnpData, bnpError, fortuneoData, fortuneoError, issuerProducts, historyAutoLoadGeneration]);
   const firstFilteredIndexByIsin = useMemo(() => {
     const indices = new Map<string, number>();
     sortedFiltered.forEach((product, index) => {
@@ -1288,13 +1276,9 @@ function App() {
         </div>}
         {(loading||bnpLoading)&&<div className="catalog-message"><RefreshCw className="spin" size={18}/> Chargement des catalogues officiels…</div>}
         {bnpError&&issuerFilter==="BNP Paribas"&&<div className="catalog-error"><CircleAlert size={18}/><span>{bnpError}</span><button onClick={()=>void loadBnpCatalog()}>Réessayer</button></div>}
-        {isharesError&&issuerFilter==="iShares"&&<div className="catalog-error"><CircleAlert size={18}/><span>{isharesError}</span><button onClick={()=>void loadIsharesCatalog()}>Réessayer</button></div>}
-        {xtrackersError&&issuerFilter==="Xtrackers"&&<div className="catalog-error"><CircleAlert size={18}/><span>{xtrackersError}</span><button onClick={()=>void loadXtrackersCatalog()}>Réessayer</button></div>}
         {fortuneoError&&issuerFilter==="Fortuneo"&&<div className="catalog-error"><CircleAlert size={18}/><span>{fortuneoError}</span><button onClick={()=>void loadFortuneoCatalog()}>Réessayer</button></div>}
         {issuerFilter==="Fortuneo"&&fortuneoData?.notice&&<div className="eligibility-notice">{fortuneoData.notice}</div>}
         {issuerFilter==="BNP Paribas"&&bnpData?.notice&&<div className="eligibility-notice">{bnpData.notice}</div>}
-        {issuerFilter==="iShares"&&isharesData?.notice&&<div className="eligibility-notice">{isharesData.notice}</div>}
-        {issuerFilter==="Xtrackers"&&xtrackersData?.notice&&<div className="eligibility-notice">{xtrackersData.notice}</div>}
         {catalogError&&(issuerFilter==="Amundi"||issuerFilter==="Tous")&&<div className="catalog-error"><CircleAlert size={18}/><span>{catalogError}</span><button onClick={()=>void loadCatalog()}>Réessayer</button></div>}
         {issuerFilter==="Amundi"&&<div className="eligibility-notice">Les performances multi-annuelles reprises du finder officiel Amundi sont des rendements cumulés, et non annualisés. La fiche détaillée Amundi présente séparément les deux méthodes.</div>}
         {!loading&&(issuerFilter!=="Amundi"||!catalogError)&&(catalog||issuerScopedProducts.length>0)&&<div className="catalog-table-wrap">
