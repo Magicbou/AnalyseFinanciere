@@ -127,6 +127,9 @@ async function salaryWorker() {
       entry.observationCount = payload.observationCount ?? 0;
       entry.performances = payload.performances || null;
       entry.sourcePortal = payload.source?.portal || payload.sourcePortal || null;
+      entry.shareCodeAvailable = typeof payload.shareCodeAvailable === "boolean" ? payload.shareCodeAvailable : null;
+      entry.navHistoryCount = Number.isInteger(payload.navHistoryCount) ? payload.navHistoryCount : null;
+      entry.expectedName = payload.expectedName || null;
       entry.reason = payload.reason || payload.message || null;
       if (payload.status === "ok") {
         const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -156,7 +159,7 @@ report.salaryHistory = {
   checkedProducts: salaryProducts.length,
   statusCounts,
   successfulHistories: salaryResults.filter(item => item.status === "ok" && item.identityMatches && item.historyValid).length,
-  exceptions: salaryResults.filter(item => item.status !== "ok" || item.freshness === "stale").map(item => ({ isin: item.isin, expectedName: item.expectedName, status: item.status, label: item.label || null, returnedLabel: item.returnedLabel || null, sourcePortal: item.sourcePortal || null, httpStatus: item.httpStatus, latestNavDate: item.latestNavDate || null, freshness: item.freshness || null, reason: item.reason || null })),
+  exceptions: salaryResults.filter(item => item.status !== "ok" || item.freshness === "stale").map(item => ({ isin: item.isin, expectedName: item.expectedName, status: item.status, label: item.label || null, returnedLabel: item.returnedLabel || null, sourcePortal: item.sourcePortal || null, shareCodeAvailable: item.shareCodeAvailable, navHistoryCount: item.navHistoryCount, httpStatus: item.httpStatus, latestNavDate: item.latestNavDate || null, freshness: item.freshness || null, reason: item.reason || null })),
   freshHistories: salaryResults.filter(item => item.status === "ok" && item.freshness === "fresh").length,
   staleHistories: salaryResults.filter(item => item.status === "ok" && item.freshness === "stale").length,
   results: salaryResults
