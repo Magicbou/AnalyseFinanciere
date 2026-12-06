@@ -210,15 +210,39 @@ def main():
     rejected = []
     content_date = rr_header.get("ContentDate", "")
     content_day = content_date[:10]
+    try:
+        content_day_value = datetime.fromisoformat(content_day).date()
+    except ValueError as exc:
+        raise ValueError(f"Invalid GLEIF RR ContentDate: {content_date!r}") from exc
     for relation in candidate_relations:
         periods = [p for p in relation["periods"] if p["type"] == "RELATIONSHIP_PERIOD"]
-        valid_period = len(periods) == 1 and bool(periods[0]["start"]) and not periods[0]["end"]
+        valid_period = False
+        if len(periods) == 1 and periods[0]["start"] and not periods[0]["end"]:
+            try:
+                period_start = datetime.fromisoformat(periods[0]["start"][:10]).date()
+                valid_period = period_start <= content_day_value
+            except ValueError:
+                valid_period = False
         ok = (relation["relationshipStatus"] == "ACTIVE"
               and relation["registrationStatus"] == "PUBLISHED"
               and relation["validationSources"] != "PENDING"
               and valid_period
               and relation["fundLei"] in esma_funds)
-        (effective if ok else rejected).append(relation)
+        if not ok:
+            reasons = []
+            if relation["relationshipStatus"] != "ACTIVE":
+                reasons.append("relationship_not_active")
+            if relation["registrationStatus"] != "PUBLISHED":
+                reasons.append("relationship_not_published")
+            if relation["validationSources"] == "PENDING":
+                reasons.append("validation_pending")
+            if not valid_period:
+                reasons.append("relationship_period_not_current")
+            if relation["fundLei"] not in esma_funds:
+                reasons.append("fund_not_in_esma_etf_scope")
+            rejected.append({**relation, "rejectionReasons": reasons})
+        else:
+            effective.append(relation)
 
     node_leis = {BNP_MANAGER_LEI} | {r["fundLei"] for r in effective}
     node_data = gleif_records(session, node_leis)
