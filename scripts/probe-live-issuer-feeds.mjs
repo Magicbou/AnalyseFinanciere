@@ -64,7 +64,7 @@ for (const feed of feeds) {
       const hasTer = p => Number.isFinite(p.terPct)
         || (typeof p.ongoingCharges === "string" && p.ongoingCharges.trim().length > 0);
       const hasNavDate = p => typeof p.navDate === "string"
-        && (/^\\d{4}-\\d{2}-\\d{2}$/.test(p.navDate) || /^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(p.navDate));
+        && (/^\d{4}-\d{2}-\d{2}$/.test(p.navDate) || /^\d{2}\/\d{2}\/\d{4}$/.test(p.navDate));
       entry.coverage = {
         name: products.filter(p => typeof p.name === "string" && p.name.trim()).length,
         sourceUrl: products.filter(p => typeof p.sourceUrl === "string" && p.sourceUrl.startsWith("https://")).length,
