@@ -47,3 +47,46 @@ describe("Amundi PER CA incomplete-history fallback", () => {
     expect(new Headers(calls[1].init?.headers).get("referer")).toBe("https://www.ca-els.com/epargnant/product/view/" + isin);
   });
 });
+ 
+describe("FCPE identity matching against the official Amundi label", () => {
+  it("accepts harmless spacing differences around the share-class hyphen", async () => {
+    const isin = "FR0014001D63";
+    const today = new Date().toISOString().slice(0, 10);
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify([{
+      isin,
+      label: "AMUNDI LABEL MODERATO ESR- PER CA (C)",
+      shareCode: "moderato-per-ca",
+      navHistory: [{ date: today, value: 104.5, currency: { iso3Code: "EUR" } }]
+    }]), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await worker.fetch(
+      new Request("https://investpilot.test/api/fcpe/history?isin=" + isin),
+      { ASSETS: { fetch: async request => new Response(request.url) } }
+    );
+    const body = await response.json() as any;
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ status: "ok", isin, shareClass: "PER CA", shareCode: "moderato-per-ca" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the current official Amundi label for the same verified ISIN", async () => {
+    const isin = "QS0009130087";
+    const today = new Date().toISOString().slice(0, 10);
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify([{
+      isin,
+      label: "AMUNDI IMPACT OBLIG VERTES ESR - F (C)",
+      shareCode: "impact-oblig-vertes-f",
+      navHistory: [{ date: today, value: 99.75, currency: { iso3Code: "EUR" } }]
+    }]), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await worker.fetch(
+      new Request("https://investpilot.test/api/fcpe/history?isin=" + isin),
+      { ASSETS: { fetch: async request => new Response(request.url) } }
+    );
+    const body = await response.json() as any;
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ status: "ok", isin, label: "AMUNDI IMPACT OBLIG VERTES ESR - F (C)" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
