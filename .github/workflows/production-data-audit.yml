@@ -1,0 +1,48 @@
+name: InvestPilot production data audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_version:
+        description: "Optional production version required by the audit"
+        required: false
+        type: string
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/production-data-audit.yml"
+      - "scripts/probe-live-issuer-feeds.mjs"
+      - "data/amundi-epargne-salariale-verified.json"
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: investpilot-production-data-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Audit production feeds and all FCPE histories
+        env:
+          INVESTPILOT_EXPECTED_VERSION: ${{ github.event.inputs.expected_version }}
+        run: node scripts/probe-live-issuer-feeds.mjs
+      - name: Retain audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: investpilot-production-data-audit
+          path: live-issuer-feed-audit.json
+          if-no-files-found: warn
+          retention-days: 30
