@@ -5,6 +5,7 @@ import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, B
 import { matchesAmundiFilters, matchesAmundiSearch, isEuronextParisListing, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
 import { getProductQualityReport } from "./lib/catalog-quality";
 import { getCatalogSrriValue } from "./lib/etf-risk";
+import { matchesPublishedPercentRange } from "./lib/catalog-numeric-filters";
 import type { EsmaFirdsListing } from "./lib/esma-firds";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
 import assuranceVieSeed from "../data/assurance-vie-uc-risk-verified.json";
@@ -985,19 +986,8 @@ function App() {
     const srriValue = getCatalogSrriValue(p.srri);
     const matchesSrri = srriFilter === "Toutes"
       || (srriFilter === "Non disponible" ? srriValue === null : srriValue === Number(srriFilter));
-    const parsePercent = (value: string | null | undefined): number | null => {
-      if (!value) return null;
-      const normalized = value.replace(/\s/g, "").replace(",", ".").replace("%", "");
-      const parsed = Number(normalized);
-      return Number.isFinite(parsed) ? parsed : null;
-    };
-    const ter = parsePercent(p.ongoingCharges);
-    const performanceRaw = p[performancePeriod];
-    const performance = parsePercent(performanceRaw);
-    const matchesTer = (!terMin || (ter !== null && ter >= Number(terMin)))
-      && (!terMax || (ter !== null && ter <= Number(terMax)));
-    const matchesPerformance = (!performanceMin || (performance !== null && performance >= Number(performanceMin)))
-      && (!performanceMax || (performance !== null && performance <= Number(performanceMax)));
+    const matchesTer = matchesPublishedPercentRange(p.ongoingCharges, { min: terMin, max: terMax });
+    const matchesPerformance = matchesPublishedPercentRange(p[performancePeriod], { min: performanceMin, max: performanceMax });
     return eligible && matchesSrri && matchesTer && matchesPerformance && matchesAmundiSearch(p, search)
       && matchesAmundiFilters(p, { ...filters, venue: "Toutes" }, exchangeFromTicker(p.ticker))
       && matchesVenue;
