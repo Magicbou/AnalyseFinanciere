@@ -1523,7 +1523,7 @@
     },
     {
       "isin": "QS0009130087",
-      "name": "AMUNDI OBLIG VERTES ESR - F",
+      "name": "AMUNDI IMPACT OBLIG VERTES ESR - F",
       "legalForm": "FCPE",
       "assetClass": "Obligations",
       "currency": "EUR",
@@ -1540,7 +1540,7 @@
         "productPage": "https://www.amundi-ee.com/epargnant/product/view/QS0009130087",
         "identityEvidence": "https://www.amundi-ee.com/epargnant/product/view/QS0009130087",
         "identityEvidenceType": "official Amundi product page or factsheet",
-        "checkedAt": "2026-11-29"
+        "checkedAt": "2026-12-06"
       },
       "dataStatus": {
         "identity": "verified_in_Amundi_source",
