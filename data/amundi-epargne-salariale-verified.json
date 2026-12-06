@@ -1069,7 +1069,10 @@
         "provider": "Amundi Épargne Salariale",
         "identityEvidence": "https://www.ci-es.org/site/wp-content/uploads/2024/09/CIES-Fonds-labellises-septembre-2024-1.pdf",
         "identityEvidenceType": "CIES 2024 share-class register",
-        "checkedAt": "2026-11-29"
+        "checkedAt": "2026-11-29",
+        "riskEvidence": "https://www.amundi-ee.com/epargnant/dl/doc/annual-report/QS0009102326/FRA/20231231#page=75",
+        "riskEvidenceType": "official Amundi key information document embedded in the 2023 annual report",
+        "riskEvidenceCheckedAt": "2026-12-06"
       },
       "dataStatus": {
         "identity": "verified_in_CIES_register",
