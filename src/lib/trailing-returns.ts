@@ -51,9 +51,11 @@ function nearestCalendarAnniversaryObservation(
   const nextAge = next
     ? (Date.parse(next.date + "T00:00:00Z") - targetTime) / 86400000
     : Number.POSITIVE_INFINITY;
-  if (previousAge > maxAgeDays && nextAge > maxAgeDays) return null;
+  // Require a valid observation on or before the anniversary: a series that
+  // begins after the target date must not manufacture a full-period return.
+  if (!previous || previousAge > maxAgeDays) return null;
   // Choose the closest trading observation; on an exact tie, prefer the prior close.
-  return nextAge < previousAge ? next : previous;
+  return next && nextAge <= maxAgeDays && nextAge < previousAge ? next : previous;
 }
 
 /**
