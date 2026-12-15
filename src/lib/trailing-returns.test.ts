@@ -26,6 +26,31 @@ describe("calculateTrailingReturns", () => {
     expect(result.oneYear?.returnPct).toBeCloseTo(10, 10);
   });
 
+  it("chooses the nearest trading day when the anniversary falls on Sunday", () => {
+    const result = calculateTrailingReturns([
+      { date: "2016-12-09", close: 100 },
+      { date: "2016-12-12", close: 110 },
+      { date: "2026-12-11", close: 200 }
+    ]);
+    expect(result.tenYears?.startDate).toBe("2016-12-12");
+    expect(result.tenYears?.returnPct).toBeCloseTo(81.8181818, 6);
+    expect(auditTrailingReturns([
+      { date: "2016-12-09", close: 100 },
+      { date: "2016-12-12", close: 110 },
+      { date: "2026-12-11", close: 200 }
+    ], result).valid).toBe(true);
+  });
+
+  it("keeps the previous trading day when it is closer than the next one", () => {
+    const result = calculateTrailingReturns([
+      { date: "2021-12-10", close: 100 },
+      { date: "2021-12-13", close: 110 },
+      { date: "2026-12-11", close: 200 }
+    ]);
+    expect(result.fiveYears?.startDate).toBe("2021-12-10");
+    expect(result.fiveYears?.returnPct).toBeCloseTo(100, 8);
+  });
+
   it("rejects a baseline more than seven days before the anniversary", () => {
     const result = calculateTrailingReturns([
       { date: "2024-05-30", close: 100 },
