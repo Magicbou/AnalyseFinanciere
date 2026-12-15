@@ -12,6 +12,10 @@ export type AmundiPerformanceComparison = {
   calculatedPct: number;
   officialPct: number;
   deltaPp: number;
+  startDate: string;
+  endDate: string;
+  startValue: number;
+  endValue: number;
 };
 export type AmundiAdjustedHistoryReconciliation = {
   status: "validated" | "partial" | "mismatch";
@@ -84,7 +88,7 @@ export function reconcileAmundiAdjustedNavReturns(
       continue;
     }
     const deltaPp = calculatedReturn.returnPct - officialPct;
-    comparisons.push({ period: period.period, calculatedPct: calculatedReturn.returnPct, officialPct, deltaPp });
+    comparisons.push({ period: period.period, calculatedPct: calculatedReturn.returnPct, officialPct, deltaPp, startDate: calculatedReturn.startDate, endDate: calculatedReturn.endDate, startValue: calculatedReturn.startValue, endValue: calculatedReturn.endValue });
     if (Math.abs(deltaPp) > tolerancePp) {
       trailingReturns[period.key] = null;
       mismatch = true;
