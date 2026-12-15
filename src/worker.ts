@@ -550,6 +550,8 @@ async function getAmundiCatalog(request: Request): Promise<Response> {
         visibleProductRecords: visibleProducts.length,
         uniqueVisibleIsinCount: uniqueProducts.length,
         missingNavCount: uniqueProducts.filter(product => !product.nav).length,
+        // Keep missing issuer NAVs visible and auditable; never synthesize a NAV.
+        missingNavIsins: uniqueProducts.filter(product => !product.nav).map(product => product.isin).sort(),
         navWithoutPublicationDateCount: uniqueProducts.filter(product => Boolean(product.nav) && !product.navDate).length,
         productsWithTicker: uniqueProducts.filter(product => Boolean(product.ticker)).length,
         productsWithCurrency: uniqueProducts.filter(product => /^[A-Z]{3}$/.test(product.currency)).length,
