@@ -12,6 +12,12 @@ export type AmundiPerformanceComparison = {
   calculatedPct: number;
   officialPct: number;
   deltaPp: number;
+  startDate: string;
+  endDate: string;
+  startValue: number;
+  endValue: number;
+  nextObservationDate: string | null;
+  nextObservationReturnPct: number | null;
 };
 export type AmundiAdjustedHistoryReconciliation = {
   status: "validated" | "partial" | "mismatch";
@@ -84,7 +90,11 @@ export function reconcileAmundiAdjustedNavReturns(
       continue;
     }
     const deltaPp = calculatedReturn.returnPct - officialPct;
-    comparisons.push({ period: period.period, calculatedPct: calculatedReturn.returnPct, officialPct, deltaPp });
+    const nextObservation = points.find(point => point.date > calculatedReturn.startDate);
+    const nextObservationReturnPct = nextObservation
+      ? (calculatedReturn.endValue / nextObservation.close - 1) * 100
+      : null;
+    comparisons.push({ period: period.period, calculatedPct: calculatedReturn.returnPct, officialPct, deltaPp, startDate: calculatedReturn.startDate, endDate: calculatedReturn.endDate, startValue: calculatedReturn.startValue, endValue: calculatedReturn.endValue, nextObservationDate: nextObservation?.date ?? null, nextObservationReturnPct });
     if (Math.abs(deltaPp) > tolerancePp) {
       trailingReturns[period.key] = null;
       mismatch = true;

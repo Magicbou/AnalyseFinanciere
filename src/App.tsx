@@ -5,6 +5,7 @@ import { Globe2, Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BookOpen, B
 import { matchesAmundiFilters, matchesAmundiSearch, isEuronextParisListing, type AmundiCatalogProduct, type AmundiCatalogResponse } from "./lib/catalog";
 import { getProductQualityReport } from "./lib/catalog-quality";
 import { getCatalogSrriValue } from "./lib/etf-risk";
+import { resolveEtfPerformanceDisplay } from "./lib/etf-performance-display";
 import { matchesPublishedPercentRange } from "./lib/catalog-numeric-filters";
 import type { EsmaFirdsListing } from "./lib/esma-firds";
 import salarySeed from "../data/amundi-epargne-salariale-verified.json";
@@ -1016,9 +1017,16 @@ function App() {
     if (bv === null) return -1;
     return bv - av;
   }), [filtered, performanceSort, riskSort, historyByIsin]);
+  const overviewPerformanceValue = (product: AmundiCatalogProduct, period: EtfPerformanceSort) => {
+    const calculated = calculatedPerformance(product, period);
+    const official = period === "performance1y" ? product.performance1y
+      : period === "performance3y" ? product.performance3y
+      : period === "performance5y" ? product.performance5y : product.performance10y;
+    return resolveEtfPerformanceDisplay(official, calculated).value;
+  };
   const overviewSortedProducts = useMemo(() => [...issuerProducts].sort((a,b) => {
-    const av = calculatedPerformance(a, overviewPerformanceSort);
-    const bv = calculatedPerformance(b, overviewPerformanceSort);
+    const av = overviewPerformanceValue(a, overviewPerformanceSort);
+    const bv = overviewPerformanceValue(b, overviewPerformanceSort);
     if (av === null && bv === null) return a.name.localeCompare(b.name, "fr");
     if (av === null) return 1;
     if (bv === null) return -1;
@@ -1188,7 +1196,7 @@ function App() {
         <div className="metric-grid"><article className="metric-card"><div className="metric-label">Portefeuille analysé <Wallet size={17}/></div><div className="metric-value">—</div><div className="metric-note">Aucune donnée importée</div></article><article className="metric-card"><div className="metric-label">ETF Amundi <FileSpreadsheet size={17}/></div><div className="metric-value">{catalog?.sourceTotal ?? "—"}</div><div className="metric-note">Catalogue officiel à synchroniser</div></article><article className="metric-card"><div className="metric-label">Dernière actualisation <Activity size={17}/></div><div className="metric-value">—</div><div className="metric-note">Pas de flux de marché connecté</div></article><article className="metric-card"><div className="metric-label">Alertes de fiabilité <CircleAlert size={17}/></div><div className="metric-value">—</div><div className="metric-note">Contrôles en cours de construction</div></article></div>
         <section className="fx-section dashboard-etf-summary-section">
           <div className="section-heading">
-            <div><span className="eyebrow">SÉLECTION ETF</span><h2>Performances et historique disponible</h2><p className="muted small">Les performances 1, 3, 5 et 10 ans sont calculées automatiquement par InvestPilot à partir de l’historique vérifié de chaque cotation. Orange : calcul InvestPilot ; gris : historique trop court ou indisponible.</p></div>
+            <div><span className="eyebrow">SÉLECTION ETF</span><h2>Performances et historique disponible</h2><p className="muted small">Priorité aux performances officielles publiées par l’émetteur ; les calculs InvestPilot sur historiques vérifiés complètent les périodes absentes. Vert : émetteur ; orange : calcul InvestPilot ; gris : donnée indisponible.</p></div>
             <label className="filter-control sort-control"><span>Meilleure performance</span><select aria-label="Classer la vue d’ensemble par meilleure performance" value={overviewPerformanceSort} onChange={e=>setOverviewPerformanceSort(e.target.value as "performance1y" | "performance3y" | "performance5y" | "performance10y")}><option value="performance1y">Sur 1 an</option><option value="performance3y">Sur 3 ans</option><option value="performance5y">Sur 5 ans</option><option value="performance10y">Sur 10 ans</option></select></label><button className="secondary-button" type="button" onClick={()=>{window.location.hash="etfs";setPage("etfs");}}>Voir le catalogue complet</button>
           </div>
           {!issuerProducts.length&&!loading?<div className="history-empty">Aucun catalogue émetteur disponible pour le moment.</div>:null}
@@ -1200,18 +1208,27 @@ function App() {
               const sinceFirst=history?.points?.length?calculateSinceLaunchReturn(history.points):null;
               const isLoading=Boolean(historyLoadingByIsin[product.isin]);
               const calculated=history?.trailingReturns;
-              const periods=[calculated?.oneYear?.returnPct,calculated?.threeYears?.returnPct,calculated?.fiveYears?.returnPct,calculated?.tenYears?.returnPct];
+              const periods=[
+                resolveEtfPerformanceDisplay(product.performance1y,calculated?.oneYear?.returnPct),
+                resolveEtfPerformanceDisplay(product.performance3y,calculated?.threeYears?.returnPct),
+                resolveEtfPerformanceDisplay(product.performance5y,calculated?.fiveYears?.returnPct),
+                resolveEtfPerformanceDisplay(product.performance10y,calculated?.tenYears?.returnPct)
+              ];
               return <div className="dashboard-etf-summary-row" key={product.isin+"-"+product.ticker}>
                 <span className="dashboard-etf-summary-name"><strong>{product.name}</strong><small>ISIN : {product.isin} · {product.ticker||"Cotation non publiée"} · {product.issuer??"Amundi"}</small>
                   <small className="dashboard-etf-first-observation"><b>Depuis 1ère observation disponible :</b> {sinceFirst?<>{new Date(sinceFirst.startDate+"T00:00:00Z").toLocaleDateString("fr-FR",{timeZone:"UTC"})} · <span className={performanceSignClass(sinceFirst.returnPct)}>{sinceFirst.returnPct.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} %</span>{" (calcul InvestPilot · "}{history?.adjusted?"cours ajustés par la source":"cours bruts, distributions non intégrées"}{")"}</>:history?.points?.length?"Historique insuffisant pour calculer une performance":history?"Historique inexploitable":"Historique non chargé"}</small>
                   {!sinceFirst&&<button className="history-toggle text-button" type="button" disabled={Object.values(historyLoadingByIsin).some(Boolean)} onClick={()=>void loadEtfHistory(product)}>{isLoading?"Chargement de l’historique…":"Charger l’historique"}</button>}
                 </span>
-                {periods.map((value,index)=>{
-                  const available=value!==null&&value!==undefined&&Number.isFinite(Number(value));
-                  return <span className={`${available?"dashboard-etf-summary-calculated":"dashboard-etf-summary-unavailable"} ${available?performanceSignClass(Number(value)):""}`} key={index}>{available?Number(value).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}</span>;
+                {periods.map((item,index)=>{
+                  const available=item.value!==null;
+                  const sourceClass=item.source==="issuer"?"dashboard-etf-summary-official":item.source==="calculated"?"dashboard-etf-summary-calculated":"dashboard-etf-summary-unavailable";
+                  return <span className={`${sourceClass} ${available?performanceSignClass(item.value!):""}`} key={index}>
+                    {available?item.value!.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" %":"—"}
+                    {available?<small className="dashboard-etf-summary-cell-source">{item.source==="issuer"?"Émetteur":"InvestPilot"}</small>:null}
+                  </span>;
                 })}
                 <span className="dashboard-etf-summary-risk">{product.srri&&/^[1-7]$/.test(String(product.srri))?<><strong>{product.srri} / 7</strong><small>SRRI officiel · source émetteur</small></>:"Non disponible"}</span>
-                <span className="dashboard-etf-summary-source">{periods.some(value=>value!==null&&value!==undefined)?"Calcul InvestPilot":"Indisponible"}</span>
+                <span className="dashboard-etf-summary-source">{periods.some(item=>item.source==="issuer")?"Émetteur + calculs":periods.some(item=>item.source==="calculated")?"Calcul InvestPilot":"Indisponible"}</span>
               </div>;
             })}
           </div></div>}

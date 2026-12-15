@@ -30,11 +30,38 @@ function subtractCalendarYears(isoDate: string, years: number): string | null {
   return new Date(Date.UTC(targetYear, month - 1, Math.min(day, lastDay))).toISOString().slice(0, 10);
 }
 
+function nearestCalendarAnniversaryObservation(
+  points: readonly HistoricalClosePoint[],
+  targetDate: string,
+  maxAgeDays: number
+): HistoricalClosePoint | null {
+  const targetTime = Date.parse(targetDate + "T00:00:00Z");
+  let previous: HistoricalClosePoint | null = null;
+  let next: HistoricalClosePoint | null = null;
+  for (const point of points) {
+    if (point.date <= targetDate) previous = point;
+    else {
+      next = point;
+      break;
+    }
+  }
+  const previousAge = previous
+    ? (targetTime - Date.parse(previous.date + "T00:00:00Z")) / 86400000
+    : Number.POSITIVE_INFINITY;
+  const nextAge = next
+    ? (Date.parse(next.date + "T00:00:00Z") - targetTime) / 86400000
+    : Number.POSITIVE_INFINITY;
+  // Require a valid observation on or before the anniversary: a series that
+  // begins after the target date must not manufacture a full-period return.
+  if (!previous || previousAge > maxAgeDays) return null;
+  // Choose the closest trading observation; on an exact tie, prefer the prior close.
+  return next && nextAge <= maxAgeDays && nextAge < previousAge ? next : previous;
+}
+
 /**
  * Calculates trailing cumulative returns from the exact same close series used
- * by the chart. The baseline is the latest observation on or before the
- * calendar anniversary; observations more than seven days before it are
- * rejected rather than silently stretching the measurement period.
+ * by the chart. The baseline is the nearest available trading observation to
+ * each calendar anniversary, within the configured maximum distance.
  */
 export function calculateTrailingReturns(
   input: readonly HistoricalClosePoint[],
@@ -61,15 +88,8 @@ export function calculateTrailingReturns(
   for (const period of PERIODS) {
     const targetDate = subtractCalendarYears(end.date, period.years);
     if (!targetDate) continue;
-    const targetTime = Date.parse(targetDate + "T00:00:00Z");
-    let start: HistoricalClosePoint | null = null;
-    for (const point of points) {
-      if (point.date > targetDate) break;
-      start = point;
-    }
+    const start = nearestCalendarAnniversaryObservation(points, targetDate, maxBaselineAgeDays);
     if (!start) continue;
-    const ageDays = (targetTime - Date.parse(start.date + "T00:00:00Z")) / 86400000;
-    if (ageDays < 0 || ageDays > maxBaselineAgeDays) continue;
     const returnPct = calculateReturnPct(start.close, end.close);
     if (returnPct === null) continue;
     result[period.key] = {
@@ -155,18 +175,10 @@ export function auditTrailingReturns(
   let checkedPeriods = 0;
   for (const period of PERIODS) {
     const targetDate = subtractCalendarYears(end.date, period.years);
-    const targetTime = targetDate ? Date.parse(targetDate + "T00:00:00Z") : Number.NaN;
-    let expectedStart: HistoricalClosePoint | null = null;
-    if (Number.isFinite(targetTime)) {
-      for (const point of points) {
-        if (point.date > targetDate!) break;
-        expectedStart = point;
-      }
-    }
-    const ageDays = expectedStart && Number.isFinite(targetTime)
-      ? (targetTime - Date.parse(expectedStart.date + "T00:00:00Z")) / 86400000
-      : Number.POSITIVE_INFINITY;
-    const expectedReturn = expectedStart && ageDays >= 0 && ageDays <= maxBaselineAgeDays
+    const expectedStart = targetDate
+      ? nearestCalendarAnniversaryObservation(points, targetDate, maxBaselineAgeDays)
+      : null;
+    const expectedReturn = expectedStart
       ? calculateReturnPct(expectedStart.close, end.close)
       : null;
     const candidate = returns?.[period.key];
