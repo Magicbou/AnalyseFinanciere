@@ -84,9 +84,14 @@ export function reconcileAmundiAdjustedNavReturns(
     const calculatedReturn = calculated[period.key];
     const officialPct = extractAmundiCumulativePerformancePct(metrics, period.period);
     if (!calculatedReturn && officialPct === null) continue;
-    if (!calculatedReturn || officialPct === null) {
-      trailingReturns[period.key] = null;
-      issues.push("Réconciliation Amundi impossible pour la période " + period.period + " : historique ou métrique officielle manquant.");
+    if (!calculatedReturn) {
+      issues.push("Réconciliation Amundi impossible pour la période " + period.period + " : historique insuffisant pour le calcul.");
+      continue;
+    }
+    if (officialPct === null) {
+      // The audited adjusted-NAV series is itself a valid calculation source.
+      // Missing issuer metadata must not erase a return reproducible from the chart.
+      issues.push("Métrique officielle absente pour " + period.period + " : rendement calculé conservé, sans rapprochement émetteur.");
       continue;
     }
     const deltaPp = calculatedReturn.returnPct - officialPct;
