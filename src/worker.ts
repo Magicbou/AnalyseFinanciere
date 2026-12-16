@@ -1215,12 +1215,9 @@ async function getAmundiAdjustedHistoryResponse(
     }, 502);
 
     const reconciliation = reconcileAmundiAdjustedNavReturns(parsed.points, product.metrics, 0.01);
-    if (reconciliation.status === "mismatch") return json({
-      status: "performance_integrity_failed", isin, ticker: verifiedProduct.ticker,
-      source: apiUrl, retrievedAt, points: [],
-      dataQuality: { status: "rejected", issues: reconciliation.issues, officialReconciliation: reconciliation.comparisons },
-      message: "Les rendements de la VL ajustée ne concordent pas avec les performances cumulées officielles Amundi. La courbe est bloquée."
-    }, 502);
+    // A mismatch invalidates only the affected horizon (already set to null by
+    // reconciliation). Keep the audited series and the other independently
+    // validated 1/3/5/10-year returns available instead of blanking every period.
 
     const yearEnds = new Map<number, (typeof parsed.points)[number]>();
     for (const point of parsed.points) yearEnds.set(Number(point.date.slice(0, 4)), point);
