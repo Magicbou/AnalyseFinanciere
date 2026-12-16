@@ -995,10 +995,13 @@ function App() {
   }), [issuerScopedProducts, search, filters, srriFilter, eligibilityFilter, documentedAvIsins, verifiedPeaIsins, amundiAvEvidenceComplete, peaEvidenceComplete, terMin, terMax, performancePeriod, performanceMin, performanceMax]);
   const calculatedPerformance = (product: AmundiCatalogProduct, period: EtfPerformanceSort): number | null => {
     const returns = historyByIsin[product.isin.toUpperCase()]?.trailingReturns;
-    const value = period === "performance1y" ? returns?.oneYear
+    const calculated = period === "performance1y" ? returns?.oneYear
       : period === "performance3y" ? returns?.threeYears
       : period === "performance5y" ? returns?.fiveYears : returns?.tenYears;
-    return value?.returnPct ?? null;
+    const official = period === "performance1y" ? product.performance1y
+      : period === "performance3y" ? product.performance3y
+      : period === "performance5y" ? product.performance5y : product.performance10y;
+    return resolveEtfPerformanceDisplay(official, calculated?.returnPct).value;
   };
   const sortedFiltered = useMemo(() => [...filtered].sort((a,b) => {
     if (riskSort === "srriAsc" || riskSort === "srriDesc") {
